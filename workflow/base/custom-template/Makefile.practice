@@ -37,12 +37,12 @@ PRACTICE_ROOT = $(if $(PRACTICE_BASE),$(abspath $(PRACTICE_BASE)/../..))
 SKIP_EXIT = $(if $(PRACTICE_STRICT),1,0)
 
 # node, else the dev image, else SKIPPED (never a pass). The release is mounted only once it exists: docker would
-# create a missing mount point as root, which the next fetch cannot remove. Make expands each recipe line just before
-# running it, so the line after the fetch sees the new folder.
+# create a missing mount point as root, which the next fetch cannot remove. Make expands a whole recipe before running
+# it, so practice-update fetches first and syncs in a second make run that sees the new folder.
 PRACTICE_MOUNT = $(if $(wildcard $(PRACTICE_ROOT)),-v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro)
 NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) $(PRACTICE_MOUNT) -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
 
-.PHONY: update practice-update practice-status practice-check
+.PHONY: update practice-update practice-sync practice-status practice-check
 practice-status:  ## read-only: is this project behind the latest practice release?
 	@if [ -z "$(NODE)" ]; then echo "practice-status: SKIPPED (no node and no DEV_IMAGE)"; exit 0; fi; \
 	$(NODE) @workflow/base/practice.mjs status --project .
@@ -54,6 +54,9 @@ practice-update:  ## take the latest practice only (workflow, design flow, share
 	else \
 		rm -rf "$(PRACTICE_TMP)" && git clone -q --depth 1 --branch "$(PRACTICE_REF)" "$(PRACTICE_REPO)" "$(PRACTICE_TMP)" || exit 1; \
 	fi
+	@$(MAKE) --no-print-directory practice-sync
+
+practice-sync:  # internal: sync from the fetched release (its own make run, so the mount sees the folder)
 	$(NODE) $(PRACTICE_BASE)/practice.mjs sync --kind $(PRACTICE_KIND) --project .
 	$(NODE) @workflow/base/practice.mjs check --project .
 	@echo "review the diff (shared layer and @workflow/INDEX.md only), commit it on its own"
