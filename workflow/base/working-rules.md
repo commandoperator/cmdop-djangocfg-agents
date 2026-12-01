@@ -67,6 +67,11 @@ owner). Do not start a second backlog in a chat or a note.
 - Never `git stash` in a shared checkout: the stash belongs to nobody.
 - One coherent change per commit, with its docs, its test and its changelog
   line.
+- A contract change (API schema, MCP tool, SDK surface) carries its regenerated
+  clients, SDK snapshot and fixtures in the same commit.
+- MCP tool descriptions are a budget shared by every tool a client loads
+  (about 200 characters each, about 8 k together): a new tool means shorter
+  text, never a higher limit.
 
 ## Statuses that are never mixed
 

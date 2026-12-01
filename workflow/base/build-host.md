@@ -38,6 +38,25 @@ laptop that stays free.
 - Before telling anyone a preview is ready, run an end-to-end probe (sign-in,
   app by cookie and by bearer, token revoked in a trap).
 
+## How an agent looks at what is being built
+
+- **The viewer is the agent's own browser**, never a headless browser started on
+  the build host to look at pages. On the host, Linux fonts differ from a
+  person's machine, waits break on portals and lazy images, there is no hover,
+  it loads the shared server, and a private preview answers 401 to a browser
+  that is not signed in.
+- Ways in, in order: the platform's one-time preview link for the agent's
+  browser (CMDOP MCP `previews_list`, then `preview_open{name}`: one preview,
+  a few opens, minutes, signed in as the agent) where the platform offers it;
+  a share link to one preview that the owner makes; a browser extension reading
+  the owner's already signed-in browser, read-only.
+- Headless rendering on the host is only for **batch pictures at fixed widths**
+  (reference pairs, regression shots): ship the fonts as webfonts so host and
+  laptop render alike, and wait for the story's own ready signal, never a
+  timeout.
+- The owner chooses which machines a connected agent may reach; a machine
+  left out is out of reach for its previews too.
+
 Exact recipe, limits and the Storybook specifics: the framework's
 `docker-cfg/frontend/apps/storybook/WORKBENCH.md`, sections 2 and 4.
 
@@ -106,6 +125,17 @@ docker run --rm -u "$(stat -c %u .)" -v "$PWD:$PWD" -w "$PWD" --entrypoint node 
 A gate that finds neither node nor the image prints `SKIPPED ... not a pass`
 and exits 0, because nothing else runs it; `PRACTICE_STRICT=1` makes it fail
 (`custom-template/Makefile.practice`).
+
+## Disk on the host
+
+- Gates and builds refuse when free space on the data disk is below the floor
+  the project's custom layer names; free space first, then run.
+- Cleaning follows the owner's retention through the platform's own command
+  (old release builds keep their receipts; lanes merged into main and old
+  merged pass clones go). Heavy artifacts live in the project's own data
+  location.
+- An agent never cleans another project's data, and never prunes Docker,
+  volumes or temp folders wholesale.
 
 ## What stays with the owner
 
