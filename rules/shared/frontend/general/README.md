@@ -46,7 +46,7 @@ pass.
 | Agent instructions, skills, delegation | [Agent-ready development](agent-ready-development.md) |
 | Plans, the batch journal, workarounds, scheduled runs with nobody watching | Moved to the workflow base: `@workflow/base/plans-and-journal.md` |
 | Closing a batch that produced something another product could use | Moved to the workflow base: `@workflow/base/work-returns-upstream.md` |
-| Setting up or updating a product's Storybook workbench (dev container, MCP, story tests, reference beside the story) | [`apps/storybook/WORKBENCH.md`](../../../frontend/apps/storybook/WORKBENCH.md) in the framework frontend |
+| Setting up or updating a product's Storybook workbench (dev container, MCP, story tests, reference beside the story) | [`apps/storybook/WORKBENCH.md`](https://github.com/commandoperator/cmdop-djangocfg/blob/main/docker-cfg/frontend/apps/storybook/WORKBENCH.md) in the framework frontend |
 
 Read the **whole page**, not a match inside it. A search returns the lines that
 agree with the phrasing you already had in mind and hides the clause that would

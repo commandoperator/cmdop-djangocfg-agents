@@ -12,7 +12,7 @@ Push to the browser goes through one module: topics declared in Python,
 `publish()` from sync code, one WebSocket per tab served by the project's own
 uvicorn. Public docs: `features/modules/django-realtime/` on docs.djangocfg.com
 (source `~/djangocfg/projects/solution/frontend/apps/docs/content/`). The
-browser half: [`../../frontend/djangocfg/realtime.md`](../../frontend/djangocfg/realtime.md).
+browser half: [`../../frontend/djangocfg/realtime.md`](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/frontend/djangocfg/realtime.md).
 
 ## Rules
 

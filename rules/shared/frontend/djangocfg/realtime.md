@@ -11,7 +11,7 @@ last_reviewed: 2026-11-23
 The browser half of django-cfg realtime: one lazy WebSocket per tab,
 reference-counted topics, replay after a reconnect, refetch on a gap. Public
 docs: `features/modules/django-realtime/frontend` on docs.djangocfg.com. The
-server half: [`../../django/djangocfg/realtime.md`](../../django/djangocfg/realtime.md).
+server half: [`../../django/djangocfg/realtime.md`](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/djangocfg/realtime.md).
 Push data in general: [`../general/state-and-data.md`](../general/state-and-data.md)
 ("Read-model store for push data").
 

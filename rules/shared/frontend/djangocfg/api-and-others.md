@@ -102,7 +102,7 @@ were dropped on purpose and are not coming back.
   wrong code or password), `origin: 'direct'` (a tag in the Target's
   `direct_origin_tags`: the API host, never the proxy). A wrong flag is fixed on
   the view and regenerated; see
-  [API contracts and code generation](../../django/general/api-contracts-and-codegen.md).
+  [API contracts and code generation](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/general/api-contracts-and-codegen.md).
 - **A hand-written call to a sign-in endpoint passes `skipAuthRefresh: true`**
   (`djangoFetch(url, { skipAuthRefresh: true, ... })`). *Why:* without it a 401
   from a wrong password triggers a refresh and can end the session that is
