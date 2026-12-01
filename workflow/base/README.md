@@ -2,9 +2,9 @@
 
 How products built on Django-CFG are developed: on a build host, story first,
 reviewed through a private preview, with plans that let any person or agent
-resume. This folder is the **base** every project carries read-only (a git submodule at `@workflow/practice`); a project
+resume. This folder is the **base** every project carries read-only (a git submodule at `@agents`); a project
 adds its own **custom** layer beside it. Release: the practice repository
-[commandoperator/cmdop-djangocfg-assets](https://github.com/commandoperator/cmdop-djangocfg-assets), with its own
+[commandoperator/cmdop-djangocfg-agents](https://github.com/commandoperator/cmdop-djangocfg-agents), with its own
 version (`workflow/base/` next to `rules/shared/`, one `manifest.json` that also names the django-cfg release). A copy
 inside a django-cfg checkout is the one shipped with that release; the latest is always that repository's `main`.
 
@@ -50,11 +50,11 @@ between projects, where things are written down).
 
 | Layer | Lives in the project at | Who edits it |
 |---|---|---|
-| Practice | `@workflow/practice/` (git submodule on a release tag); `@workflow/base/` links into it | nobody in the project: it comes from a practice release |
+| Practice | `@agents/` (git submodule on a release tag); `@workflow/base/` links into it | nobody in the project: it comes from a practice release |
 | Shared rules | `<kind>/@rules/shared/` | nobody in the project: copied from the submodule on every update |
 | Custom workflow | `@workflow/custom/` | the project: brand, data, hosts, ports, monitors, release steps |
 | Custom rules | `<kind>/@rules/custom/` | the project |
-| Lock | `@workflow/practice.lock` | `practice.mjs sync` only |
+| Lock | `@agents.lock` | `practice.mjs sync` only |
 
 A change the base needs is made upstream and arrives with the next sync; a
 local edit inside `base/` or `shared/` fails the gate. How the layers combine: [framework updates](framework-updates.md#base-and-custom-together);

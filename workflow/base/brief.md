@@ -7,7 +7,7 @@ last_reviewed: 2026-12-01
 
 # Agent brief
 
-Read this first in any project that carries the practice (`@workflow/practice`). It says how the pieces fit, so the
+Read this first in any project that carries the practice (`@agents`). It says how the pieces fit, so the
 agent knows where to look and what to change, whatever the product. The rules themselves are in
 [working rules](working-rules.md); this page is the map and the stance.
 
@@ -16,14 +16,14 @@ agent knows where to look and what to change, whatever the product. The rules th
 | Layer | Where | Who changes it |
 |---|---|---|
 | Framework | `django-cfg` (PyPI), `@djangocfg/*` (npm), the Docker stack (`docker-cfg`) | upstream, by release |
-| Practice | the practice repository, a git submodule at `@workflow/practice` on a release tag; `@workflow/base` links into it; each kind's shared rules are copied to `<kind>/@rules/shared` | upstream, by practice release |
+| Practice | the practice repository, a git submodule at `@agents` on a release tag; `@workflow/base` links into it; each kind's shared rules are copied to `<kind>/@rules/shared` | upstream, by practice release |
 | Project | `@workflow/custom/`, `<kind>/@rules/custom/`, `@dev/` (the board), the design folder | the project |
 
 - **Entry point:** `@workflow/INDEX.md`, generated on every update and linked from the project's `CLAUDE.md` or
   `AGENTS.md`. It lists what to read, in order, and how the layers combine.
-- **Search:** the practice is plain files in the checkout. Search `@workflow/practice/` (and `<kind>/@rules/`), not
-  the web and not memory. An empty `@workflow/practice` means a fresh clone: `git submodule update --init
-  @workflow/practice`.
+- **Search:** the practice is plain files in the checkout. Search `@agents/` (and `<kind>/@rules/`), not
+  the web and not memory. An empty `@agents` means a fresh clone: `git submodule update --init
+  @agents`.
 - **Current:** `make practice-status` at session start (a hook runs it); on `BEHIND`, `make practice-update`, review,
   commit on its own.
 - **Never edit the shared layer in place.** `make practice-check` fails on it. A general improvement goes upstream

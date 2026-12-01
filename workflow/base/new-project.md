@@ -6,8 +6,8 @@ Each step ends with its check.
    the checkout lives there. *Check:* the toolbox container runs.
 2. **Practice.** Add the practice repository (public, own version) as a git
    submodule and take its newest release:
-   `git submodule add https://github.com/commandoperator/cmdop-djangocfg-assets.git @workflow/practice`,
-   then `make -f @workflow/practice/workflow/base/custom-template/Makefile.practice practice-update PRACTICE_KIND=frontend`
+   `git submodule add https://github.com/commandoperator/cmdop-djangocfg-agents.git @agents`,
+   then `make -f @agents/workflow/base/custom-template/Makefile.practice practice-update PRACTICE_KIND=frontend`
    (or `django`). A repository with both apps keeps one base at its root and a
    rules folder per app: `PRACTICE_KIND=frontend=frontend/@rules/shared,django=django/@rules/shared`.
    `@workflow/base` becomes a link into the submodule; each kind's shared rules

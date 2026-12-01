@@ -5,7 +5,7 @@
 //   sync [--base <dir>] [--rules <dir>] --kind <frontend|django|frontend=<dir>,django=<dir>> [--project .] [--link]
 //                                                        vendor into @workflow/base and @rules/shared, write the lock
 //                                                        and the generated @workflow/INDEX.md (base first, then custom).
-//                                                        --link: the base is the project's @workflow/practice submodule;
+//                                                        --link: the base is the project's @agents submodule;
 //                                                        @workflow/base becomes a relative link into it (kinds stay
 //                                                        copies: dev containers mount only the kind's folder)
 //   check [--project .]                                  fail on a local edit, a missing or extra file, a stale lock,
@@ -28,12 +28,12 @@ const { positionals, values } = parseArgs({
   options: { base: { type: 'string' }, rules: { type: 'string' }, version: { type: 'string' }, kind: { type: 'string' }, project: { type: 'string', default: '.' }, latest: { type: 'string' }, 'django-cfg': { type: 'string' }, link: { type: 'boolean' } },
 });
 // The latest practice release: the manifest on the practice repository's main branch.
-const LATEST = 'https://raw.githubusercontent.com/commandoperator/cmdop-djangocfg-assets/main/workflow/base/manifest.json';
+const LATEST = 'https://raw.githubusercontent.com/commandoperator/cmdop-djangocfg-agents/main/workflow/base/manifest.json';
 const INDEX = join('@workflow', 'INDEX.md');
 const ROOT_DOCS = ['CLAUDE.md', 'AGENTS.md'];
-// The practice repository as a git submodule, checked out at a release tag; @workflow/base links into it.
-const PRACTICE = join('@workflow', 'practice');
-const LINK = join('practice', 'workflow', 'base');
+// The practice repository as a git submodule at the project root (@agents), on a release tag; @workflow/base links into it.
+const PRACTICE = '@agents';
+const LINK = join('..', '@agents', 'workflow', 'base');
 /** The generated entry page: what an agent reads, in which order, and how the layers combine. */
 function indexText(version, kinds, linked = false) {
   const rules = Object.entries(kinds).map(([k, rel]) => `- \`${rel}/\` — shared ${k} rules (read-only)`).join('\n');
@@ -52,7 +52,7 @@ project's own.
 - [base/working-rules.md](base/working-rules.md) — which rule wins, commits, statuses, reports, lessons, parallel sessions
 - [base/design/README.md](base/design/README.md) — the design flow
 - [base/framework-updates.md](base/framework-updates.md) — taking a release, proposing a change
-${linked ? `- \`practice/\` — the practice repository itself (git submodule at tag v${version}); search here, \`base\` links into it\n` : ''}${rules}
+${linked ? `- [../@agents/AGENTS.md](../@agents/AGENTS.md) — the practice repository itself (git submodule \`@agents\` at tag v${version}); search there, \`base\` links into it\n` : ''}${rules}
 
 ## 2. This project (edit freely)
 
@@ -146,7 +146,10 @@ if (cmd === 'manifest') {
   const linked = Boolean(values.link);
   if (linked && base !== resolve(project, PRACTICE, 'workflow', 'base')) fail(`--link syncs from ${PRACTICE}/workflow/base, not ${base}`);
   rmSync(destBase, { recursive: true, force: true });
-  if (linked) symlinkSync(LINK, destBase, 'dir');
+  if (linked) {
+    mkdirSync(dirname(destBase), { recursive: true });
+    symlinkSync(LINK, destBase, 'dir');
+  }
   else {
     mkdirSync(destBase, { recursive: true });
     cpSync(base, destBase, { recursive: true, filter: (src) => !src.endsWith('.DS_Store') });
@@ -197,7 +200,7 @@ if (cmd === 'manifest') {
   const project = resolve(values.project);
   const lockFile = join(project, '@workflow', 'practice.lock');
   const manifestFile = join(project, '@workflow', 'base', 'manifest.json');
-  if (!existsSync(lockFile)) fail('no @workflow/practice.lock: run sync');
+  if (!existsSync(lockFile)) fail('no @agents.lock: run sync');
   const lock = JSON.parse(readFileSync(lockFile, 'utf8'));
   const linked = lock.source === 'submodule';
   if (linked && !existsSync(manifestFile)) fail(`the ${PRACTICE} submodule is not checked out: run \`git submodule update --init ${PRACTICE}\``);

@@ -1,6 +1,6 @@
 # Agent entry: the Django-CFG practice
 
-You are reading the shared practice of products built on Django-CFG. In a project it sits at `@workflow/practice`
+You are reading the shared practice of products built on Django-CFG. In a project it sits at `@agents`
 (a git submodule on a release tag); `@workflow/base` links into it.
 
 1. Read [workflow/base/brief.md](workflow/base/brief.md): how framework, practice and project fit together, and the
