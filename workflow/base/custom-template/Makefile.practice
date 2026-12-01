@@ -29,15 +29,18 @@ UV            ?= uv
 DJANGOCFG_NPM ?= latest
 PRACTICE_STRICT ?=
 # Where the release is fetched: outside the checkout, so nothing of it can be committed by accident.
-PRACTICE_TMP  ?= /tmp/practice-$(notdir $(CURDIR))
+PRACTICE_TMP  ?= /tmp/practice-$(shell id -u)-$(notdir $(CURDIR))
 # The base and the rules beside it (workflow/base + rules/shared, or @workflow/base + @rules): mount both.
 # realpath: a local source reached through a symlink mounts its target, not the link's parent.
 PRACTICE_BASE = $(if $(PRACTICE_SRC),$(realpath $(PRACTICE_SRC)),$(PRACTICE_TMP)/workflow/base)
 PRACTICE_ROOT = $(if $(PRACTICE_BASE),$(abspath $(PRACTICE_BASE)/../..))
 SKIP_EXIT = $(if $(PRACTICE_STRICT),1,0)
 
-# node, else the dev image, else SKIPPED (never a pass).
-NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) -v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
+# node, else the dev image, else SKIPPED (never a pass). The release is mounted only once it exists: docker would
+# create a missing mount point as root, which the next fetch cannot remove. Make expands each recipe line just before
+# running it, so the line after the fetch sees the new folder.
+PRACTICE_MOUNT = $(if $(wildcard $(PRACTICE_ROOT)),-v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro)
+NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) $(PRACTICE_MOUNT) -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
 
 .PHONY: update practice-update practice-status practice-check
 practice-status:  ## read-only: is this project behind the latest practice release?

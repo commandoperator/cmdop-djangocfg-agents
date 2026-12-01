@@ -26,8 +26,10 @@ file too.
 1. In the project's Makefile, set the variables and include
    `@workflow/base/custom-template/Makefile.practice`.
 2. Merge `claude-settings.example.json` into the project's
-   `.claude/settings.json`. Its session-start hook runs `make practice-status`,
-   so every agent session starts by learning whether a newer practice is out.
+   `.claude/settings.json` and commit it. If `.gitignore` ignores `.claude`,
+   narrow it to `.claude/*` plus `!.claude/settings.json`; local settings stay
+   ignored. The session-start hook runs `make practice-status`, so every agent
+   session started in the checkout learns whether a newer practice is out.
 3. Link `@workflow/INDEX.md` from the root `CLAUDE.md` or `AGENTS.md`.
 
 ## Growing this layer

@@ -1,11 +1,11 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "django_cfg": "2.4.134",
   "files": {
     "base/README.md": "92e954f4f287ab2b34d37baa5181f14a5d010fbd4a813829d0f0bd972efc0fdb",
     "base/build-host.md": "f710a4b4e4d8596a53163c52df53155a9fe2a7a27d365777b2357ab1246246d2",
-    "base/custom-template/Makefile.practice": "0f676e007dbb6f4cfeaf816f62b8fafaba1fb859efbedc392bf213bc6791d02f",
-    "base/custom-template/README.md": "1f9e2c6ca4aa65122b1cf5a8834fe3d007bc8b020eac7fc8de995d05e3f2267a",
+    "base/custom-template/Makefile.practice": "97c65052ab4ff19dee0a3f431a5954fc129779875aed75984cc4262d5e080b61",
+    "base/custom-template/README.md": "489074cbe47818e93a4fbb4aca0c5d1f05f459d9d7ec136d5d4f5785d2f30e8b",
     "base/custom-template/claude-settings.example.json": "07e82bc1b9d1905ff37656e4ec200d35596e606d1171371ed91890cf794b3f35",
     "base/custom-template/design/README.md": "1db47fe0b9e3e23383c7916d58812d0c79a7eec578f6e070b1d83282395bad76",
     "base/custom-template/design/ROADMAP.md": "318c5b75a4a6690e6ed77f9c8ede162a40b5214afa24cdcda5210043cc90d4fd",
