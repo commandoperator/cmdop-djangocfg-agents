@@ -28,8 +28,16 @@ file too.
 2. Merge `claude-settings.example.json` into the project's
    `.claude/settings.json` and commit it. If `.gitignore` ignores `.claude`,
    narrow it to `.claude/*` plus `!.claude/settings.json`; local settings stay
-   ignored. The session-start hook runs `make practice-status`, so every agent
-   session started in the checkout learns whether a newer practice is out.
+   ignored. The hook is one stable line: it initialises `@agents` and calls
+   `@agents/workflow/base/session-start.sh`, which runs `make practice-status`,
+   so every agent session learns whether a newer practice is out and the
+   hook's logic updates with the practice tag (no copy to touch again).
+   A session reads `.claude/settings.json` only where it starts. When the
+   project sits below the git root, also put the hook in the root's
+   `.claude/settings.json` with paths from the root:
+   `git submodule update --init -q <dir>/@agents 2>/dev/null; sh <dir>/@agents/workflow/base/session-start.sh <dir>`.
+   The hook is opt-in: `practice-update` never writes `.claude/`;
+   `practice-check` prints a note when no hook calls `session-start.sh`.
 3. Link `@workflow/INDEX.md` from the root `CLAUDE.md` or `AGENTS.md`.
 
 ## Growing this layer

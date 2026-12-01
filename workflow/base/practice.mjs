@@ -243,6 +243,15 @@ if (cmd === 'manifest') {
   const indexFile = join(project, INDEX);
   if (!existsSync(indexFile) || readFileSync(indexFile, 'utf8') !== indexText(manifest.version, kinds, linked)) problems.push(`${INDEX} is missing or edited: run sync`);
   if (!ROOT_DOCS.some((f) => existsSync(join(project, f)) && readFileSync(join(project, f), 'utf8').includes('@workflow/INDEX.md'))) problems.push(`neither ${ROOT_DOCS.join(' nor ')} links @workflow/INDEX.md`);
+  // The session-start hook is opt-in, so its absence is a note, not a problem. A project below the git root may carry
+  // it at the root, so look upward.
+  let hooked = false;
+  for (let dir = project; ; dir = dirname(dir)) {
+    const s = join(dir, '.claude', 'settings.json');
+    if (existsSync(s) && readFileSync(s, 'utf8').includes('session-start.sh')) { hooked = true; break; }
+    if (existsSync(join(dir, '.git')) || dirname(dir) === dir) break;
+  }
+  if (!hooked) console.log('practice: note: no .claude/settings.json hook calls session-start.sh (custom-template/README.md, step 2)');
   if (problems.length) fail(`${problems.length} problem(s)\n  ${problems.join('\n  ')}`);
   console.log(`practice ${manifest.version} (${Object.keys(kinds).join(', ')}): ${want.size} files match`);
 } else {

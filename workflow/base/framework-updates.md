@@ -43,7 +43,7 @@ release:
   `@workflow/base` is a link into it. Each kind's shared rules are copied to
   `<kind>/@rules/shared`, because a dev container mounts only its app folder.
 - **Kept current without a person:** the session-start hook initialises the
-  submodule and runs `make practice-status`, which prints `BEHIND … run make
+  submodule and calls `session-start.sh`, which runs `make practice-status`, which prints `BEHIND … run make
   practice-update` (or `EMPTY` in a clone that was not initialised). The agent
   takes the update before new work, reviews the diff (the submodule pointer,
   the copied rules, the index and the lock) and commits it on its own.
@@ -68,6 +68,8 @@ change `include` to `-include`, take the new hook, commit. In a sparse checkout 
 `git sparse-checkout add @agents .claude` first, or the submodule cannot be added and the hook file is skipped.
 A project on practice 2.0 (`@workflow/practice`): `make practice-update` adds `@agents` and relinks
 `@workflow/base`; then `git rm @workflow/practice` removes the old submodule entry, and the hook is taken again.
+A project with the 3.0–3.1 hook (`make -s practice-status` in the hook line): replace the line with the one in
+`claude-settings.example.json` once; from then on the hook's logic is `session-start.sh` and moves with the tag.
 
 ## Base and custom together
 
