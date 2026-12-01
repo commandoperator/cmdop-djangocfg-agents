@@ -1,0 +1,62 @@
+{
+  "brand": "Product",
+  "nav": ["Features", "Pricing", "Docs", "Blog"],
+  "cta": "Get started",
+  "colors": { "page": "#F9F9F9", "panel": "#EBEBEB", "ink": "#171717", "accent": "#2563EB" },
+  "sizes": {
+    "wrap": 1180,
+    "gutter": { "wide": 40, "mobile": 16 },
+    "reading": 680,
+    "standard": 768,
+    "sectionY": { "wide": 96, "mobile": 64 },
+    "type": {
+      "title": { "wide": 52, "mobile": 32 },
+      "section": { "wide": 34, "mobile": 26 },
+      "lead": { "wide": 22, "mobile": 19 }
+    }
+  },
+  "viewports": { "wide": 1440, "mobile": 390 },
+  "footer": [["Product", 5], ["Learn", 4], ["Company", 3], ["Legal", 4]],
+  "closing": { "lines": ["Start with one thing.", "Add the rest when you like."], "action": "Get started", "secondary": "See pricing" },
+  "headlines": [
+    ["Get started.", "product title: a statement, full stop"],
+    ["Connect your data", "a name: article, guide, \"Page not found\""]
+  ],
+  "pages": {
+    "product": {
+      "title": "Product page (pricing, download, contact)",
+      "bands": [
+        { "type": "header-product", "title": "Get started.", "actions": ["Get started", "See the proof"], "meta": "Platforms · meta line, optional" },
+        { "type": "grid", "heading": "Pick a plan", "density": "feature", "label": "Band · wide · grid · card feature",
+          "cards": [
+            { "title": "Free", "badge": "Available", "facts": 2, "primary": "Get started" },
+            { "title": "Pro", "facts": 2, "action": "Plan action →" },
+            { "title": "Team", "facts": 2, "action": "Plan action →" }
+          ] },
+        { "type": "steps", "heading": "How it starts" },
+        { "type": "closing" }
+      ]
+    },
+    "article": {
+      "title": "Article page (guides, legal)",
+      "bands": [
+        [
+          { "type": "header-article", "crumbs": ["Guides", "Getting started"], "eyebrow": "Guide 1 of 4", "title": "Connect your first data source" },
+          { "type": "prose", "code": "$ install …", "aside": { "label": "Aside · in this guide (sticky)", "rows": 4 } }
+        ],
+        { "type": "grid", "heading": "Next in this guide", "align": "start",
+          "cards": [{ "title": "Second guide title" }, { "title": "Third guide title" }, { "title": "Fourth guide title" }] },
+        { "type": "closing" }
+      ]
+    },
+    "plate": {
+      "title": "Plate page (hub with art)",
+      "bands": [
+        { "type": "header-plate", "title": "Product Academy", "actions": ["Start the first path", "All lessons"] },
+        { "type": "grid", "heading": "Paths", "align": "start",
+          "cards": [{ "title": "Path one", "facts": 1 }, { "title": "Path two", "facts": 1 }, { "title": "Path three", "facts": 1 }] },
+        { "type": "closing" }
+      ]
+    }
+  }
+}

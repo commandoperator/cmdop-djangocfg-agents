@@ -1,0 +1,104 @@
+# Build host and private previews
+
+**All development work runs on the build host**, in the project's dev
+container beside its checkout: dev servers, installs, type-checks, tests, story
+suites, builds and screenshots. A developer's laptop runs no dev server and
+compiles nothing. One environment, the same for every person and agent; a
+laptop that stays free.
+
+## Reviewing: a private preview, not a port
+
+- The dev server listens on the host's loopback; a person opens it through a
+  private preview address (with CMDOP: `cmdop expose <port> --name <name>`,
+  printed as `https://<name>-<workspace address>.cmdop.page`).
+- A person at the host opens the exposure and confirms it; an agent never
+  opens a port by itself. The machine's access policy lists which ports may be
+  exposed; widening it is the owner's decision.
+- Previews are private by default, signed in through the owner's workspace
+  session; a guest gets a time-limited share link to one preview. A public
+  exposure is a deliberate, separate switch and never carries an MCP endpoint.
+- One preview per dev server and port; list before adding, close when review
+  ends. A preview is development access, not hosting.
+- **Expose it on the build host's own machine**, never from a laptop through a
+  tunnel back to the host. A dev page loads hundreds of modules; through a
+  laptop's single link they queue, time out, and one failed module leaves the
+  story blank.
+- Every project reviews its dev servers and Storybook this way; no SSH tunnel
+  from a laptop. A link carries a few page loads and WebSockets at a time and
+  answers a "busy" page with `Retry-After` on overload: one tab per Storybook.
+- Before telling anyone a preview is ready, run an end-to-end probe (sign-in,
+  app by cookie and by bearer, token revoked in a trap).
+
+Exact recipe, limits and the Storybook specifics: the framework's
+`docker-cfg/frontend/apps/storybook/WORKBENCH.md`, sections 2 and 4.
+
+## Agents on the host
+
+Agents reach the host through CMDOP first: the machine tools of its MCP server
+(`machines_list`, `exec_run`, `task_*`, `fs_*`), with long jobs as tasks, and
+private previews for review. **SSH is the fallback**: a sound route when the
+machine tools are unavailable or the owner chose it for that host, named in the
+project's custom layer; it does not replace CMDOP for previews. A review
+preview is a private exposure, never an SSH forward; an SSH forward is
+acceptable only for a deployed app's owner-facing view. Each call is checked against the machine's access policy: a refusal
+is the answer, never routed around. No AI is launched or messaged through a
+machine. Details: `WORKBENCH.md`, section 5.
+
+## The dev image: shared, built per project
+
+Every project uses the same dev image, released with Django-CFG in
+`docker-cfg/`; nobody writes their own, and no project builds on another
+project's image. Two layers:
+
+1. **Toolbox** (node, pnpm, Python; `uv` is not in it yet, see below): `docker-cfg/toolbox/`, the verified
+   image compose names as `CANONICAL_TOOLBOX_IMAGE`. A shared build host keeps
+   one built (`docker-cfg-toolbox:<version>`); tag it for your project rather than
+   rebuilding it.
+2. **Storybook dev image** on top of it: Playwright Chromium pinned equal to the
+   `playwright` package (one browser for the dev server, story tests and the MCP
+   `test-run`), polling watcher env, a 4 GB Node heap:
+   `docker-cfg/frontend/apps/storybook/docker/Dockerfile`.
+
+Build the second layer from the release copy (or the build host's framework
+checkout), tagged with your project's name:
+
+```bash
+docker tag docker-cfg-toolbox:<version> <project>-toolbox:dev
+docker build --build-arg BASE_IMAGE=<project>-toolbox:dev --build-arg PLAYWRIGHT_VERSION=<package pin> -t <project>-storybook-dev:local <docker-cfg>/frontend/apps/storybook/docker
+```
+
+`BASE_IMAGE` must be a tag (BuildKit reads a bare image id as a registry name).
+Run it with the checkout mounted at the same path, the same port inside and out,
+`--ulimit nofile=65536:65536`, the polling env, and your uid. The full recipe is
+in `WORKBENCH.md`, section 2. Pass the image to the practice targets as
+`DEV_IMAGE=<project>-storybook-dev:local`. Rebuild after a release that changes
+either Dockerfile or the Playwright pin.
+
+`make update` runs `uv lock`, and the toolbox has no `uv` yet (a framework gap, reported 2026-12-01). Until it
+ships, run it with a pinned uv: `pip install --target /tmp/uv uv==<pin>` inside the container and
+`PATH=/tmp/uv/bin:$PATH`. An unpinned uv may rewrite `uv.lock` to a newer lock revision.
+
+On a fresh `node_modules`, the first story-suite run can fail with "Vitest
+failed to find the current suite" while Vite fills its deps cache. Run it once
+more before reading anything into it.
+
+Something missing from the image is a framework gap: report it upstream
+([framework updates](framework-updates.md)). Do not fork the Dockerfile.
+
+## Node on a host without node
+
+The host may have no node of its own. Run the practice and other scripts in the
+project's dev image, with the checkout mounted at the same path:
+
+```bash
+docker run --rm -u "$(stat -c %u .)" -v "$PWD:$PWD" -w "$PWD" --entrypoint node <dev image> @workflow/base/practice.mjs check --project .
+```
+
+A gate that finds neither node nor the image prints `SKIPPED ... not a pass`
+and exits 0, because nothing else runs it; `PRACTICE_STRICT=1` makes it fail
+(`custom-template/Makefile.practice`).
+
+## What stays with the owner
+
+Exposing a port, widening the access policy, tokens, deploys, releases and
+pushes.

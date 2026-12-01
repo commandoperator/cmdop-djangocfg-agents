@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "make -s practice-status 2>/dev/null || true"
+          }
+        ]
+      }
+    ]
+  }
+}

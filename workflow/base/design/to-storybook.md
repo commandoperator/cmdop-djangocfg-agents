@@ -1,0 +1,54 @@
+# From an accepted reference to a story
+
+The hand-off follows [Storybook first](../storybook-first.md) and the
+workbench runbook (`WORKBENCH.md`); this page adds what the design flow
+requires of it.
+
+## Precedence
+
+- **The visual reference owns composition**: which blocks a page has, their
+  order and weight. The wireframes own information architecture; existing code
+  supplies parts (components, hooks, formatters). When they disagree, the
+  reference wins on layout and the product's truth wins on promises: a figure
+  the data cannot back is not drawn as if it could.
+- **Build the structure the design asks for from parts that exist.** Look for
+  the framework's component first, then the product's own, and write a new one
+  only when neither fits, in the framework's way.
+
+## Typed mocks and API asks
+
+A block the API cannot feed yet is drawn from a **typed mock**: the same type
+the live host will pass, in a fixture marked synthetic, with the missing field
+written as an **API ask** in the plan row. The component never fetches; the
+live host swaps the fixture for the generated hook and the component does not
+change. A figure that only a missing history could give (a trend, a change over
+time) is drawn only when the host passes it, so the live page shows nothing
+rather than an invented number.
+
+## The reference beside the story
+
+Every page story carries its references in the Design panel from one map of
+page to references (visual concepts first, then mid fidelity, then the
+wireframe), and a source-text test fails when a page story has none. The
+`pair` script and the Compare view put reference and story side by side.
+
+## The done gate
+
+A page row closes only when:
+
+1. the story is compared with its reference at 1440 and 390, both themes, and
+   the comparison is reviewed;
+2. every departure is either fixed or a **recorded decision** (RD) in the
+   design folder's `decisions.md`, listed in the plan row as the deviation list:
+   a block dropped for missing data, a control that needs an API, a photo that
+   waits for art, a renamed page;
+3. the gates passed once for the batch (type-check, tests, the story suite).
+
+Green tests alone are not done; a reference followed silently is not done.
+
+## Slices
+
+A large page is built in slices, each a coherent batch with its story and its
+plan line: the structure and the main state first, then the selected and
+secondary states, then the extra tabs and sections. A section with no content
+yet is an RD, never a dead tab or button.
