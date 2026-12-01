@@ -43,7 +43,8 @@ product's `guides/art-direction.md`:
 - **Prefer a cutout** with alpha over a baked background, trimmed to its
   alpha bounds, so it sits on both themes.
 - **Never generate** listing or product photos, logos, flags, avatars or
-  third-party brands.
+  third-party brands. The project's own logo is made by
+  [brand assets](brand.md): geometry plus traced lettering, never a generated master.
 - **Keep provenance** in a `README.md` beside the art: the tool, the job,
   the prompt, the source size, the sha256, and the check on light and dark.
 

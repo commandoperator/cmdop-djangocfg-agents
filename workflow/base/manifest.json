@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "django_cfg": "2.4.134",
   "files": {
     "base/README.md": "85662fc238869518c6c4fb7f2daf8eb146cc4bf3d9fcb99e7fdb280ffe905e68",
@@ -17,7 +17,7 @@
     "base/custom-template/design/guides/README.md": "152b182af79dd9b344d94d82fd6a6f3f4c3c367eb7f5d1a637426421aeb7ad5c",
     "base/custom-template/design/guides/art-direction.md": "b6f1271bd61534a970fe536b0ac576585d326b0ae50c888053bec8bf716eee3c",
     "base/custom-template/design/guides/components.md": "a64a30dc6e4c14d7943c420247aeef9d0fb3ec4cfedd2248ada310a9c3b296dd",
-    "base/custom-template/design/guides/identity.md": "050ab63a34f539ebe104e396f96db5f6c6e428ce7903df80776c06bf8e9deaec",
+    "base/custom-template/design/guides/identity.md": "1c9de30eaad92fb63d1ba0647908c45daffe03affbdeca72d5a1e7451472c789",
     "base/custom-template/design/guides/navigation.md": "20a25636c9f5a6436cb72f5ed22215269c767540163f4125d40d18ea6ccb7220",
     "base/custom-template/design/guides/responsive.md": "b2ea85b01ff0ebf66b30fc01a9dabf1ae3c00649e0860d7950a1fbd2265e053f",
     "base/custom-template/design/reviews/README.md": "b380586ffc1fb58818b18d75012f0edeaf765f2f60136d683ade0fd881ca6143",
@@ -33,9 +33,10 @@
     "base/custom-template/dev/journal/README.md": "812ab2fd47b09f96d3f7456d9be74cc8359b937a1f8c77d2ea44168a28146467",
     "base/custom-template/dev/workarounds.md": "4eaa43484889f75ae120fbaa7441ed9b5e2b26da1a9751b61ed77557db0ae13d",
     "base/design-guides.md": "b6aa637503c96cef87c12e93bf1b55f1aa5b7291607ec48f6b977f1549ae2457",
-    "base/design/README.md": "273894b81e5a2683240d3dbdfd511536d3e6f3939319a53214d3f8436f3591bc",
+    "base/design/README.md": "dec0709267546bf4a1f0ffb4ac1f3f8a310d73e9845bbd2fabd4761e9854c569",
+    "base/design/brand.md": "0d97778036ca9fa1aa26ad12f0472ace4fb5fc85671c2f9251d5ea5571acc904",
     "base/design/generate-first.md": "f174ca2aa65d11767a69c883650751073666f4f6db785cd9d7ae4f2b840dad2a",
-    "base/design/layout.md": "066ea1601d15e65596245ac84de604248217b3ee383a0dc180d1c94c7ca94cf4",
+    "base/design/layout.md": "af89207d6f38f1fc69b793ef3ec544eb2ee5ef632837b5afdd216b171ae424cd",
     "base/design/prompt-template.md": "43362077bb3fd63107bb433ee148f1a988eef36fa03b475a2f0a6f7140cfc387",
     "base/design/reviews.md": "d8f7e5e850441312d40e4cf111db08faf53987556cc966a6b25c00fad2b3fd57",
     "base/design/to-storybook.md": "0f3417c01e2511db2267181ec393e227027d9dd59e1f3464a4fc206b75b9dd85",
