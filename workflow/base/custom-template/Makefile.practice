@@ -76,16 +76,16 @@ practice-update:  ## take the latest practice only (workflow, design flow, share
 practice-sync:  # internal: sync from the fetched release (its own make run, so the mount sees the folder)
 	$(NODE) $(PRACTICE_BASE)/practice.mjs sync --kind $(PRACTICE_KIND) --project . $(PRACTICE_LINK)
 	$(NODE) @workflow/base/practice.mjs check --project .
-	@if [ -z "$(PRACTICE_SRC)" ]; then git add -A -- .gitmodules $(PRACTICE_DIR) @workflow/base @workflow/INDEX.md @agents.lock; fi
+	@if [ -z "$(PRACTICE_SRC)" ]; then git add -A -- .gitmodules $(PRACTICE_DIR) @workflow/base @workflow/INDEX.md @workflow/practice.lock; fi
 	@echo "review the diff (submodule pointer, shared rules, @workflow/INDEX.md and the lock only), commit it on its own"
 
 update: practice-update  ## practice, then Python pinned to the django-cfg the practice names, then @djangocfg/* latest
 	@# The npm packages keep their own version line (ui-core 2.1.x, widgets 0.1.x), so only Python is pinned.
 	@# Pin to the lock's django_cfg, not "latest": right after a release uv's index can still name the previous one
 	@# (uv 0.9 kept 2.4.131 despite --refresh-package --upgrade-package). Older locks carry it as "version".
-	@V=$$(sed -n 's/.*"django_cfg": *"\([^"]*\)".*/\1/p' @agents.lock | head -1); \
-	[ -n "$$V" ] || V=$$(sed -n 's/.*"version": *"\([0-9][^"]*\)".*/\1/p' @agents.lock | head -1); \
-	[ -n "$$V" ] || { echo "update: no django-cfg version in @agents.lock"; exit 1; }; \
+	@V=$$(sed -n 's/.*"django_cfg": *"\([^"]*\)".*/\1/p' @workflow/practice.lock | head -1); \
+	[ -n "$$V" ] || V=$$(sed -n 's/.*"version": *"\([0-9][^"]*\)".*/\1/p' @workflow/practice.lock | head -1); \
+	[ -n "$$V" ] || { echo "update: no django-cfg version in @workflow/practice.lock"; exit 1; }; \
 	echo "update: django-cfg $$V"; \
 	if [ -n "$(PY_DIR)" ] && [ -f $(PY_DIR)/pyproject.toml ]; then (cd $(PY_DIR) && $(UV) lock --refresh-package django-cfg --upgrade-package "django-cfg==$$V") || exit 1; fi; \
 	if [ -n "$(FE_DIR)" ] && [ "$(DJANGOCFG_NPM)" = latest ] && [ -f $(FE_DIR)/package.json ]; then (cd $(FE_DIR) && pnpm up -r --latest '@djangocfg/*') || exit 1; fi

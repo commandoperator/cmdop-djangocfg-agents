@@ -200,7 +200,7 @@ if (cmd === 'manifest') {
   const project = resolve(values.project);
   const lockFile = join(project, '@workflow', 'practice.lock');
   const manifestFile = join(project, '@workflow', 'base', 'manifest.json');
-  if (!existsSync(lockFile)) fail('no @agents.lock: run sync');
+  if (!existsSync(lockFile)) fail('no @workflow/practice.lock: run sync');
   const lock = JSON.parse(readFileSync(lockFile, 'utf8'));
   const linked = lock.source === 'submodule';
   if (linked && !existsSync(manifestFile)) fail(`the ${PRACTICE} submodule is not checked out: run \`git submodule update --init ${PRACTICE}\``);

@@ -54,7 +54,7 @@ between projects, where things are written down).
 | Shared rules | `<kind>/@rules/shared/` | nobody in the project: copied from the submodule on every update |
 | Custom workflow | `@workflow/custom/` | the project: brand, data, hosts, ports, monitors, release steps |
 | Custom rules | `<kind>/@rules/custom/` | the project |
-| Lock | `@agents.lock` | `practice.mjs sync` only |
+| Lock | `@workflow/practice.lock` | `practice.mjs sync` only |
 
 A change the base needs is made upstream and arrives with the next sync; a
 local edit inside `base/` or `shared/` fails the gate. How the layers combine: [framework updates](framework-updates.md#base-and-custom-together);

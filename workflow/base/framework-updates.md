@@ -19,7 +19,7 @@ an agent on the build host can do all of it except the release itself.
 |---|---|---|
 | Python package | the framework source repository | a pinned version in its lock file |
 | `@djangocfg/*` packages | the framework source repository | pinned versions in its `package.json`/lock |
-| Workflow base and shared rules | the framework source (`@workflow/base`, `@rules`), published as the practice repository with its own version | a vendored copy, `@agents.lock` and the generated `@workflow/INDEX.md` |
+| Workflow base and shared rules | the framework source (`@workflow/base`, `@rules`), published as the practice repository with its own version | a vendored copy, `@workflow/practice.lock` and the generated `@workflow/INDEX.md` |
 | Reference app, Storybook workbench, Docker workspace | the framework source (`docker-cfg/`) | its own app built from them |
 | Brand, data, hosts, release steps | the project | `@workflow/custom/`, `@rules/custom/` |
 
@@ -61,7 +61,8 @@ release:
 
 Moving a 1.x project: `git submodule add <repository> @agents`, then
 `make practice-update` (the 1.x `Makefile.practice` cannot do it, so run it
-once from the submodule:
+once from the submodule, with only that `-f` (adding the project's Makefile would run its old included
+targets):
 `make -f @agents/workflow/base/custom-template/Makefile.practice practice-update PRACTICE_KIND=<as before>`),
 change `include` to `-include`, take the new hook, commit.
 A project on practice 2.0 (`@workflow/practice`): `make practice-update` adds `@agents` and relinks
