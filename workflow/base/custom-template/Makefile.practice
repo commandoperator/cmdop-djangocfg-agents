@@ -35,6 +35,15 @@ UV            ?= uv
 DJANGOCFG_NPM ?= latest
 PRACTICE_STRICT ?=
 PRACTICE_DIR  := @agents
+# The project may sit below the git root (one repository, several projects): the submodule is registered when the
+# index holds a gitlink at this path, and .gitmodules lives at the git root.
+PRACTICE_REGISTERED = git ls-files --stage -- $(PRACTICE_DIR) | grep -q '^160000'
+GITMODULES = $$(git rev-parse --show-cdup).gitmodules
+# The tag check on the host, where practice.mjs may not reach git (node in a dev image has none).
+PRACTICE_TAG_CHECK = if [ -z "$(PRACTICE_SRC)" ] && $(PRACTICE_REGISTERED); then \
+	V=$$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' @workflow/practice.lock | head -1); \
+	git -C $(PRACTICE_DIR) tag --points-at HEAD | grep -qx "v$$V" || { echo "practice: $(PRACTICE_DIR) is not at tag v$$V: run make practice-update"; exit 1; }; \
+	[ -z "$$(git -C $(PRACTICE_DIR) status --porcelain)" ] || { echo "practice: $(PRACTICE_DIR) has local changes (change it upstream)"; exit 1; }; fi
 # The base and the rules beside it (workflow/base + rules/shared, or @workflow/base + @rules). A local source is
 # mounted for the dev image; the submodule is inside the checkout already.
 # realpath: a local source reached through a symlink mounts its target, not the link's parent.
@@ -52,7 +61,7 @@ NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMA
 .PHONY: update practice-update practice-sync practice-status practice-check
 practice-status:  ## read-only: is this project behind the latest practice release?
 	@if [ -z "$(NODE)" ]; then echo "practice-status: SKIPPED (no node and no DEV_IMAGE)"; exit 0; fi; \
-	if [ -f .gitmodules ] && grep -q "$(PRACTICE_DIR)" .gitmodules && [ ! -e $(PRACTICE_DIR)/.git ]; then \
+	if $(PRACTICE_REGISTERED) && [ ! -e $(PRACTICE_DIR)/.git ]; then \
 		echo "practice: EMPTY: run git submodule update --init $(PRACTICE_DIR)"; exit 0; fi; \
 	$(NODE) @workflow/base/practice.mjs status --project .
 
@@ -61,7 +70,7 @@ practice-update:  ## take the latest practice only (workflow, design flow, share
 	@if [ -n "$(PRACTICE_SRC)" ]; then \
 		[ -n "$(PRACTICE_BASE)" ] || { echo "practice: PRACTICE_SRC $(PRACTICE_SRC) does not exist"; exit 1; }; \
 	else \
-		if [ -f .gitmodules ] && grep -q "$(PRACTICE_DIR)" .gitmodules; then git submodule update --init -q $(PRACTICE_DIR) || exit 1; \
+		if $(PRACTICE_REGISTERED); then git submodule update --init -q $(PRACTICE_DIR) || exit 1; \
 		else git submodule add -q "$(PRACTICE_REPO)" $(PRACTICE_DIR) || exit 1; fi; \
 		git -C $(PRACTICE_DIR) fetch -q --tags origin || exit 1; \
 		T="$(PRACTICE_REF)"; [ "$$T" = main ] && T=$$(git -C $(PRACTICE_DIR) tag -l 'v*' --sort=-v:refname | head -1); \
@@ -76,7 +85,8 @@ practice-update:  ## take the latest practice only (workflow, design flow, share
 practice-sync:  # internal: sync from the fetched release (its own make run, so the mount sees the folder)
 	$(NODE) $(PRACTICE_BASE)/practice.mjs sync --kind $(PRACTICE_KIND) --project . $(PRACTICE_LINK)
 	$(NODE) @workflow/base/practice.mjs check --project .
-	@if [ -z "$(PRACTICE_SRC)" ]; then git add -A -- .gitmodules $(PRACTICE_DIR) @workflow/base @workflow/INDEX.md @workflow/practice.lock; fi
+	@$(PRACTICE_TAG_CHECK)
+	@if [ -z "$(PRACTICE_SRC)" ]; then git add -A -- $(GITMODULES) $(PRACTICE_DIR) @workflow/base @workflow/INDEX.md @workflow/practice.lock; fi
 	@echo "review the diff (submodule pointer, shared rules, @workflow/INDEX.md and the lock only), commit it on its own"
 
 update: practice-update  ## practice, then Python pinned to the django-cfg the practice names, then @djangocfg/* latest
@@ -94,4 +104,5 @@ update: practice-update  ## practice, then Python pinned to the django-cfg the p
 practice-check:  ## gate: the vendored base and rules match the lock; INDEX.md current and linked
 	@# One shell line: a SKIP ends the recipe here, whatever its exit code.
 	@if [ -z "$(NODE)" ]; then echo "practice-check: SKIPPED (no node and no DEV_IMAGE): not a pass, and nothing else runs it"; exit $(SKIP_EXIT); fi; \
-	$(NODE) @workflow/base/practice.mjs check --project .
+	$(NODE) @workflow/base/practice.mjs check --project . || exit 1; \
+	$(PRACTICE_TAG_CHECK)
