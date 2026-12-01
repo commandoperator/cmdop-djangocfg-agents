@@ -36,6 +36,8 @@ file too.
    project sits below the git root, also put the hook in the root's
    `.claude/settings.json` with paths from the root:
    `git submodule update --init -q <dir>/@agents 2>/dev/null; sh <dir>/@agents/workflow/base/session-start.sh <dir>`.
+   The example also denies edits of the shared layer and reads of the owner's
+   credential files ([hooks](../hooks.md)).
    The hook is opt-in: `practice-update` never writes `.claude/`;
    `practice-check` prints a note when no hook calls `session-start.sh`.
 3. Link `@workflow/INDEX.md` from the root `CLAUDE.md` or `AGENTS.md`.

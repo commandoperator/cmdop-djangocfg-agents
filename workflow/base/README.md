@@ -16,7 +16,7 @@ between projects, where things are written down).
 
 ## The cycle
 
-0. **Current.** The session-start hook runs `make practice-status`; on
+0. **Current.** The session-start hook calls `session-start.sh` (`make practice-status`; [hooks](hooks.md)); on
    `BEHIND`, take `make practice-update` before new work
    ([framework updates](framework-updates.md#the-practice-its-own-repository-a-submodule-in-each-project)).
 1. **Orient.** Read the board (`@dev/README.md`) and the plan of the track you

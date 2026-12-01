@@ -1,4 +1,17 @@
 {
+  "permissions": {
+    "deny": [
+      "Edit(@agents/**)",
+      "Edit(@workflow/base/**)",
+      "Edit(**/@rules/shared/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.npmrc)",
+      "Read(~/.git-credentials)",
+      "Read(~/.docker/config.json)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
