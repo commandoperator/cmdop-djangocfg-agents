@@ -35,6 +35,11 @@ packages/assets/
 Apps import `@<project>/assets/brand/mark` or the SVG files. No app keeps its
 own logo component, PNG or copied SVG.
 
+A product that carries a parent brand (a tool of a larger product) builds no
+package of its own: it consumes the parent's assets package or files, and its
+custom layer names where they come from. This page applies to the product that
+owns the brand.
+
 ## Steps
 
 1. **Find the mark in the picked screens.** The owner's accepted references
