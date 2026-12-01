@@ -47,7 +47,9 @@ laptop that stays free.
   that is not signed in.
 - Ways in, in order: the platform's one-time preview link for the agent's
   browser (CMDOP MCP `previews_list`, then `preview_open{name}`: one preview,
-  a few opens, minutes, signed in as the agent) where the platform offers it;
+  a few opens, minutes, signed in as the agent) where the platform offers it
+  and the owner has turned previews on for that agent (opt-in, like screen
+  access; a refusal means it is off, so ask the owner);
   a share link to one preview that the owner makes; a browser extension reading
   the owner's already signed-in browser, read-only.
 - Headless rendering on the host is only for **batch pictures at fixed widths**
