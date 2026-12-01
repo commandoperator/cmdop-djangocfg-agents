@@ -1,5 +1,11 @@
-# Practice targets. Set the variables in the project's Makefile, then include this file from the vendored base
-# (`include @workflow/base/custom-template/Makefile.practice`), so the targets update with every sync; do not copy it.
+# Practice targets. Set the variables in the project's Makefile, then include this file through the base
+# (`-include @workflow/base/custom-template/Makefile.practice`: `-include`, because in a fresh clone the practice
+# submodule is still empty), so the targets update with every release; do not copy it.
+#
+# The practice is a git submodule at @workflow/practice, checked out at a release tag; @workflow/base links into it.
+# Start or migrate a project once (git and node only):
+#   git submodule add https://github.com/commandoperator/cmdop-djangocfg-assets.git @workflow/practice
+#   make -f @workflow/practice/workflow/base/custom-template/Makefile.practice practice-update PRACTICE_KIND=<kinds>
 #
 #   make practice-status   read-only: is a newer practice out? (the session-start hook runs it)
 #   make practice-update   take the latest practice (docs, design flow, shared rules) only: needs git and node
@@ -7,8 +13,8 @@
 #   make practice-check    the gate: the shared layer is untouched, the index is current and linked
 #
 # PRACTICE_REPO the practice repository (public; the release is its main branch, each release also a tag)
-# PRACTICE_REF  main, or a tag to pin an older practice
-# PRACTICE_SRC  instead of the repository: a local base (a release's workflow/base, or a framework source checkout's
+# PRACTICE_REF  main (the newest release tag), or a tag such as v2.0.0 to pin an older practice
+# PRACTICE_SRC  instead of the submodule: a local base (a release's workflow/base, or a framework source checkout's
 #               projects/docker-cfg/@workflow/base) for a maintainer testing an unreleased change
 # PRACTICE_KIND as for practice.mjs sync: frontend | django | frontend=<dir>,django=<dir>
 # DEV_IMAGE     the project's dev image, used when the host has no node
@@ -28,23 +34,26 @@ FE_DIR        ?= .
 UV            ?= uv
 DJANGOCFG_NPM ?= latest
 PRACTICE_STRICT ?=
-# Where the release is fetched: outside the checkout, so nothing of it can be committed by accident.
-PRACTICE_TMP  ?= /tmp/practice-$(shell id -u)-$(notdir $(CURDIR))
-# The base and the rules beside it (workflow/base + rules/shared, or @workflow/base + @rules): mount both.
+PRACTICE_DIR  := @workflow/practice
+# The base and the rules beside it (workflow/base + rules/shared, or @workflow/base + @rules). A local source is
+# mounted for the dev image; the submodule is inside the checkout already.
 # realpath: a local source reached through a symlink mounts its target, not the link's parent.
-PRACTICE_BASE = $(if $(PRACTICE_SRC),$(realpath $(PRACTICE_SRC)),$(PRACTICE_TMP)/workflow/base)
+PRACTICE_BASE = $(if $(PRACTICE_SRC),$(realpath $(PRACTICE_SRC)),$(CURDIR)/$(PRACTICE_DIR)/workflow/base)
+PRACTICE_LINK = $(if $(PRACTICE_SRC),,--link)
 PRACTICE_ROOT = $(if $(PRACTICE_BASE),$(abspath $(PRACTICE_BASE)/../..))
 SKIP_EXIT = $(if $(PRACTICE_STRICT),1,0)
 
-# node, else the dev image, else SKIPPED (never a pass). The release is mounted only once it exists: docker would
-# create a missing mount point as root, which the next fetch cannot remove. Make expands a whole recipe before running
-# it, so practice-update fetches first and syncs in a second make run that sees the new folder.
-PRACTICE_MOUNT = $(if $(wildcard $(PRACTICE_ROOT)),-v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro)
+# node, else the dev image, else SKIPPED (never a pass). A local source is mounted only once it exists: docker would
+# create a missing mount point as root. Make expands a whole recipe before running it, so practice-update moves the
+# submodule first and syncs in a second make run.
+PRACTICE_MOUNT = $(if $(PRACTICE_SRC),$(if $(wildcard $(PRACTICE_ROOT)),-v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro))
 NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) $(PRACTICE_MOUNT) -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
 
 .PHONY: update practice-update practice-sync practice-status practice-check
 practice-status:  ## read-only: is this project behind the latest practice release?
 	@if [ -z "$(NODE)" ]; then echo "practice-status: SKIPPED (no node and no DEV_IMAGE)"; exit 0; fi; \
+	if [ -f .gitmodules ] && grep -q "$(PRACTICE_DIR)" .gitmodules && [ ! -e $(PRACTICE_DIR)/.git ]; then \
+		echo "practice: EMPTY: run git submodule update --init $(PRACTICE_DIR)"; exit 0; fi; \
 	$(NODE) @workflow/base/practice.mjs status --project .
 
 practice-update:  ## take the latest practice only (workflow, design flow, shared rules), then the gate
@@ -52,14 +61,23 @@ practice-update:  ## take the latest practice only (workflow, design flow, share
 	@if [ -n "$(PRACTICE_SRC)" ]; then \
 		[ -n "$(PRACTICE_BASE)" ] || { echo "practice: PRACTICE_SRC $(PRACTICE_SRC) does not exist"; exit 1; }; \
 	else \
-		rm -rf "$(PRACTICE_TMP)" && git clone -q --depth 1 --branch "$(PRACTICE_REF)" "$(PRACTICE_REPO)" "$(PRACTICE_TMP)" || exit 1; \
+		if [ -f .gitmodules ] && grep -q "$(PRACTICE_DIR)" .gitmodules; then git submodule update --init -q $(PRACTICE_DIR) || exit 1; \
+		else git submodule add -q "$(PRACTICE_REPO)" $(PRACTICE_DIR) || exit 1; fi; \
+		git -C $(PRACTICE_DIR) fetch -q --tags origin || exit 1; \
+		T="$(PRACTICE_REF)"; [ "$$T" = main ] && T=$$(git -C $(PRACTICE_DIR) tag -l 'v*' --sort=-v:refname | head -1); \
+		[ -n "$$T" ] || { echo "practice: no release tag in $(PRACTICE_REPO)"; exit 1; }; \
+		git -C $(PRACTICE_DIR) -c advice.detachedHead=false checkout -q "$$T" || exit 1; \
+		echo "practice: $(PRACTICE_DIR) at $$T"; \
 	fi
-	@$(MAKE) --no-print-directory practice-sync
+	@# The same makefile as this run: on the first run (`make -f @workflow/practice/...`) the project's include does not
+	@# resolve yet.
+	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) practice-sync
 
 practice-sync:  # internal: sync from the fetched release (its own make run, so the mount sees the folder)
-	$(NODE) $(PRACTICE_BASE)/practice.mjs sync --kind $(PRACTICE_KIND) --project .
+	$(NODE) $(PRACTICE_BASE)/practice.mjs sync --kind $(PRACTICE_KIND) --project . $(PRACTICE_LINK)
 	$(NODE) @workflow/base/practice.mjs check --project .
-	@echo "review the diff (shared layer and @workflow/INDEX.md only), commit it on its own"
+	@if [ -z "$(PRACTICE_SRC)" ]; then git add -A -- .gitmodules $(PRACTICE_DIR) @workflow/base @workflow/INDEX.md @workflow/practice.lock; fi
+	@echo "review the diff (submodule pointer, shared rules, @workflow/INDEX.md and the lock only), commit it on its own"
 
 update: practice-update  ## practice, then Python pinned to the django-cfg the practice names, then @djangocfg/* latest
 	@# The npm packages keep their own version line (ui-core 2.1.x, widgets 0.1.x), so only Python is pinned.

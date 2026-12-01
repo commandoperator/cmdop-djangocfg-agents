@@ -2,9 +2,12 @@
 // The shared workflow base and shared rules, vendored read-only into a project.
 //
 //   manifest [--base <dir>] [--rules <dir>] --version <v> [--django-cfg <v>]   maintainer: write <base>/manifest.json
-//   sync [--base <dir>] [--rules <dir>] --kind <frontend|django|frontend=<dir>,django=<dir>> [--project .]
+//   sync [--base <dir>] [--rules <dir>] --kind <frontend|django|frontend=<dir>,django=<dir>> [--project .] [--link]
 //                                                        vendor into @workflow/base and @rules/shared, write the lock
-//                                                        and the generated @workflow/INDEX.md (base first, then custom)
+//                                                        and the generated @workflow/INDEX.md (base first, then custom).
+//                                                        --link: the base is the project's @workflow/practice submodule;
+//                                                        @workflow/base becomes a relative link into it (kinds stay
+//                                                        copies: dev containers mount only the kind's folder)
 //   check [--project .]                                  fail on a local edit, a missing or extra file, a stale lock,
 //                                                        a stale INDEX.md, or root instructions that do not link it
 //   status [--project .] [--latest <url|file>]           read-only: is the lock behind the latest practice release?
@@ -13,7 +16,8 @@
 // --base defaults to this script's folder, --rules to the rules beside it.
 // Only Markdown is vendored from the rules. Node >= 22, no dependencies.
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -21,14 +25,17 @@ import { parseArgs } from 'node:util';
 const KINDS = ['django', 'frontend'];
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { base: { type: 'string' }, rules: { type: 'string' }, version: { type: 'string' }, kind: { type: 'string' }, project: { type: 'string', default: '.' }, latest: { type: 'string' }, 'django-cfg': { type: 'string' } },
+  options: { base: { type: 'string' }, rules: { type: 'string' }, version: { type: 'string' }, kind: { type: 'string' }, project: { type: 'string', default: '.' }, latest: { type: 'string' }, 'django-cfg': { type: 'string' }, link: { type: 'boolean' } },
 });
 // The latest practice release: the manifest on the practice repository's main branch.
 const LATEST = 'https://raw.githubusercontent.com/commandoperator/cmdop-djangocfg-assets/main/workflow/base/manifest.json';
 const INDEX = join('@workflow', 'INDEX.md');
 const ROOT_DOCS = ['CLAUDE.md', 'AGENTS.md'];
+// The practice repository as a git submodule, checked out at a release tag; @workflow/base links into it.
+const PRACTICE = join('@workflow', 'practice');
+const LINK = join('practice', 'workflow', 'base');
 /** The generated entry page: what an agent reads, in which order, and how the layers combine. */
-function indexText(version, kinds) {
+function indexText(version, kinds, linked = false) {
   const rules = Object.entries(kinds).map(([k, rel]) => `- \`${rel}/\` — shared ${k} rules (read-only)`).join('\n');
   // Each kind's own rules sit beside its shared folder (frontend/@rules/custom next to frontend/@rules/shared).
   const custom = Object.entries(kinds).map(([k, rel]) => `- \`${join(dirname(rel), 'custom')}/\` — this project's own ${k} rules`).join('\n');
@@ -40,11 +47,12 @@ project's own.
 
 ## 1. Shared (read-only here; change it upstream)
 
+- [base/brief.md](base/brief.md) — start here: how framework, practice and project fit, and the stance
 - [base/README.md](base/README.md) — the development cycle, build host, Storybook first, plans
 - [base/working-rules.md](base/working-rules.md) — which rule wins, commits, statuses, reports, lessons, parallel sessions
 - [base/design/README.md](base/design/README.md) — the design flow
 - [base/framework-updates.md](base/framework-updates.md) — taking a release, proposing a change
-${rules}
+${linked ? `- \`practice/\` — the practice repository itself (git submodule at tag v${version}); search here, \`base\` links into it\n` : ''}${rules}
 
 ## 2. This project (edit freely)
 
@@ -135,9 +143,14 @@ if (cmd === 'manifest') {
     if (other.length) fail(`--kind folder ${rel} holds non-Markdown files (${other.slice(0, 3).join(', ')}): not a rules folder, nothing changed`);
   }
   const destBase = join(project, '@workflow', 'base');
+  const linked = Boolean(values.link);
+  if (linked && base !== resolve(project, PRACTICE, 'workflow', 'base')) fail(`--link syncs from ${PRACTICE}/workflow/base, not ${base}`);
   rmSync(destBase, { recursive: true, force: true });
-  mkdirSync(destBase, { recursive: true });
-  cpSync(base, destBase, { recursive: true, filter: (src) => !src.endsWith('.DS_Store') });
+  if (linked) symlinkSync(LINK, destBase, 'dir');
+  else {
+    mkdirSync(destBase, { recursive: true });
+    cpSync(base, destBase, { recursive: true, filter: (src) => !src.endsWith('.DS_Store') });
+  }
   for (const [kind, rel] of Object.entries(kinds)) {
     const destRules = join(project, rel);
     if (lstatSync(destRules, { throwIfNoEntry: false })) rmSync(destRules, { recursive: true, force: true });
@@ -147,14 +160,19 @@ if (cmd === 'manifest') {
     }
   }
   const { version, django_cfg } = JSON.parse(readFileSync(manifestFile, 'utf8'));
-  writeFileSync(join(project, '@workflow', 'practice.lock'), `${JSON.stringify({ version, ...(django_cfg ? { django_cfg } : {}), kinds, manifest: sha(manifestFile) }, null, 2)}\n`);
-  writeFileSync(join(project, INDEX), indexText(version, kinds));
-  const linked = ROOT_DOCS.some((f) => existsSync(join(project, f)) && readFileSync(join(project, f), 'utf8').includes(INDEX.split(sep).join('/')));
+  writeFileSync(join(project, '@workflow', 'practice.lock'), `${JSON.stringify({ version, ...(django_cfg ? { django_cfg } : {}), ...(linked ? { source: 'submodule' } : {}), kinds, manifest: sha(manifestFile) }, null, 2)}\n`);
+  writeFileSync(join(project, INDEX), indexText(version, kinds, linked));
+  const rootLinked = ROOT_DOCS.some((f) => existsSync(join(project, f)) && readFileSync(join(project, f), "utf8").includes(INDEX.split(sep).join("/")));
   console.log(`synced ${version} (${Object.keys(kinds).join(', ')}) into ${project}; review the diff, then commit`);
-  if (!linked) console.log(`next: link @workflow/INDEX.md from ${ROOT_DOCS.join(' or ')} (check fails until it does)`);
+  if (!rootLinked) console.log(`next: link @workflow/INDEX.md from ${ROOT_DOCS.join(' or ')} (check fails until it does)`);
 } else if (cmd === 'status') {
   const lockFile = join(resolve(values.project), '@workflow', 'practice.lock');
-  const have = existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, 'utf8')).version : null;
+  const lockData = existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, 'utf8')) : {};
+  const have = lockData.version ?? null;
+  if (lockData.source === 'submodule' && !existsSync(join(resolve(values.project), PRACTICE, 'workflow', 'base', 'manifest.json'))) {
+    console.log(`practice: EMPTY: the ${PRACTICE} submodule is not checked out (a fresh clone or worktree): run \`git submodule update --init ${PRACTICE}\``);
+    process.exit(0);
+  }
   const num = (v) => (/^\d+(\.\d+)*$/.test(v ?? '') ? v.split('.').map(Number) : null);
   if (have && !num(have)) { console.log(`practice: ${have} is a source snapshot, not a release: no release check`); process.exit(0); }
   const src = values.latest ?? LATEST;
@@ -180,12 +198,25 @@ if (cmd === 'manifest') {
   const lockFile = join(project, '@workflow', 'practice.lock');
   const manifestFile = join(project, '@workflow', 'base', 'manifest.json');
   if (!existsSync(lockFile)) fail('no @workflow/practice.lock: run sync');
-  if (!existsSync(manifestFile)) fail('no @workflow/base/manifest.json: run sync');
   const lock = JSON.parse(readFileSync(lockFile, 'utf8'));
+  const linked = lock.source === 'submodule';
+  if (linked && !existsSync(manifestFile)) fail(`the ${PRACTICE} submodule is not checked out: run \`git submodule update --init ${PRACTICE}\``);
+  if (!existsSync(manifestFile)) fail('no @workflow/base/manifest.json: run sync');
   const kinds = lock.kinds ?? { [lock.kind]: DEFAULT_RULES };
   const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
   const problems = [];
   if (lock.manifest !== sha(manifestFile) || lock.version !== manifest.version) problems.push(`lock ${lock.version} does not match the vendored base ${manifest.version}`);
+  if (linked) {
+    const link = join(project, '@workflow', 'base');
+    if (!lstatSync(link).isSymbolicLink() || readlinkSync(link) !== LINK) problems.push(`@workflow/base must be a link to ${LINK}: run sync`);
+    // The submodule sits on the release tag with nothing changed in it. No git (a bare node image): said, not passed.
+    try {
+      const git = (...a) => execFileSync('git', ['-C', join(project, PRACTICE), ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      const tags = git('tag', '--points-at', 'HEAD').split('\n');
+      if (!tags.includes(`v${manifest.version}`)) problems.push(`${PRACTICE} is not at tag v${manifest.version}: run make practice-update`);
+      if (git('status', '--porcelain')) problems.push(`${PRACTICE} has local changes (change it upstream)`);
+    } catch { console.log(`practice: git not available here, the ${PRACTICE} tag was not checked`); }
+  }
   const want = new Map();
   for (const [key, hash] of Object.entries(manifest.files)) {
     if (key.startsWith('base/')) want.set(join('@workflow', 'base', key.slice(5)), hash);
@@ -205,7 +236,7 @@ if (cmd === 'manifest') {
   }
   for (const file of have) if (!want.has(file)) problems.push(`extra ${file} (custom work belongs in @workflow/custom or @rules/custom)`);
   const indexFile = join(project, INDEX);
-  if (!existsSync(indexFile) || readFileSync(indexFile, 'utf8') !== indexText(manifest.version, kinds)) problems.push(`${INDEX} is missing or edited: run sync`);
+  if (!existsSync(indexFile) || readFileSync(indexFile, 'utf8') !== indexText(manifest.version, kinds, linked)) problems.push(`${INDEX} is missing or edited: run sync`);
   if (!ROOT_DOCS.some((f) => existsSync(join(project, f)) && readFileSync(join(project, f), 'utf8').includes('@workflow/INDEX.md'))) problems.push(`neither ${ROOT_DOCS.join(' nor ')} links @workflow/INDEX.md`);
   if (problems.length) fail(`${problems.length} problem(s)\n  ${problems.join('\n  ')}`);
   console.log(`practice ${manifest.version} (${Object.keys(kinds).join(', ')}): ${want.size} files match`);

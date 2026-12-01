@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "make -s practice-status 2>/dev/null || true"
+            "command": "git submodule update --init -q @workflow/practice 2>/dev/null; make -s practice-status 2>/dev/null || echo 'practice: status unavailable: run make practice-update'"
           }
         ]
       }

@@ -72,4 +72,4 @@ the repository. In the same change as the work:
 - After each release the maintainer announces it; products update within their
   next batch.
 - Nobody copies framework files by hand: a copy is a fork. If something is
-  missing from the vendored base, ask for it to be vendored.
+  missing from the practice, propose it upstream.

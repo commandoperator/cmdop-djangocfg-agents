@@ -1,0 +1,59 @@
+---
+title: Agent brief
+status: current
+audience: every agent and developer, in any project built on Django-CFG
+last_reviewed: 2026-12-01
+---
+
+# Agent brief
+
+Read this first in any project that carries the practice (`@workflow/practice`). It says how the pieces fit, so the
+agent knows where to look and what to change, whatever the product. The rules themselves are in
+[working rules](working-rules.md); this page is the map and the stance.
+
+## How it is put together
+
+| Layer | Where | Who changes it |
+|---|---|---|
+| Framework | `django-cfg` (PyPI), `@djangocfg/*` (npm), the Docker stack (`docker-cfg`) | upstream, by release |
+| Practice | the practice repository, a git submodule at `@workflow/practice` on a release tag; `@workflow/base` links into it; each kind's shared rules are copied to `<kind>/@rules/shared` | upstream, by practice release |
+| Project | `@workflow/custom/`, `<kind>/@rules/custom/`, `@dev/` (the board), the design folder | the project |
+
+- **Entry point:** `@workflow/INDEX.md`, generated on every update and linked from the project's `CLAUDE.md` or
+  `AGENTS.md`. It lists what to read, in order, and how the layers combine.
+- **Search:** the practice is plain files in the checkout. Search `@workflow/practice/` (and `<kind>/@rules/`), not
+  the web and not memory. An empty `@workflow/practice` means a fresh clone: `git submodule update --init
+  @workflow/practice`.
+- **Current:** `make practice-status` at session start (a hook runs it); on `BEHIND`, `make practice-update`, review,
+  commit on its own.
+- **Never edit the shared layer in place.** `make practice-check` fails on it. A general improvement goes upstream
+  ([framework updates](framework-updates.md)); a project fact goes into the custom layer; a departure is written as an
+  override with the reason and the owner's decision.
+
+## Engineering stance
+
+- Fix the cause, not the symptom; look for the short path to the fundamental fix.
+- One source of truth per fact, clear ownership, low coupling. Before writing a helper, a component or a rule, find the
+  one that exists: the framework first (`ui-core`, widgets, generated clients), then the project.
+- Read the rules and the actual code before writing. A tool's success is not evidence; look at the result.
+- Simple, direct contracts; linear logic. Anticipate what a change breaks later.
+- Code and every `.md` file in English, without filler. Short, precise code comments.
+- Talk to the owner briefly: the answer first, details when asked.
+
+## Product stance
+
+For anything a user sees: the fewest steps and settings, one primary action per view, an interface that needs no
+explanation, the honest state in words (never colour alone), no invented data or features. In an AI-first product the
+quality of the result matters more than collecting input.
+
+## Working unattended
+
+When the owner is away, keep working through the plan until it is done: the plan's Next action decides the order,
+review and refine the plan as you go, and stop only on a decision that is the owner's (write it into the plan as the
+exact question). Sub-agents get separate paths and do not run builds; builds and tests run once, at the end. Report
+at the end, briefly: done, verified, skipped, blocked, next ([working rules](working-rules.md#reports)).
+
+## What is never done without the owner
+
+Deploys and releases that need a one-time code, deleting data, messages to anyone outside the session, secrets in
+files or chat, and changing a decision the owner made. The project's custom layer names its own additions.

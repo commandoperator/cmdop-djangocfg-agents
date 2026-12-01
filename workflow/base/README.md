@@ -2,11 +2,13 @@
 
 How products built on Django-CFG are developed: on a build host, story first,
 reviewed through a private preview, with plans that let any person or agent
-resume. This folder is the **base** every project vendors read-only; a project
+resume. This folder is the **base** every project carries read-only (a git submodule at `@workflow/practice`); a project
 adds its own **custom** layer beside it. Release: the practice repository
 [commandoperator/cmdop-djangocfg-assets](https://github.com/commandoperator/cmdop-djangocfg-assets), with its own
 version (`workflow/base/` next to `rules/shared/`, one `manifest.json` that also names the django-cfg release). A copy
 inside a django-cfg checkout is the one shipped with that release; the latest is always that repository's `main`.
+
+New to a project on this practice: read the [agent brief](brief.md) first.
 
 Several projects and agents work on this at once: start with
 [working together](working-together.md) (who owns what, how work crosses
@@ -16,7 +18,7 @@ between projects, where things are written down).
 
 0. **Current.** The session-start hook runs `make practice-status`; on
    `BEHIND`, take `make practice-update` before new work
-   ([framework updates](framework-updates.md#the-practice-its-own-repository-a-pinned-copy-in-each-project)).
+   ([framework updates](framework-updates.md#the-practice-its-own-repository-a-submodule-in-each-project)).
 1. **Orient.** Read the board (`@dev/README.md`) and the plan of the track you
    take: real Git state, who claims which paths, the Next action
    ([plans and journal](plans-and-journal.md)). The plan names the row, its
@@ -48,10 +50,10 @@ between projects, where things are written down).
 
 | Layer | Lives in the project at | Who edits it |
 |---|---|---|
-| Base workflow | `@workflow/base/` | nobody in the project: it is vendored from a Django-CFG release |
-| Shared rules | `@rules/shared/` | nobody in the project: vendored with the base |
+| Practice | `@workflow/practice/` (git submodule on a release tag); `@workflow/base/` links into it | nobody in the project: it comes from a practice release |
+| Shared rules | `<kind>/@rules/shared/` | nobody in the project: copied from the submodule on every update |
 | Custom workflow | `@workflow/custom/` | the project: brand, data, hosts, ports, monitors, release steps |
-| Custom rules | `@rules/custom/` | the project |
+| Custom rules | `<kind>/@rules/custom/` | the project |
 | Lock | `@workflow/practice.lock` | `practice.mjs sync` only |
 
 A change the base needs is made upstream and arrives with the next sync; a
@@ -63,10 +65,11 @@ the project's generated entry page is `@workflow/INDEX.md`. Start a project with
 
 ## The gate
 
-`node @workflow/base/practice.mjs check` (in the project's gates) fails when a
-vendored file differs from the manifest, a file is missing or extra, or the
-lock does not match the vendored version. `sync` vendors a newer snapshot and
-rewrites the lock; review the diff like any dependency upgrade.
+`node @workflow/base/practice.mjs check` (in the project's gates) fails when
+the submodule is not on its release tag or has local changes, a copied rule
+differs from the manifest, a file is missing or extra, or the lock and the
+index are stale. `make practice-update` moves the submodule and rewrites the
+rest; review the diff like any dependency upgrade.
 
 ## Pages
 

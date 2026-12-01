@@ -4,23 +4,26 @@ Each step ends with its check.
 
 1. **Workspace.** Start from the Django-CFG Docker workspace on the build host;
    the checkout lives there. *Check:* the toolbox container runs.
-2. **Practice.** Take the practice from its repository, which is public and
-   has its own version:
-   `git clone --depth 1 https://github.com/commandoperator/cmdop-djangocfg-assets /tmp/practice`,
-   then `node /tmp/practice/workflow/base/practice.mjs sync --project . --kind frontend`
+2. **Practice.** Add the practice repository (public, own version) as a git
+   submodule and take its newest release:
+   `git submodule add https://github.com/commandoperator/cmdop-djangocfg-assets.git @workflow/practice`,
+   then `make -f @workflow/practice/workflow/base/custom-template/Makefile.practice practice-update PRACTICE_KIND=frontend`
    (or `django`). A repository with both apps keeps one base at its root and a
-   rules folder per app: `--kind frontend=frontend/@rules/shared,django=django/@rules/shared`.
-   A host without node runs it in the dev image (`build-host.md`).
+   rules folder per app: `PRACTICE_KIND=frontend=frontend/@rules/shared,django=django/@rules/shared`.
+   `@workflow/base` becomes a link into the submodule; each kind's shared rules
+   are copied, because a dev container mounts only its app folder. A host
+   without node runs it in the dev image (`build-host.md`).
    - Copy `custom-template/` (without `design/` and `dev/`) to
      `@workflow/custom/` and fill it.
    - Copy `custom-template/design/` once to `@design/` when the product has a
      UI ([design flow](design/README.md)).
    - In the project's Makefile, set the practice variables and
-     `include @workflow/base/custom-template/Makefile.practice`. Do not copy
-     it. From then on `make practice-update` takes new releases.
+     `-include @workflow/base/custom-template/Makefile.practice` (`-include`:
+     a fresh clone has an empty submodule until it is initialised). Do not
+     copy it. From then on `make practice-update` takes new releases.
    - Merge `custom-template/claude-settings.example.json` into
-     `.claude/settings.json`. Its session-start hook runs
-     `make practice-status`.
+     `.claude/settings.json`. Its session-start hook initialises the
+     submodule and runs `make practice-status`.
    - In a sparse checkout, run `git sparse-checkout add @workflow` first, or
      `git add` refuses the new files.
 

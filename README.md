@@ -1,23 +1,28 @@
 # Django-CFG practice
 
 The shared way products built on [Django-CFG](https://github.com/commandoperator/cmdop-djangocfg) are developed:
-the workflow, the design flow and the shared Django and frontend rules. A project vendors a pinned copy and adds its
-own layer beside it; this repository is generated from the framework source on every practice release.
+the workflow, the design flow and the shared Django and frontend rules. Each project carries it as a git submodule
+pinned to a release tag and adds its own layer beside it; this repository is generated from the framework source on
+every practice release. Agents start at [AGENTS.md](AGENTS.md).
 
 | Folder | What |
 |---|---|
-| `workflow/base/` | the cycle, build host, Storybook first, the design flow, plans, the custom-layer template, `practice.mjs` |
+| `workflow/base/` | the agent brief, the cycle, build host, Storybook first, the design flow, plans, the custom-layer template, `practice.mjs` |
 | `rules/shared/django/`, `rules/shared/frontend/` | the shared rules every project reads |
 
 ## Use it in a project
 
-1. Include `@workflow/base/custom-template/Makefile.practice` from the project's Makefile (after the first sync).
-2. `make practice-update` vendors `@workflow/base/` and the shared rules, writes `@workflow/practice.lock` and the
-   generated `@workflow/INDEX.md` (shared first, then the project's own layer, and how they combine).
-3. Link `@workflow/INDEX.md` from the project's `CLAUDE.md` or `AGENTS.md`; `make practice-check` is the gate.
-4. Keep the project's own workflow in `@workflow/custom/` and rules in `@rules/custom/`.
+1. Once: `git submodule add https://github.com/commandoperator/cmdop-djangocfg-assets.git @workflow/practice`, then
+   `make -f @workflow/practice/workflow/base/custom-template/Makefile.practice practice-update PRACTICE_KIND=<kinds>`
+   (for example `frontend=frontend/@rules/shared,django=django/@rules/shared`).
+2. In the project's Makefile: set `PRACTICE_KIND`, then `-include @workflow/base/custom-template/Makefile.practice`.
+3. `make practice-update` moves the submodule to the newest release tag, links `@workflow/base` into it, copies each
+   kind's shared rules, and writes `@workflow/practice.lock` and the generated `@workflow/INDEX.md`.
+4. Link `@workflow/INDEX.md` from the project's `CLAUDE.md` or `AGENTS.md`; `make practice-check` is the gate.
+5. Keep the project's own workflow in `@workflow/custom/` and rules in `<kind>/@rules/custom/`.
 
-`make practice-status` says whether a newer release is out; the custom template's session-start hook runs it.
+A fresh clone needs `git submodule update --init @workflow/practice` (the custom template's session-start hook runs it,
+then `make practice-status`).
 
 Releases are tags (`v1.2.3`); `main` is always the latest release. `workflow/base/manifest.json` names the version
 and the django-cfg release it was exported against.
