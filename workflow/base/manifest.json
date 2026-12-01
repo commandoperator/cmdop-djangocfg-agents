@@ -1,11 +1,11 @@
 {
-  "version": "3.4.0",
+  "version": "3.4.1",
   "django_cfg": "2.4.138",
   "files": {
     "base/README.md": "aeb26837537a38ae22de0f1327163f82543f0940b2161f00ad065af2b9ea7c35",
     "base/brief.md": "0e66a545eb90ecdfeb1eeea614811ad9982397079d32a8acc70fbab37a961991",
     "base/build-host.md": "b3df7ac00cfbdba1cc8d57034f7a2a86140e327fb35541ecacb4d76fff05906a",
-    "base/custom-template/Makefile.practice": "4ef02b40eef746fef5235c59c6ff881538e6f96ce836f7701f5264168d5c39ce",
+    "base/custom-template/Makefile.practice": "cd3fba79495fb8c40033bb540b16f0ac9f47022f1c5f90ba712e145bb57e4437",
     "base/custom-template/README.md": "575052ca4ec2e1fa22233f914f10df8f926a82633f6ebbacc741bbdcffe89013",
     "base/custom-template/claude-settings.example.json": "1a82f00b0487772d0b182d095bdd125ea57cb8a9d68077e6882ee228f76ce36b",
     "base/custom-template/design/README.md": "c0e6a7be1bb55f77bc7344759d7ad3dc886463bc5232bb0a28619522e7d6c824",

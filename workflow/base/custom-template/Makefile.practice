@@ -93,7 +93,9 @@ practice-sync:  # internal: sync from the fetched release (its own make run, so 
 	$(NODE) $(PRACTICE_BASE)/practice.mjs sync --kind $(PRACTICE_KIND) --project . $(PRACTICE_LINK) $(if $(and $(PRACTICE_SKILLS),$(PRACTICE_LINK)),--skills $(PRACTICE_SKILLS))
 	$(NODE) @workflow/base/practice.mjs check --project .
 	@$(PRACTICE_TAG_CHECK)
-	@if [ -z "$(PRACTICE_SRC)" ]; then git add -A -- $(GITMODULES) $(PRACTICE_DIR) @workflow/base @workflow/INDEX.md @workflow/practice.lock $$(ls -d .claude/skills .agents/skills 2>/dev/null); fi
+	@if [ -z "$(PRACTICE_SRC)" ]; then git add -A -- $(GITMODULES) $(PRACTICE_DIR) @workflow/base @workflow/INDEX.md @workflow/practice.lock; fi
+	@# The skill links are ours to commit even where .claude/ is ignored (only settings.json is kept), hence -f.
+	@if [ -z "$(PRACTICE_SRC)" ] && [ -n "$$(ls -d .claude/skills .agents/skills 2>/dev/null)" ]; then git add -A -f -- $$(ls -d .claude/skills .agents/skills 2>/dev/null); fi
 	@if [ -n "$(PRACTICE_GITHOOKS)" ]; then $(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) practice-githooks; fi
 	@echo "review the diff (submodule pointer, shared rules, @workflow/INDEX.md and the lock only), commit it on its own"
 
