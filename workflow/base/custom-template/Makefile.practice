@@ -37,6 +37,8 @@ DJANGOCFG_NPM ?= latest
 PRACTICE_STRICT ?=
 # PRACTICE_GITHOOKS 1: practice-update also installs the git hooks (pre-commit, pre-push; ../githooks/)
 PRACTICE_GITHOOKS ?=
+# PRACTICE_SKILLS claude,agents: link the practice skills into .claude/skills and/or .agents/skills (empty: none)
+PRACTICE_SKILLS ?=
 PRACTICE_DIR  := @agents
 # The project may sit below the git root (one repository, several projects): the submodule is registered when the
 # index holds a gitlink at this path, and .gitmodules lives at the git root.
@@ -88,10 +90,10 @@ practice-update:  ## take the latest practice only (workflow, design flow, share
 	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) practice-sync
 
 practice-sync:  # internal: sync from the fetched release (its own make run, so the mount sees the folder)
-	$(NODE) $(PRACTICE_BASE)/practice.mjs sync --kind $(PRACTICE_KIND) --project . $(PRACTICE_LINK)
+	$(NODE) $(PRACTICE_BASE)/practice.mjs sync --kind $(PRACTICE_KIND) --project . $(PRACTICE_LINK) $(if $(and $(PRACTICE_SKILLS),$(PRACTICE_LINK)),--skills $(PRACTICE_SKILLS))
 	$(NODE) @workflow/base/practice.mjs check --project .
 	@$(PRACTICE_TAG_CHECK)
-	@if [ -z "$(PRACTICE_SRC)" ]; then git add -A -- $(GITMODULES) $(PRACTICE_DIR) @workflow/base @workflow/INDEX.md @workflow/practice.lock; fi
+	@if [ -z "$(PRACTICE_SRC)" ]; then git add -A -- $(GITMODULES) $(PRACTICE_DIR) @workflow/base @workflow/INDEX.md @workflow/practice.lock $$(ls -d .claude/skills .agents/skills 2>/dev/null); fi
 	@if [ -n "$(PRACTICE_GITHOOKS)" ]; then $(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) practice-githooks; fi
 	@echo "review the diff (submodule pointer, shared rules, @workflow/INDEX.md and the lock only), commit it on its own"
 

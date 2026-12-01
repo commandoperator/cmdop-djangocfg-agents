@@ -8,6 +8,8 @@
 //                                                        --link: the base is the project's @agents submodule;
 //                                                        @workflow/base becomes a relative link into it (kinds stay
 //                                                        copies: dev containers mount only the kind's folder)
+//                                                        --skills claude,agents: relative links to the practice
+//                                                        skills in .claude/skills and/or .agents/skills (needs --link)
 //   check [--project .]                                  fail on a local edit, a missing or extra file, a stale lock,
 //                                                        a stale INDEX.md, or root instructions that do not link it
 //   status [--project .] [--latest <url|file>]           read-only: is the lock behind the latest practice release?
@@ -25,7 +27,7 @@ import { parseArgs } from 'node:util';
 const KINDS = ['django', 'frontend'];
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { base: { type: 'string' }, rules: { type: 'string' }, version: { type: 'string' }, kind: { type: 'string' }, project: { type: 'string', default: '.' }, latest: { type: 'string' }, 'latest-version': { type: 'string' }, 'django-cfg': { type: 'string' }, link: { type: 'boolean' } },
+  options: { base: { type: 'string' }, rules: { type: 'string' }, version: { type: 'string' }, kind: { type: 'string' }, project: { type: 'string', default: '.' }, latest: { type: 'string' }, 'latest-version': { type: 'string' }, 'django-cfg': { type: 'string' }, link: { type: 'boolean' }, skills: { type: 'string' } },
 });
 // The latest practice release: the manifest on the practice repository's main branch.
 const LATEST = 'https://raw.githubusercontent.com/commandoperator/cmdop-djangocfg-agents/main/workflow/base/manifest.json';
@@ -34,6 +36,9 @@ const ROOT_DOCS = ['CLAUDE.md', 'AGENTS.md'];
 // The practice repository as a git submodule at the project root (@agents), on a release tag; @workflow/base links into it.
 const PRACTICE = '@agents';
 const LINK = join('..', '@agents', 'workflow', 'base');
+// Where each agent family looks for project skills.
+const SKILL_DIRS = { claude: join('.claude', 'skills'), agents: join('.agents', 'skills') };
+const SKILLS_IN = `${PRACTICE}/workflow/base/skills/`;
 /** The generated entry page: what an agent reads, in which order, and how the layers combine. */
 function indexText(version, kinds, linked = false) {
   const rules = Object.entries(kinds).map(([k, rel]) => `- \`${rel}/\` — shared ${k} rules (read-only)`).join('\n');
@@ -52,6 +57,7 @@ project's own.
 - [base/working-rules.md](base/working-rules.md) — which rule wins, commits, statuses, reports, lessons, parallel sessions
 - [base/design/README.md](base/design/README.md) — the design flow
 - [base/framework-updates.md](base/framework-updates.md) — taking a release, proposing a change
+- [base/skills/README.md](base/skills/README.md) — skills: playbooks for common tasks (read the page when your tool has no skills)
 ${linked ? `- [../@agents/AGENTS.md](../@agents/AGENTS.md) — the practice repository itself (git submodule \`@agents\` at tag v${version}); search there, \`base\` links into it\n` : ''}${rules}
 
 ## 2. This project (edit freely)
@@ -162,8 +168,28 @@ if (cmd === 'manifest') {
       cpSync(join(rules, kind, f), join(destRules, f));
     }
   }
+  // Skills: relative links into the practice, refreshed on every sync; the project's own skills are left as they are.
+  const skillTargets = values.skills ? values.skills.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  for (const t of skillTargets) if (!SKILL_DIRS[t]) fail(`--skills takes ${Object.keys(SKILL_DIRS).join(',')}, not ${t}`);
+  if (skillTargets.length && !linked) fail('--skills needs --link: skills are linked from the practice submodule');
+  const skillRoot = join(base, 'skills');
+  const skillNames = existsSync(skillRoot) ? readdirSync(skillRoot, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(skillRoot, d.name, 'SKILL.md'))).map((d) => d.name) : [];
+  for (const [t, rel] of Object.entries(SKILL_DIRS)) {
+    const dir = join(project, rel);
+    for (const e of existsSync(dir) ? readdirSync(dir) : []) {
+      const p = join(dir, e);
+      if (lstatSync(p).isSymbolicLink() && readlinkSync(p).split(sep).join('/').includes(SKILLS_IN)) rmSync(p);
+    }
+    if (!skillTargets.includes(t)) continue;
+    mkdirSync(dir, { recursive: true });
+    for (const n of skillNames) {
+      const p = join(dir, n);
+      if (lstatSync(p, { throwIfNoEntry: false })) { console.log(`skills: ${join(rel, n)} is the project's own: left as it is`); continue; }
+      symlinkSync(relative(dir, join(project, PRACTICE, 'workflow', 'base', 'skills', n)), p, 'dir');
+    }
+  }
   const { version, django_cfg } = JSON.parse(readFileSync(manifestFile, 'utf8'));
-  writeFileSync(join(project, '@workflow', 'practice.lock'), `${JSON.stringify({ version, ...(django_cfg ? { django_cfg } : {}), ...(linked ? { source: 'submodule' } : {}), kinds, manifest: sha(manifestFile) }, null, 2)}\n`);
+  writeFileSync(join(project, '@workflow', 'practice.lock'), `${JSON.stringify({ version, ...(django_cfg ? { django_cfg } : {}), ...(linked ? { source: 'submodule' } : {}), kinds, ...(skillTargets.length ? { skills: skillTargets } : {}), manifest: sha(manifestFile) }, null, 2)}\n`);
   writeFileSync(join(project, INDEX), indexText(version, kinds, linked));
   const rootLinked = ROOT_DOCS.some((f) => existsSync(join(project, f)) && readFileSync(join(project, f), "utf8").includes(INDEX.split(sep).join("/")));
   console.log(`synced ${version} (${Object.keys(kinds).join(', ')}) into ${project}; review the diff, then commit`);
@@ -240,6 +266,15 @@ if (cmd === 'manifest') {
     have.push(...walk(join(project, rel), isMd).map((f) => join(rel, f)));
   }
   for (const file of have) if (!want.has(file)) problems.push(`extra ${file} (custom work belongs in @workflow/custom or @rules/custom)`);
+  for (const t of lock.skills ?? []) {
+    const names = [...new Set(Object.keys(manifest.files).filter((k) => /^base\/skills\/[^/]+\/SKILL\.md$/.test(k)).map((k) => k.split('/')[2]))];
+    for (const n of names) {
+      const p = join(project, SKILL_DIRS[t] ?? '', n);
+      const l = lstatSync(p, { throwIfNoEntry: false });
+      if (!l) problems.push(`missing skill link ${join(SKILL_DIRS[t] ?? t, n)}: run sync`);
+      else if (l.isSymbolicLink() && !existsSync(join(p, 'SKILL.md'))) problems.push(`skill link ${join(SKILL_DIRS[t], n)} does not resolve: run sync`);
+    }
+  }
   const indexFile = join(project, INDEX);
   if (!existsSync(indexFile) || readFileSync(indexFile, 'utf8') !== indexText(manifest.version, kinds, linked)) problems.push(`${INDEX} is missing or edited: run sync`);
   if (!ROOT_DOCS.some((f) => existsSync(join(project, f)) && readFileSync(join(project, f), 'utf8').includes('@workflow/INDEX.md'))) problems.push(`neither ${ROOT_DOCS.join(' nor ')} links @workflow/INDEX.md`);

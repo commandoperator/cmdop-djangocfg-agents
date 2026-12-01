@@ -44,6 +44,10 @@ file too.
 4. Optional: `PRACTICE_GITHOOKS=1` in the Makefile, then `make practice-githooks` once
    per clone (and on the build host's checkout): the practice git hooks reach
    every writer that commits ([hooks](../hooks.md#the-practice-git-hooks)).
+5. Optional: `PRACTICE_SKILLS=claude,agents` in the Makefile: `practice-update`
+   links the practice skills into `.claude/skills/` and `.agents/skills/`
+   (commit the links); the project's own skills sit beside them
+   ([skills](../skills/README.md)).
 
 ## Growing this layer
 
