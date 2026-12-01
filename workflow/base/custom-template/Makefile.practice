@@ -43,7 +43,8 @@ GITMODULES = $$(git rev-parse --show-cdup).gitmodules
 PRACTICE_TAG_CHECK = if [ -z "$(PRACTICE_SRC)" ] && $(PRACTICE_REGISTERED); then \
 	V=$$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' @workflow/practice.lock | head -1); \
 	git -C $(PRACTICE_DIR) tag --points-at HEAD | grep -qx "v$$V" || { echo "practice: $(PRACTICE_DIR) is not at tag v$$V: run make practice-update"; exit 1; }; \
-	[ -z "$$(git -C $(PRACTICE_DIR) status --porcelain)" ] || { echo "practice: $(PRACTICE_DIR) has local changes (change it upstream)"; exit 1; }; fi
+	[ -z "$$(git -C $(PRACTICE_DIR) status --porcelain)" ] || { echo "practice: $(PRACTICE_DIR) has local changes (change it upstream)"; exit 1; }; \
+	echo "practice: $(PRACTICE_DIR) at tag v$$V, clean (checked on the host)"; fi
 # The base and the rules beside it (workflow/base + rules/shared, or @workflow/base + @rules). A local source is
 # mounted for the dev image; the submodule is inside the checkout already.
 # realpath: a local source reached through a symlink mounts its target, not the link's parent.
@@ -63,7 +64,8 @@ practice-status:  ## read-only: is this project behind the latest practice relea
 	@if [ -z "$(NODE)" ]; then echo "practice-status: SKIPPED (no node and no DEV_IMAGE)"; exit 0; fi; \
 	if $(PRACTICE_REGISTERED) && [ ! -e $(PRACTICE_DIR)/.git ]; then \
 		echo "practice: EMPTY: run git submodule update --init $(PRACTICE_DIR)"; exit 0; fi; \
-	$(NODE) @workflow/base/practice.mjs status --project .
+	L=$$(git ls-remote --tags --refs "$(PRACTICE_REPO)" 'v*' 2>/dev/null | sed 's|.*refs/tags/v||' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1); \
+	$(NODE) @workflow/base/practice.mjs status --project . $${L:+--latest-version $$L}
 
 practice-update:  ## take the latest practice only (workflow, design flow, shared rules), then the gate
 	@[ -n "$(NODE)" ] || { echo "practice: SKIPPED (no node and no DEV_IMAGE): not a pass"; exit 1; }

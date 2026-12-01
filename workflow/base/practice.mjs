@@ -25,7 +25,7 @@ import { parseArgs } from 'node:util';
 const KINDS = ['django', 'frontend'];
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { base: { type: 'string' }, rules: { type: 'string' }, version: { type: 'string' }, kind: { type: 'string' }, project: { type: 'string', default: '.' }, latest: { type: 'string' }, 'django-cfg': { type: 'string' }, link: { type: 'boolean' } },
+  options: { base: { type: 'string' }, rules: { type: 'string' }, version: { type: 'string' }, kind: { type: 'string' }, project: { type: 'string', default: '.' }, latest: { type: 'string' }, 'latest-version': { type: 'string' }, 'django-cfg': { type: 'string' }, link: { type: 'boolean' } },
 });
 // The latest practice release: the manifest on the practice repository's main branch.
 const LATEST = 'https://raw.githubusercontent.com/commandoperator/cmdop-djangocfg-agents/main/workflow/base/manifest.json';
@@ -179,8 +179,10 @@ if (cmd === 'manifest') {
   const num = (v) => (/^\d+(\.\d+)*$/.test(v ?? '') ? v.split('.').map(Number) : null);
   if (have && !num(have)) { console.log(`practice: ${have} is a source snapshot, not a release: no release check`); process.exit(0); }
   const src = values.latest ?? LATEST;
-  let latest;
-  try {
+  // The caller (Makefile.practice) passes the newest release tag read with git ls-remote: the raw manifest on main
+  // is served from a CDN cache and lagged a release by minutes (2026-12-01).
+  let latest = values['latest-version'];
+  if (!latest) try {
     let text;
     if (/^https?:/.test(src)) {
       const res = await fetch(src, { signal: AbortSignal.timeout(10_000) });
@@ -218,7 +220,7 @@ if (cmd === 'manifest') {
       const tags = git('tag', '--points-at', 'HEAD').split('\n');
       if (!tags.includes(`v${manifest.version}`)) problems.push(`${PRACTICE} is not at tag v${manifest.version}: run make practice-update`);
       if (git('status', '--porcelain')) problems.push(`${PRACTICE} has local changes (change it upstream)`);
-    } catch { console.log(`practice: git not available here, the ${PRACTICE} tag was not checked`); }
+    } catch { console.log(`practice: no git in this runtime; make practice-check checks the ${PRACTICE} tag on the host`); }
   }
   const want = new Map();
   for (const [key, hash] of Object.entries(manifest.files)) {

@@ -1,11 +1,11 @@
 {
-  "version": "3.1.3",
+  "version": "3.1.4",
   "django_cfg": "2.4.138",
   "files": {
     "base/README.md": "e13bf6c54d9b1590a4ebc538f209278b6599ae51b67d57469879b7df3429a073",
     "base/brief.md": "0e66a545eb90ecdfeb1eeea614811ad9982397079d32a8acc70fbab37a961991",
     "base/build-host.md": "9d879ffee8e2f515b3a3c9e3354fa61a0c0fe842401a1df4bd9b044fce4a4e70",
-    "base/custom-template/Makefile.practice": "2331a34eddf941325011b3c48f5d591d3e5512d7648cc096329e43d4d8c89e84",
+    "base/custom-template/Makefile.practice": "f961edf6c5c50b681cb5e9226c5417d02561a768464dc0c17f9f8b2842f6e1cc",
     "base/custom-template/README.md": "489074cbe47818e93a4fbb4aca0c5d1f05f459d9d7ec136d5d4f5785d2f30e8b",
     "base/custom-template/claude-settings.example.json": "163cf10e7f936c91acd142871c4c01358372193c083d47d0b98f0d692e227ec9",
     "base/custom-template/design/README.md": "c0e6a7be1bb55f77bc7344759d7ad3dc886463bc5232bb0a28619522e7d6c824",
@@ -48,7 +48,7 @@
     "base/framework-updates.md": "e51853756590390384207e5036b3e7b1a5338f9c4b7a7df55fb2063f47cfa24c",
     "base/new-project.md": "1001c2a4740877c75e5207c3808c186810e04237d1d9404ee426bae379f75153",
     "base/plans-and-journal.md": "e54c5296b2e00c4741472906cfce8d6309ba911926b6c450c42c26bafe0d5470",
-    "base/practice.mjs": "77021524a5575656bd48977dd34863cdb93e994e743f893e7ba6b947fb57fd34",
+    "base/practice.mjs": "144e4ed9a9c33133237b357c194ef207da2e186e195ea4811d2d1071c9ef8866",
     "base/storybook-first.md": "bdc3791cea8a36d853cbc638e9f325fc4ad060e77919d63bfe9bfd28fbaa2f3f",
     "base/storybook/json-import-attributes.ts": "c0ebbc3d84b359addc59d686c0f8031e54c5ee6a48cc8680f629bc9eaa572544",
     "base/storybook/pair.mjs": "4e92302fc50a614163e77956fccda583a3dee60da4b4a84c82c665d9667e348e",
