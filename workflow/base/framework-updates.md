@@ -64,7 +64,8 @@ Moving a 1.x project: `git submodule add <repository> @agents`, then
 once from the submodule, with only that `-f` (adding the project's Makefile would run its old included
 targets):
 `make -f @agents/workflow/base/custom-template/Makefile.practice practice-update PRACTICE_KIND=<as before>`),
-change `include` to `-include`, take the new hook, commit.
+change `include` to `-include`, take the new hook, commit. In a sparse checkout run
+`git sparse-checkout add @agents .claude` first, or the submodule cannot be added and the hook file is skipped.
 A project on practice 2.0 (`@workflow/practice`): `make practice-update` adds `@agents` and relinks
 `@workflow/base`; then `git rm @workflow/practice` removes the old submodule entry, and the hook is taken again.
 

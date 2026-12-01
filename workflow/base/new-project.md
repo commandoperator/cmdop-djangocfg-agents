@@ -27,8 +27,8 @@ Each step ends with its check.
      reaches only the one checkout where it was merged: where `.claude/` is
      ignored, ignore `.claude/*` and add `!.claude/settings.json`; personal
      settings stay in the ignored `settings.local.json`.
-   - In a sparse checkout, run `git sparse-checkout add @workflow` first, or
-     `git add` refuses the new files.
+   - In a sparse checkout, run `git sparse-checkout add @workflow @agents .claude`
+     first, or `git add` refuses the new files and the submodule.
 
    *Check:* `make practice-check` passes.
 3. **Instructions.** The project's `CLAUDE.md`/`AGENTS.md` sends readers to
