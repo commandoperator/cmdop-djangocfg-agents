@@ -21,6 +21,10 @@ confusing layout is always corrected; small generated-text errors may wait for
 implementation. Structural wireframes are judged on usability, coverage and
 coherence, not decoration.
 
+Scoring starts at stage 6. A stage 2 idea-round screen is not scored: the
+owner picks, and the pick is recorded with the owner's words and the ideas
+taken apart ([generate first](generate-first.md#pick-and-take-apart-stage-3)).
+
 ## Acceptance record
 
 Before the next candidate, in the same cycle, record:

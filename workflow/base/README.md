@@ -15,8 +15,10 @@ between projects, where things are written down).
 0. **Current.** The session-start hook runs `make practice-status`; on
    `BEHIND`, take `make practice-update` before new work
    ([framework updates](framework-updates.md#the-practice-its-own-repository-a-pinned-copy-in-each-project)).
-1. **Plan.** The outcome's plan names the row, its evidence and the Next
-   action ([plans and journal](plans-and-journal.md)).
+1. **Orient.** Read the board (`@dev/README.md`) and the plan of the track you
+   take: real Git state, who claims which paths, the Next action
+   ([plans and journal](plans-and-journal.md)). The plan names the row, its
+   evidence and the Next action; it beats the order in a prompt.
 2. **Story.** Build the page or component as a Storybook story with typed
    fixtures behind host seams; components never fetch ([Storybook first](storybook-first.md)).
 3. **Reference beside it.** Compare the story with its approved reference
@@ -35,7 +37,10 @@ between projects, where things are written down).
    ([work returns upstream](work-returns-upstream.md), by a merge request:
    [framework updates](framework-updates.md)).
    Design guides are kept alive ([design guides](design-guides.md)).
-9. **Release** is the owner's step.
+9. **Hand off.** Plan rows, evidence and Next action updated; the report in the
+   one format ([working rules](working-rules.md#reports)); the tree clean or your
+   own paths committed.
+10. **Release** is the owner's step.
 
 ## Base and custom
 
@@ -65,6 +70,7 @@ rewrites the lock; review the diff like any dependency upgrade.
 
 | Page | What |
 |---|---|
+| [working-rules.md](working-rules.md) | How every session works: which rule wins, commits, statuses, reports, lessons, parallel sessions, research, production review |
 | [working-together.md](working-together.md) | Read first: owners, how work crosses projects, messages between sessions, versions |
 | [build-host.md](build-host.md) | All work on the build host; private previews; agents through machine tools |
 | [storybook-first.md](storybook-first.md) | Story-first development; the workbench runbook |

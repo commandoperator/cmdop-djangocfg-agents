@@ -15,8 +15,14 @@ for Storybook is described in the framework's Storybook `WORKBENCH.md`.
 
 ## Plans
 
-- One outcome, one folder: `@dev/{active,planned,blocked,completed,decisions}/<outcome>/PLAN.md`.
-  Moving the folder is the status change.
+- `@dev/` is a kanban board on the file system. A project starts it from
+  [custom-template/dev](custom-template/dev/README.md): the board
+  (`README.md`), its contract (`CLAUDE.md`), the plan and decision templates.
+- One outcome, one folder: `@dev/{active,planned,blocked,completed}/<outcome>/PLAN.md`,
+  plus `decisions/`, `research/` and `_archive/`. Moving the folder is the
+  status change (ACTIVE, PLANNED, BLOCKED, DONE, PARKED). Keep at most three
+  tracks active. A track that waits only on the owner is BLOCKED, with the
+  exact question.
 - A plan has a status header (opened, parent plan, what it does not own),
   numbered rows with a status each, an evidence table (date, row, what was
   measured or decided) and a final **Next action**.

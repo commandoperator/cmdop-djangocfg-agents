@@ -5,7 +5,10 @@ Copy this folder once to the product's `@design/` (beside `@docs/` and
 formats are the base's `design/` pages; this folder holds the product's own
 facts only.
 
+- [App brief](brief.md): the whole product for the image model; every prompt carries it.
+- Image tool and series: <the product's image tool, and the series name its pictures use>.
 - [Roadmap](ROADMAP.md): phases, the current milestone, the next action.
+- `generated/`: idea-round screens (stage 2), kept with their prompts in the register, never edited.
 - [Discovery](discovery/README.md): AS-IS evidence, routes, captures.
 - [Guides](guides/README.md): the design guide (identity, tokens, navigation, responsive, components).
 - [Specs](specs/README.md): one contract per page family.

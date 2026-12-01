@@ -32,6 +32,12 @@ page to references (visual concepts first, then mid fidelity, then the
 wireframe), and a source-text test fails when a page story has none. The
 `pair` script and the Compare view put reference and story side by side.
 
+The owner picks in Storybook too: a `Reference/Backward design` story per
+surface shows the current screen beside each generated one, with their
+numbered ideas, so the pick happens where the build will be compared. A
+product without a Design panel adds `@storybook/addon-designs` and maps each
+page story to its references.
+
 ## The done gate
 
 A page row closes only when:

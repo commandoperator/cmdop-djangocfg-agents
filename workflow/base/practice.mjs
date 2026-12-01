@@ -39,12 +39,14 @@ project's own.
 ## 1. Shared (read-only here; change it upstream)
 
 - [base/README.md](base/README.md) — the development cycle, build host, Storybook first, plans
+- [base/working-rules.md](base/working-rules.md) — which rule wins, commits, statuses, reports, lessons, parallel sessions
 - [base/design/README.md](base/design/README.md) — the design flow
 - [base/framework-updates.md](base/framework-updates.md) — taking a release, proposing a change
 ${rules}
 
 ## 2. This project (edit freely)
 
+- [../@dev/README.md](../@dev/README.md) — the board: tracks, states, Next actions (contract in \`@dev/CLAUDE.md\`)
 - [custom/README.md](custom/README.md) — hosts, ports, brand, data, gates, release steps
 - \`@rules/custom/\` — this project's own rules
 - the design folder named in custom/README.md (brief, guides, references)

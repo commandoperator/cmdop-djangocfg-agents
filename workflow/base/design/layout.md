@@ -9,12 +9,14 @@ preview and build consumers), never from a second editable copy. Start it from
 | Path | Holds |
 |---|---|
 | `README.md` | Entry: what is active, links to the roadmap and guides |
+| `brief.md` | The app brief for the image model: product, surfaces and shells, navigation tree, style rules, the award bar ([generate first](generate-first.md#the-app-brief-comes-first)) |
 | `ROADMAP.md` | The design plan: phases, current milestone, the next action |
 | `discovery/` | AS-IS evidence: route inventory, captures with URL, date, viewport and state; the audit; capture tooling |
 | `guides/` | The design guide and its parts: tokens and identity, navigation, responsive contract, components |
 | `specs/` | One contract per page family: goal, blocks, states, real data, acceptance tests; the wireframe atlas index |
 | `wireframes/` | L1–L4 sources (SVG or generator) and their renders; the generator beside them |
-| `visual/` | Accepted high-fidelity references, flat and curated |
+| `generated/` | Stage 2 idea-round screens, `<surface>-<family>[-<n>].png`, kept with their prompts in the register; never edited |
+| `visual/` | Accepted high-fidelity references (stage 6 renders), flat and curated |
 | `visual_new/` | The owner's inbox for images from chat: inspected, then moved |
 | `assets.md` | The register: every reference with family, state, score, decision, source and intake status |
 | `decisions.md` | Where the build deliberately departs from a reference |
@@ -30,6 +32,20 @@ inside each segment. Composition is `wide` (desktop and tablet), `mobile`, or
 `results`, `overview`, `selected-<thing>`, `drawers` or another meaningful
 state. Scores, acceptance, dates and styles go in `assets.md`, never in the
 filename. A superseded original moves to `archive/` with its revision.
+
+## Generated pictures in the product
+
+Art the product ships (heroes, illustrations, empty states) follows the
+product's `guides/art-direction.md`:
+
+- **Measure the slot first,** at 1440, 768 and 390, and generate for its real
+  size and crop.
+- **Prefer a cutout** with alpha over a baked background, trimmed to its
+  alpha bounds, so it sits on both themes.
+- **Never generate** listing or product photos, logos, flags, avatars or
+  third-party brands.
+- **Keep provenance** in a `README.md` beside the art: the tool, the job,
+  the prompt, the source size, the sha256, and the check on light and dark.
 
 ## Visual intake
 

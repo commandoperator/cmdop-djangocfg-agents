@@ -1,7 +1,8 @@
 # <Product> asset register
 
-One row per reference in `visual/` (and per pending chat decision). Scores and
-decisions live here, never in filenames.
+One row per picture the design flow produces: idea-round screens in
+`generated/`, wireframes, accepted renders in `visual/`, and decisions pending
+from chat. Scores and decisions live here, never in filenames.
 
 A brownfield product without hi-fi pictures registers its working reference
 here too: **File** is a story id (`v2-pages-catalog--wide`) or a wireframe path
@@ -9,5 +10,17 @@ here too: **File** is a story id (`v2-pages-catalog--wide`) or a wireframe path
 wireframe and with the live release of the old page, not with a picture
 (`../../design/README.md`, the done stage).
 
-| File | Family | Composition | State | Score | Decision | Spec | Source / intake | Date |
-|---|---|---|---|---|---|---|---|---|
+| File | Stage | Surface · family | Route | Inputs | Direction | Attempt | Score | Owner's words | Ideas taken apart | Decision | Spec | Date |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| generated/<surface>-<family>.png | generated | <surface> · <family> | </route> | brief v1; <attached images> | free / award-led (<award>) | 1 | — | "<quoted>" | 1. <idea>; 2. <idea> (proposed) | to pick / picked / dropped | — | <YYYY-MM-DD> |
+
+- **Stage**: generated, wireframe, render or reference.
+- **Inputs**: the brief revision and every attached image.
+- **Attempt**: also note what a discarded attempt taught, in a few words.
+- **Score**: from stage 6 on. A generated screen is not scored; the owner picks it.
+
+## Picks
+
+One entry per pick, in the owner's words. List the numbered ideas taken from
+it, each tagged with its source file. Mark an idea that needs a capability the
+product lacks as "(proposed)". Only listed ideas reach the wireframe.

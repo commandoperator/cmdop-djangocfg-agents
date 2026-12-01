@@ -11,6 +11,15 @@ laptop that stays free.
 - The dev server listens on the host's loopback; a person opens it through a
   private preview address (with CMDOP: `cmdop expose <port> --name <name>`,
   printed as `https://<name>-<workspace address>.cmdop.page`).
+- **Or declare it on the container**, with no command (CMDOP machine 0.1.28+):
+  label the dev container `cmdop.preview.name=<name>` (1–20 characters,
+  a–z and 0–9, no dashes), and add `cmdop.preview.port=<container port>` when
+  it publishes several. The port must be published on `127.0.0.1`. The
+  preview opens with the container, stays 60 s after it stops, and keeps its
+  address and sign-ins across restarts. A name opened with `cmdop expose`
+  wins over the label. The machine's owner can turn labels off in its access
+  policy. Adding the label is the same decision as exposing: the person who
+  owns the machine makes it.
 - A person at the host opens the exposure and confirms it; an agent never
   opens a port by itself. The machine's access policy lists which ports may be
   exposed; widening it is the owner's decision.
