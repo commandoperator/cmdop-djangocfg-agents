@@ -23,7 +23,10 @@ Each step ends with its check.
      copy it. From then on `make practice-update` takes new releases.
    - Merge `custom-template/claude-settings.example.json` into
      `.claude/settings.json`. Its session-start hook initialises the
-     submodule and runs `make practice-status`.
+     submodule and runs `make practice-status`. Commit that file, or the hook
+     reaches only the one checkout where it was merged: where `.claude/` is
+     ignored, ignore `.claude/*` and add `!.claude/settings.json`; personal
+     settings stay in the ignored `settings.local.json`.
    - In a sparse checkout, run `git sparse-checkout add @workflow` first, or
      `git add` refuses the new files.
 

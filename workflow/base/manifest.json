@@ -1,6 +1,6 @@
 {
-  "version": "2.0.0",
-  "django_cfg": "2.4.135",
+  "version": "2.0.1",
+  "django_cfg": "2.4.136",
   "files": {
     "base/README.md": "8fef37578b8d2613115af6c119cea9efe2e1b9ed768df0fcb6f0afd6e4b7d868",
     "base/brief.md": "b955882168f677b13fc3295b76746a4d738ce47790fb6818de75d99c5cd007d0",
@@ -46,7 +46,7 @@
     "base/design/wireframes/frames.mjs": "a858c20e981648df42d2ac4db3af0aaff9f5411def1017468206b36e83681c5a",
     "base/design/wireframes/render.mjs": "5324fba696063fd21d5d6e6c6bc280c545f92484320cb54162f2047145a5d0b3",
     "base/framework-updates.md": "8d7971fac1b694875f1c4ee2f81367ec65a0b8ae9e35e2618efde951b7e7e841",
-    "base/new-project.md": "83718a54b261dbd9649d5765a6db326d3cc801f166ee91d05f2525aa9f827f27",
+    "base/new-project.md": "4cacbf08b7192e135508cd2a6b012c819274281b291b21bf0d31f791e122fe0d",
     "base/plans-and-journal.md": "e54c5296b2e00c4741472906cfce8d6309ba911926b6c450c42c26bafe0d5470",
     "base/practice.mjs": "1e5a902947912f8e94e25e69061aa919cb5cba4b069f432ce7c9c593dd4ab898",
     "base/storybook-first.md": "bdc3791cea8a36d853cbc638e9f325fc4ad060e77919d63bfe9bfd28fbaa2f3f",
