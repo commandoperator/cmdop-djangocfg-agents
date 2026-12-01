@@ -31,6 +31,20 @@ Every hook we ship or a project writes:
   in settings stays one stable line that calls it (`session-start.sh`).
 - **Tested** by piping sample JSON into it, and checked to load (`/hooks`, `--debug`).
 
+## The practice git hooks
+
+`githooks/` holds `pre-commit` and `pre-push`, run with `sh` (no node on a build host). `make practice-githooks`
+writes a one-line wrapper per hook into the clone's hooks folder (git runs only executable hooks; the practice ships
+without the bit), so the logic moves with the practice tag; `PRACTICE_GITHOOKS=1` in the project's Makefile makes
+`practice-update` install them. A hook already there that is not ours is left alone.
+
+- `pre-commit` refuses edits of the copied shared rules unless the commit is a practice update (it stages
+  `@workflow/practice.lock`); with a line `leak-scan` in `@workflow/custom/githooks.conf`, it refuses an added line
+  that looks like a private key or token (for public repositories; private repositories that keep real env files
+  leave it off).
+- `pre-push` refuses deleting or rewriting `main`/`master` on the remote.
+- `PRACTICE_HOOKS_SKIP=1` skips them for one command: the owner's call, said in the commit.
+
 ## Where Claude Code reads settings
 
 - `.claude/settings.json` is read from the directory the session starts in, not from its parents: a project below

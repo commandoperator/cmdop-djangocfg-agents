@@ -41,6 +41,9 @@ file too.
    The hook is opt-in: `practice-update` never writes `.claude/`;
    `practice-check` prints a note when no hook calls `session-start.sh`.
 3. Link `@workflow/INDEX.md` from the root `CLAUDE.md` or `AGENTS.md`.
+4. Optional: `PRACTICE_GITHOOKS=1` in the Makefile, then `make practice-githooks` once
+   per clone (and on the build host's checkout): the practice git hooks reach
+   every writer that commits ([hooks](../hooks.md#the-practice-git-hooks)).
 
 ## Growing this layer
 

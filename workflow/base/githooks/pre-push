@@ -1,0 +1,16 @@
+# Practice pre-push. Run with sh by the wrapper `make practice-githooks` writes.
+#   sh pre-push <project dir> <remote name> <remote url>   (refs on stdin, as git gives them)
+# Refuses deleting `main`/`master` on the remote, and a push that rewrites them (the remote tip is known here and is
+# not an ancestor of what is pushed). PRACTICE_HOOKS_SKIP=1 skips it for one command (the owner's call).
+[ -n "$PRACTICE_HOOKS_SKIP" ] && exit 0
+zero=0000000000000000000000000000000000000000
+while read -r lref lsha rref rsha; do
+  case "$rref" in refs/heads/main|refs/heads/master) ;; *) continue ;; esac
+  if [ "$lsha" = "$zero" ]; then echo "practice: refusing to delete ${rref#refs/heads/} on the remote"; exit 1; fi
+  [ "$rsha" = "$zero" ] && continue
+  if git cat-file -e "$rsha^{commit}" 2>/dev/null && ! git merge-base --is-ancestor "$rsha" "$lsha"; then
+    echo "practice: refusing to rewrite ${rref#refs/heads/} on the remote (force push); merge or rebase onto it first"
+    exit 1
+  fi
+done
+exit 0

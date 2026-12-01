@@ -11,6 +11,7 @@
 #   make practice-update   take the latest practice (docs, design flow, shared rules) only: needs git and node
 #   make update            practice-update, then Python pinned to the django-cfg it names, then @djangocfg/*
 #   make practice-check    the gate: the shared layer is untouched, the index is current and linked
+#   make practice-githooks install the practice git hooks for this clone (local wrappers; logic stays in @agents)
 #
 # PRACTICE_REPO the practice repository (public; the release is its main branch, each release also a tag)
 # PRACTICE_REF  main (the newest release tag), or a tag such as v2.0.0 to pin an older practice
@@ -34,6 +35,8 @@ FE_DIR        ?= .
 UV            ?= uv
 DJANGOCFG_NPM ?= latest
 PRACTICE_STRICT ?=
+# PRACTICE_GITHOOKS 1: practice-update also installs the git hooks (pre-commit, pre-push; ../githooks/)
+PRACTICE_GITHOOKS ?=
 PRACTICE_DIR  := @agents
 # The project may sit below the git root (one repository, several projects): the submodule is registered when the
 # index holds a gitlink at this path, and .gitmodules lives at the git root.
@@ -59,7 +62,7 @@ SKIP_EXIT = $(if $(PRACTICE_STRICT),1,0)
 PRACTICE_MOUNT = $(if $(PRACTICE_SRC),$(if $(wildcard $(PRACTICE_ROOT)),-v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro))
 NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) $(PRACTICE_MOUNT) -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
 
-.PHONY: update practice-update practice-sync practice-status practice-check
+.PHONY: update practice-update practice-sync practice-status practice-check practice-githooks
 practice-status:  ## read-only: is this project behind the latest practice release?
 	@if [ -z "$(NODE)" ]; then echo "practice-status: SKIPPED (no node and no DEV_IMAGE)"; exit 0; fi; \
 	if $(PRACTICE_REGISTERED) && [ ! -e $(PRACTICE_DIR)/.git ]; then \
@@ -89,6 +92,7 @@ practice-sync:  # internal: sync from the fetched release (its own make run, so 
 	$(NODE) @workflow/base/practice.mjs check --project .
 	@$(PRACTICE_TAG_CHECK)
 	@if [ -z "$(PRACTICE_SRC)" ]; then git add -A -- $(GITMODULES) $(PRACTICE_DIR) @workflow/base @workflow/INDEX.md @workflow/practice.lock; fi
+	@if [ -n "$(PRACTICE_GITHOOKS)" ]; then $(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) practice-githooks; fi
 	@echo "review the diff (submodule pointer, shared rules, @workflow/INDEX.md and the lock only), commit it on its own"
 
 update: practice-update  ## practice, then Python pinned to the django-cfg the practice names, then @djangocfg/* latest
@@ -108,3 +112,6 @@ practice-check:  ## gate: the vendored base and rules match the lock; INDEX.md c
 	@if [ -z "$(NODE)" ]; then echo "practice-check: SKIPPED (no node and no DEV_IMAGE): not a pass, and nothing else runs it"; exit $(SKIP_EXIT); fi; \
 	$(NODE) @workflow/base/practice.mjs check --project . || exit 1; \
 	$(PRACTICE_TAG_CHECK)
+
+practice-githooks:  ## install the practice git hooks for this clone (wrappers in the hooks folder; the hooks stay in @agents)
+	sh $(PRACTICE_BASE)/githooks/install.sh
