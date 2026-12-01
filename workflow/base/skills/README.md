@@ -1,8 +1,9 @@
 # Skills
 
 Task playbooks in the open Agent Skills format (`<name>/SKILL.md`: `name`, `description`, body; `references/`,
-`scripts/` beside it), so Claude Code, Codex, Gemini CLI, Copilot and OpenCode can load them. An agent without
-skill support reads the page this index links.
+`scripts/` beside it). Claude Code loads them from `.claude/skills/`; other tools that read the format look in
+`.agents/skills/` (check your tool's documentation; not every tool is verified here). An agent without skill
+support reads the page this index links.
 
 | Skill | When |
 |---|---|

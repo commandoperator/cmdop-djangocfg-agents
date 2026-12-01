@@ -11,7 +11,7 @@ dir="${1:-.}"; dir="${dir%/}"
 staged=$(git diff --cached --name-only --diff-filter=ACMRD)
 [ -z "$staged" ] && exit 0
 
-shared=$(printf '%s\n' "$staged" | grep '/@rules/shared/')
+shared=$(printf '%s\n' "$staged" | grep -E '(^|/)@rules/shared/')
 if [ -n "$shared" ] && ! printf '%s\n' "$staged" | grep -q '@workflow/practice\.lock$'; then
   echo "practice: shared rules change upstream (django-cfg source, then a practice release), not in a project:"
   printf '%s\n' "$shared" | sed 's/^/  /'

@@ -18,7 +18,7 @@ for name in pre-commit pre-push; do
     echo '# practice githooks: written by make practice-githooks; the hook itself is in @agents'
     echo 'root=$(git rev-parse --show-toplevel)'
     echo "hook=\"\$root/${prefix}@agents/workflow/base/githooks/$name\""
-    echo '[ -f "$hook" ] || exit 0'
+    echo '[ -f "$hook" ] || { echo "practice: @agents is empty here, git hooks skipped (git submodule update --init @agents)"; exit 0; }'
     echo "exec sh \"\$hook\" \"${prefix:-.}\" \"\$@\""
   } > "$file"
   chmod +x "$file"
