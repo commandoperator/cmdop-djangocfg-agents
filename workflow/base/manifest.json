@@ -1,8 +1,8 @@
 {
-  "version": "1.2.3",
+  "version": "1.2.4",
   "django_cfg": "2.4.135",
   "files": {
-    "base/README.md": "85662fc238869518c6c4fb7f2daf8eb146cc4bf3d9fcb99e7fdb280ffe905e68",
+    "base/README.md": "cc44bd893eee6afc50c446b7037c46a0cb96a401ac580d35c91e3647e97a5921",
     "base/build-host.md": "9d879ffee8e2f515b3a3c9e3354fa61a0c0fe842401a1df4bd9b044fce4a4e70",
     "base/custom-template/Makefile.practice": "e3241de79f4e4ff04e32fbb3e472005aeaf01fdca423a4e4e3e42c822893c158",
     "base/custom-template/README.md": "489074cbe47818e93a4fbb4aca0c5d1f05f459d9d7ec136d5d4f5785d2f30e8b",

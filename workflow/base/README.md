@@ -3,8 +3,10 @@
 How products built on Django-CFG are developed: on a build host, story first,
 reviewed through a private preview, with plans that let any person or agent
 resume. This folder is the **base** every project vendors read-only; a project
-adds its own **custom** layer beside it. Release: the practice repository, with its own version (`workflow/base/` next to
-`rules/shared/`, one `manifest.json` that also names the django-cfg release).
+adds its own **custom** layer beside it. Release: the practice repository
+[commandoperator/cmdop-djangocfg-assets](https://github.com/commandoperator/cmdop-djangocfg-assets), with its own
+version (`workflow/base/` next to `rules/shared/`, one `manifest.json` that also names the django-cfg release). A copy
+inside a django-cfg checkout is the one shipped with that release; the latest is always that repository's `main`.
 
 Several projects and agents work on this at once: start with
 [working together](working-together.md) (who owns what, how work crosses
