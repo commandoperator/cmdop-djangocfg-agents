@@ -15,14 +15,19 @@ premium <desktop app | web panel | site> that would win an Apple Design Award;
 <light | dark> theme, <3:2 | 9:19.5>, flat straight-on screenshot, no device frame.
 [Led by <award>: <the quality to take>.]
 
+Art direction: <a concrete look for this direction, e.g. "editorial print, warm
+paper, one ink accent">.
+
 It must show: <required elements, by meaning>. These read exactly:
-"<string 1>", "<string 2>", "<string 3>". Everything else exists off-screen;
+"<string 1>", "<string 2>", "<string 3>". Use these words only: invent the
+layout, not claims, numbers or history. Everything else exists off-screen;
 composition, grouping and emphasis are yours.
 
 Rules: exactly one primary action ("<its label>"); colour means state, status is
 a dot plus its word; hierarchy through spacing and type before cards, borders or
 shadows; no cards inside cards; at most two fonts; body <14–16 | 13–14> px;
-no gradients, no fake logos, no lorem ipsum, no feature not named here.
+no gradients, no fake logos, no lorem ipsum, no feature not named here; no night
+sky or mountains, no glass panels, no violet or purple gradients, no glowing objects.
 [Image 1 = style to take: its qualities, not its colours or content.]
 
 The whole application, for context (keep the shell consistent with it):
@@ -44,6 +49,11 @@ Why each line is there:
 - **No screenshot of the current page or a template.** It was copied twice
   even when labelled "content only".
 - **"Exactly one primary action".** Otherwise the model adds a second one.
+- **A named art direction and the anti-default list.** Left free, the look
+  converges on the model's house style (night sky, glass, violet gradients,
+  a glowing object); the freedom should go into structure.
+- **"These words only".** Free prompts invented past campaigns and a metric
+  the product does not have.
 - **"Dot plus its word".** Otherwise the model turns status words into tinted
   pills.
 - **Numbered image roles.** An unnamed image is read as the layout to copy.

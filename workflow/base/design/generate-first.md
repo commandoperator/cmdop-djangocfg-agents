@@ -62,8 +62,17 @@ for each line: [prompt template](prompt-template.md). In this order:
    The rest of the content "exists off-screen": do not inventory every row and fact. A full inventory over-constrains
    the result. Never attach a screenshot of the current page or a template in this round: even labelled "content only,
    do not copy its look", the model redraws it (CMDOP, 2026-12-01, twice).
-5. **Leave the how open**: composition, grouping, emphasis and the shell's look are the model's. Say what reads first
-   as intent, never boxes.
+5. **Leave the how open**: composition, grouping and emphasis are the model's. Say what reads first as intent, never
+   boxes. Two measured failures bound this freedom (2026-12-01):
+   - **Look left free converges on the model's house style.** Three free home directions came back in one skin (a
+     night sky with mountains, glass panels, violet gradient buttons, a glowing object); only their structural devices
+     were useful. So each direction also names a concrete art direction, and every prompt carries the anti-default
+     list: no night sky or mountains, no glass panels, no violet or purple gradients, no glowing objects.
+   - **Everything fixed converges on one tidy screen.** A prompt with the hex palette, every string and a block list
+     gave the same screen in every direction, with no character. Fix the hard rules and a few strings, not the whole
+     page.
+   - **Free prompts invent claims.** Content is "these words only": invent the layout, never claims, numbers,
+     history or metrics the product does not have.
 6. **Craft rules**, the same in every prompt: hierarchy through spacing and type before cards, borders or shadows; no
    cards inside cards; one primary action; at most two fonts; body 14–16 px for the web (13–14 for a dense desktop
    instrument).
