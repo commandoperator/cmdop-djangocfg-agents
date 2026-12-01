@@ -2,8 +2,10 @@
 
 Copy this folder to the project root as `@dev/` once, at project start
 ([new project](../../new-project.md)), and create the empty status folders:
-`active/ planned/ blocked/ completed/ decisions/ research/ _archive/ journal/checkpoints/`. Then
-delete this paragraph. The contract is in [CLAUDE.md](CLAUDE.md); the plan
+`active/ planned/ blocked/ completed/ decisions/ research/ _archive/ journal/checkpoints/`.
+Rename `CLAUDE.template.md` to `CLAUDE.md` (the template keeps its suffix so
+public mirrors that ignore `CLAUDE.md` still carry it). Then delete this
+paragraph. The contract is in [CLAUDE.md](CLAUDE.md); the plan
 format is in [PLAN.template.md](PLAN.template.md).
 
 Checked: <YYYY-MM-DD> by <session>
