@@ -35,7 +35,9 @@ file too.
    A session reads `.claude/settings.json` only where it starts. When the
    project sits below the git root, also put the hook in the root's
    `.claude/settings.json` with paths from the root:
-   `git submodule update --init -q <dir>/@agents 2>/dev/null; sh <dir>/@agents/workflow/base/session-start.sh <dir>`.
+   `[ -f <dir>/@agents/workflow/base/session-start.sh ] || git submodule update --init -q <dir>/@agents 2>/dev/null; sh <dir>/@agents/workflow/base/session-start.sh <dir>`.
+   The submodule is initialised only when it is empty (a fresh clone): an update on every start races on the
+   git index where several agents share a checkout, and resets a submodule moved on purpose.
    The example also denies edits of the shared layer and reads of the owner's
    credential files ([hooks](../hooks.md)).
    The hook is opt-in: `practice-update` never writes `.claude/`;

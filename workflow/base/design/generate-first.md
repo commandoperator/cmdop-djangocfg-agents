@@ -41,8 +41,36 @@ little freedom). Before generating, name **three directions** for the family, ea
 Example, a home of a computers product: (A) instrument-first, one anchor figure and meters; (B) timeline-first, what
 happened and what is next; (C) spatial, the computers as objects you act on. A direction may be led by a named award
 quality: without a named bar the model drifts to the generic SaaS dashboard, with one it brings the idea (CMDOP pilot,
-2026-12-01: the award-led prompt gave the page its anchor figure). One call per direction, never batched in one
-prompt. Generate the shell's key families first (the home, a list, a detail, activity); the rest follow the picks.
+2026-12-01: the award-led prompt gave the page its anchor figure). Generate the shell's key families first (the home,
+a list, a detail, activity); the rest follow the picks.
+
+## The idea sheet: three directions in one picture (default)
+
+The round is one picture: **three tall full-page designs side by side**, labelled A, B, C, on a plain board
+(owner, 2026-12-02). The model is the art director: it invents the three structures (and which state each column
+shows) inside the fixed look, unless the brief names the axes. Template: [prompt template](prompt-template.md#an-idea-sheet-stage-2-default).
+
+Measured on one product the same day (2026-12-02), against three separate pictures for the next family:
+
+| | Three pictures | One sheet |
+|---|---|---|
+| Pictures per round | 3 | 1 |
+| Uploads (each a failure point) | 3 (all three failed once on upload and page load) | 1 |
+| Time | about 14 minutes in the queue | under 2 minutes |
+| Structures differ | yes | yes: a chevron sequence, a rail with a product miniature per step, the evidence beside the title |
+| Desktop width tested | yes | no: columns read as narrow pages |
+| Copy | as prompted | the model wrote its own lead lines where the brief gave none |
+
+So:
+
+- **The sheet chooses structure, the wireframe decides width.** Two-column and side-panel choices are made in
+  stage 5, as they already are; the render (stage 6) brings the picked column back at full size.
+- **Give every string that must survive**, the lead included: where the brief leaves a gap, the model writes copy.
+  The truth check of the pick reads the sheet as closely as a single screen.
+- **Three separate pictures** (one call per direction, the template's single-screen form) only when the family is
+  judged by density at full width (a dense desktop instrument), or when the sheet failed twice.
+- A sheet is not edited column by column: take the picked column to the wireframe; when one direction needs a
+  closer look, generate it alone.
 
 ## The prompt: constrain what, free how
 
@@ -88,13 +116,13 @@ owner chooses.
 
 ## Pacing
 
-Three directions cost about three times the pictures of one. Plan the key families first and spread the rest over
+A sheet costs one picture per family; three separate directions cost three. Plan the key families first and spread the rest over
 days, inside the image account's limits (all sessions on one account share them; the custom layer names the
 numbers). One screen at a time; no variants "to compare" beyond the three directions.
 
 ## Pick and take apart (stage 3)
 
-The owner looks at the three directions side by side with the current product and picks: a whole screen, or parts
+The owner looks at the three directions side by side (the sheet already is) with the current product and picks: a whole screen, or parts
 of different directions. For each pick, write in the asset register ([layout](layout.md)):
 
 - the file, its prompt, inputs (attached images) and attempt number;

@@ -4,9 +4,35 @@ Fill-in prompts for the two kinds of image request in the design flow. Each
 line encodes a lesson, noted after it, so the template is not re-derived from
 scratch. The product's image tool and series are named in its custom layer.
 
-## An idea-round screen (stage 2)
+## An idea sheet (stage 2, default)
 
-Three per page family, one per named direction ([generate first](generate-first.md#three-named-directions-per-page-family)).
+One picture per page family: three directions side by side ([generate first](generate-first.md#the-idea-sheet-three-directions-in-one-picture-default)).
+
+```text
+Idea sheet for <SURFACE>'s "<page family>" page: ONE image, landscape 3:2, showing
+THREE different full-page <desktop | phone> designs side by side as tall vertical
+long-screenshots (each the whole page from header to footer, scaled down), labelled
+"A", "B", "C" in small caps above each column, on a plain <board colour> board with
+even gutters. You are the art director: invent three structurally different pages
+(hierarchy, layout, framing, how the content is shown) - bold and different, not
+three variations of one layout. [Directions: A <axis>, B <axis>, C <axis>.]
+[Image 1 = style to take: its qualities, not its layout.]
+
+Product: <two sentences from brief.md>.
+Fixed look: <palette, type, rules, where the accent goes, the never-list>.
+Every page has: <header and footer strings>; <every string that must survive, in
+quotes, the title and lead included>; one primary action "<its label>".
+Use these words only: invent the layout, never claims, numbers or names.
+```
+
+Why: one picture costs a third of the round and one upload; the three structures
+are compared on one sheet; the model chose structures that differ (2026-12-02).
+Strings left out are written by the model, so every one that matters is given.
+
+## An idea-round screen (one direction alone)
+
+For a family judged at full width, or when the sheet failed twice: three per page family, one per named direction
+([generate first](generate-first.md#three-named-directions-per-page-family)).
 
 ```text
 Direction <A|B|C>, <name>: <the one axis it changes, as intent>.
@@ -81,6 +107,7 @@ layout exactly" or "same positions".
 - Queue the jobs and collect each result. Do not run parallel bursts.
 - After a crash, check that a collected picture is really yours before
   keeping it.
-- At most two attempts per direction: the generation and one edit or refine.
-- Three directions per family cost about three times one; the custom layer
-  names the account's hourly and daily limits.
+- At most two attempts per direction (or per sheet): the generation and one
+  edit or refine.
+- A sheet costs one picture per family, three separate directions three; the
+  custom layer names the account's hourly and daily limits.

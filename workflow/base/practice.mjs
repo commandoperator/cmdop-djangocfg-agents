@@ -283,7 +283,12 @@ if (cmd === 'manifest') {
   let hooked = false;
   for (let dir = project; ; dir = dirname(dir)) {
     const s = join(dir, '.claude', 'settings.json');
-    if (existsSync(s) && readFileSync(s, 'utf8').includes('session-start.sh')) { hooked = true; break; }
+    if (existsSync(s)) {
+      const text = readFileSync(s, 'utf8');
+      // Direct, or through a project wrapper script the hook command names (a .sh path relative to that directory).
+      const wrappers = [...text.matchAll(/[\w./@-]+\.sh/g)].map((m) => join(dir, m[0])).filter((f) => existsSync(f));
+      if (text.includes('session-start.sh') || wrappers.some((f) => readFileSync(f, 'utf8').includes('session-start.sh'))) { hooked = true; break; }
+    }
     if (existsSync(join(dir, '.git')) || dirname(dir) === dir) break;
   }
   if (!hooked) console.log('practice: note: no .claude/settings.json hook calls session-start.sh (custom-template/README.md, step 2)');
