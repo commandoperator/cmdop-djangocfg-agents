@@ -35,6 +35,9 @@ A product's UI is developed in Storybook before it is wired to live data:
   browser tab say which project's Storybook is open, not "Storybook". The tab
   keeps "⋅ Storybook" whatever the theme says; the canonical `manager.ts` swaps
   it with a small title observer. A manager change needs a dev-server restart.
+- The addon panel (Controls, Actions, Interactions) starts closed: `showPanel: false` in
+  the same `addons.setConfig` call; open it with A when a story needs it (owner,
+  2026-12-02: it opened on every start and took the bottom of the canvas).
 
 `storybook/pair.mjs` (vendored with this base; the same file as the canonical
 workbench's `scripts/pair.mjs`) writes a story beside its references as one

@@ -1,5 +1,5 @@
 {
-  "version": "3.4.7",
+  "version": "3.4.8",
   "django_cfg": "2.4.139",
   "files": {
     "base/README.md": "aeb26837537a38ae22de0f1327163f82543f0940b2161f00ad065af2b9ea7c35",
@@ -75,7 +75,7 @@
     "base/skills/practice-update/SKILL.md": "12f2e9f08a6c7de716fd308950eb8c7d7c0469fc6341b0d6ce1c8673d832c1e6",
     "base/skills/run-gate-and-explain/SKILL.md": "4c77ec5d6d1aafc4d4367d74707902b19e06eaaa368e69b153c1383aafa7e7b7",
     "base/skills/upstream-a-lesson/SKILL.md": "f4283733b3125dd3b3c9c11ca99efe4059696e66a8f41402b764841c3a0fd114",
-    "base/storybook-first.md": "bdc3791cea8a36d853cbc638e9f325fc4ad060e77919d63bfe9bfd28fbaa2f3f",
+    "base/storybook-first.md": "a21065409ae6799b93555c8631bb278835ec6b938a50a61017f367998ad9e6f8",
     "base/storybook/json-import-attributes.ts": "c0ebbc3d84b359addc59d686c0f8031e54c5ee6a48cc8680f629bc9eaa572544",
     "base/storybook/pair.mjs": "4e92302fc50a614163e77956fccda583a3dee60da4b4a84c82c665d9667e348e",
     "base/work-returns-upstream.md": "f729b585836583b7b4e660916baafb9aae5669b9f14c5b074c7171ef8f6c06c8",
