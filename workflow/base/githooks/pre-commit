@@ -3,7 +3,8 @@
 #   sh pre-commit <project dir relative to the git root>
 # Refuses (exit 1):
 #   - edits of the copied shared rules (`<kind>/@rules/shared/`) unless the same commit is a practice update
-#     (it stages @workflow/practice.lock): shared rules change upstream, then a release;
+#     (it stages @workflow/practice.lock) or the staged files equal the release in @agents: shared rules change
+#     upstream, then a release;
 #   - with `leak-scan` in @workflow/custom/githooks.conf: an added line that looks like a private key or token.
 # PRACTICE_HOOKS_SKIP=1 skips it for one command (the owner's call; say so in the commit).
 [ -n "$PRACTICE_HOOKS_SKIP" ] && exit 0
@@ -12,6 +13,22 @@ staged=$(git diff --cached --name-only --diff-filter=ACMRD)
 [ -z "$staged" ] && exit 0
 
 shared=$(printf '%s\n' "$staged" | grep -E '(^|/)@rules/shared/')
+# A staged shared file byte-identical to the released copy in @agents (rules/shared/<kind>/...) is the vendored
+# release, not an edit: allowed without the lock (a practice update whose lock went into an earlier commit).
+if [ -n "$shared" ]; then
+  shared=$(printf '%s\n' "$shared" | while read -r f; do
+    rest=${f#*@rules/shared/}; same=
+    for kind in django frontend; do
+      src="$dir/@agents/rules/shared/$kind/$rest"
+      if git cat-file -e ":$f" 2>/dev/null; then
+        [ -f "$src" ] && git show ":$f" | cmp -s - "$src" && same=1
+      elif [ -d "$dir/@agents/rules/shared/$kind" ] && [ ! -e "$src" ]; then
+        same=1
+      fi
+    done
+    [ -z "$same" ] && echo "$f"
+  done)
+fi
 if [ -n "$shared" ] && ! printf '%s\n' "$staged" | grep -q '@workflow/practice\.lock$'; then
   echo "practice: shared rules change upstream (django-cfg source, then a practice release), not in a project:"
   printf '%s\n' "$shared" | sed 's/^/  /'

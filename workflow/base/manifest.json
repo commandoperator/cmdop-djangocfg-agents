@@ -1,11 +1,11 @@
 {
-  "version": "3.4.9",
+  "version": "3.4.10",
   "django_cfg": "2.4.139",
   "files": {
     "base/README.md": "aeb26837537a38ae22de0f1327163f82543f0940b2161f00ad065af2b9ea7c35",
     "base/brief.md": "0e66a545eb90ecdfeb1eeea614811ad9982397079d32a8acc70fbab37a961991",
     "base/build-host.md": "9697518bfe0abc2329281944d0ef0908f7ec2c3b1002ba62751a0d11672b783f",
-    "base/custom-template/Makefile.practice": "cd3fba79495fb8c40033bb540b16f0ac9f47022f1c5f90ba712e145bb57e4437",
+    "base/custom-template/Makefile.practice": "faccd13403dd6f1d99c2456c592932baccfeba6548194e3ccac0ddba353a8dfa",
     "base/custom-template/README.md": "94ca47f93d6b683d75889a921e21ad1e7b959942b5fea2f0c3a573e26b5424f0",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
     "base/custom-template/design/README.md": "50048ec8fe6a38d3417f9b45d6c8c617cbca493ab4dc9cc0314244612217b09a",
@@ -63,7 +63,7 @@
     "base/design/wireframes/render.mjs": "5324fba696063fd21d5d6e6c6bc280c545f92484320cb54162f2047145a5d0b3",
     "base/framework-updates.md": "0ddedc9ed704bf820cbdb4d4462476d027b32089f9c3be8019d8704b95c8c2b4",
     "base/githooks/install.sh": "ff3f4b29eeb45ce3e6c2e215285ba1582ad5701b14c3eeaefadbb0e847c3d453",
-    "base/githooks/pre-commit": "68a24956408d89941cef7329461446d6387a7c234b41ec52c3ff36c5b3206b6e",
+    "base/githooks/pre-commit": "788d500a45e76c2ca58c590217f7530feec2567047d49defdb06f941803d25e1",
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
     "base/hooks.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
     "base/new-project.md": "eadb33f2da11002fe39d25b138cdd0686e95640fb1a4665e077ee99ef41e43cb",

@@ -94,6 +94,8 @@ practice-sync:  # internal: sync from the fetched release (its own make run, so 
 	$(NODE) @workflow/base/practice.mjs check --project .
 	@$(PRACTICE_TAG_CHECK)
 	@if [ -z "$(PRACTICE_SRC)" ]; then git add -A -- $(GITMODULES) $(PRACTICE_DIR) @workflow/base @workflow/INDEX.md @workflow/practice.lock; fi
+	@# The vendored shared rules belong to the release too: the folders the lock names under "kinds".
+	@if [ -z "$(PRACTICE_SRC)" ]; then K=$$(tr -d '\n' < @workflow/practice.lock | sed -n 's/.*"kinds": *{\([^}]*\)}.*/\1/p' | tr ',' '\n' | sed -n 's/.*: *"\([^"]*\)".*/\1/p'); [ -z "$$K" ] || git add -A -- $$K; fi
 	@# The skill links are ours to commit even where .claude/ is ignored (only settings.json is kept), hence -f.
 	@if [ -z "$(PRACTICE_SRC)" ] && [ -n "$$(ls -d .claude/skills .agents/skills 2>/dev/null)" ]; then git add -A -f -- $$(ls -d .claude/skills .agents/skills 2>/dev/null); fi
 	@if [ -n "$(PRACTICE_GITHOOKS)" ]; then $(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) practice-githooks; fi
