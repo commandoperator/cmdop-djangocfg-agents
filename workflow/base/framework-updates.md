@@ -120,6 +120,8 @@ Rules for combining them:
 3. The synchronized core moves as one line; independent `@djangocfg/*` widgets
    use their own published versions. Align direct dependencies, dev dependencies,
    peers and optional dependencies, then regenerate the pinned pnpm lock.
+   When every framework lock already matches the verified target, leave the
+   locks untouched instead of invoking solvers again.
    A mixed, missing or unverified resolution fails; no automatic downgrade on a
    registry rollback. `DJANGOCFG_NPM=keep` is a deliberate project decision.
 4. Rebuild and refresh the owned development runtime as described below.

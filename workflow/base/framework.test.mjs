@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { alignNpm, checkPnpmVersion, compare, pythonPin, readPins, statusLine, targets, validatePlan, verifyLocks } from './framework.mjs';
 
 const core='@djangocfg/ui-core', api='@djangocfg/api', widget='@djangocfg/widget-data';
@@ -74,4 +76,35 @@ test('a mismatched pnpm toolchain fails before changing any locks',t=>{
   const f=fixture(t); const path=join(f.fe,'package.json'); const doc=JSON.parse(readFileSync(path,'utf8'));doc.packageManager='pnpm@9.15.4';writeFileSync(path,JSON.stringify(doc));
   assert.throws(()=>checkPnpmVersion(f.pins(),'12.18.0'),/does not match packageManager/);
   checkPnpmVersion(f.pins(),'9.15.4');assert.equal(readFileSync(path,'utf8'),JSON.stringify(doc));
+});
+
+// Real consumers link @workflow/base into the tagged @agents checkout.
+test('CLI runs through the consumer practice directory symlink',t=>{
+  const root=mkdtempSync(join(tmpdir(),'framework-entrypoint-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  mkdirSync(join(root,'@workflow'));
+  symlinkSync(fileURLToPath(new URL('.',import.meta.url)),join(root,'@workflow/base'),'dir');
+  const cli=join(root,'@workflow/base/framework.mjs');
+  const args=['--project',root,'--py-dir','','--fe-dir',''];
+  assert.equal(execFileSync(process.execPath,[cli,...args,'status'],{encoding:'utf8'}).trim(),'framework: SKIPPED (no framework pins)');
+  assert.equal(execFileSync(process.execPath,[cli,...args,'python-target','--plan','{"django-cfg":"2.4.140"}'],{encoding:'utf8'}).trim(),'2.4.140');
+  assert.equal(execFileSync(process.execPath,[cli,...args,'plan'],{encoding:'utf8'}).trim(),'{}');
+});
+
+test('Makefile skips solvers for verified current locks and rejects empty CLI output',t=>{
+  const f=fixture(t,'2.4.140','2.1.678');
+  const base=fileURLToPath(new URL('.',import.meta.url));
+  mkdirSync(join(f.root,'@workflow'));
+  symlinkSync(base,join(f.root,'@workflow/base'),'dir');
+  const mock=join(f.root,'registry.mjs');
+  writeFileSync(mock,`globalThis.fetch=async url=>({ok:true,json:async()=>url.includes('pypi.org')?{info:{name:'django-cfg',version:'2.4.140'},urls:[{yanked:false}]}:{name:decodeURIComponent(url.split('/').at(-2)),version:url.includes('widget-data')?'0.1.30':'2.1.678'}});`);
+  writeFileSync(join(f.root,'Makefile'),'PY_DIR=django\nFE_DIR=frontend\nUV=false\nPNPM=false\ninclude @workflow/base/custom-template/Makefile.practice\n');
+  const files=[join(f.py,'uv.lock'),join(f.fe,'package.json'),join(f.fe,'pnpm-lock.yaml'),join(f.fe,'apps/site/package.json')];
+  const before=files.map(p=>readFileSync(p,'utf8'));
+  const options={cwd:f.root,encoding:'utf8',env:{...process.env,NODE_OPTIONS:'--import '+mock}};
+  const args=['-s','update-locks','NODE='+process.execPath];
+  assert.match(execFileSync('make',args,options),/locks already match the published target/);
+  assert.deepEqual(files.map(p=>readFileSync(p,'utf8')),before);
+  assert.throws(()=>execFileSync('make',[...args,'FRAMEWORK=true'],options),e=>e.status!==0&&e.stdout.includes('framework plan produced no output'));
+  assert.deepEqual(files.map(p=>readFileSync(p,'utf8')),before);
 });

@@ -121,6 +121,9 @@ update: practice-update  ## take practice, published framework locks, rebuild an
 update-locks:  ## align only the declared framework packages with a verified registry snapshot
 	@[ -n "$(NODE)" ] || { echo "update: no node and no DEV_IMAGE"; exit 1; }; \
 	P=$$($(FRAMEWORK) plan $(if $(filter keep,$(DJANGOCFG_NPM)),--keep-npm)) || exit 1; \
+	[ -n "$$P" ] || { echo "update: framework plan produced no output"; exit 1; }; \
+	if $(FRAMEWORK) verify-locks --plan "$$P" >/dev/null 2>&1; then \
+		echo "framework: locks already match the published target; no solver changes"; exit 0; fi; \
 	V=$$($(FRAMEWORK) python-target --plan "$$P") || exit 1; \
 	if [ -n "$$V" ]; then (cd "$(PY_DIR)" && $(UV) --version) >/dev/null || { echo "update: configure UV before changing locks"; exit 1; }; fi; \
 	if [ -n "$(FE_DIR)" ] && [ "$(DJANGOCFG_NPM)" = latest ] && [ -f "$(FE_DIR)/package.json" ]; then \

@@ -1,5 +1,5 @@
 /** Read and align the consuming project's framework pins. No dependencies; Node >=22. */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -178,4 +178,7 @@ async function main() {
     console.error('framework: '+e.message);process.exitCode=1;
   }
 }
-if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) await main();
+// Node resolves the main module through symlinks; argv retains the invoked path.
+// The practice is normally invoked through @workflow/base -> @agents/workflow/base.
+if (process.argv[1] && existsSync(process.argv[1]) &&
+    realpathSync(process.argv[1])===realpathSync(fileURLToPath(import.meta.url))) await main();
