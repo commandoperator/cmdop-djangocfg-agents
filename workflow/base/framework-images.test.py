@@ -93,6 +93,22 @@ class RuntimeTests(unittest.TestCase):
             lock=root/'frontend/pnpm-lock.yaml';lock.write_text(lock.read_text().replace('2.1.677','2.1.678'))
             self.assertEqual(f.expected_pins(root,'django','frontend'),(self.python,sorted(self.npm)))
 
+    def test_pnpm12_multiple_lock_documents(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);fe=root/'frontend';fe.mkdir()
+            (fe/'package.json').write_text(json.dumps({'dependencies':{'@djangocfg/ui-core':'2.1.678'}}))
+            manager="---\nlockfileVersion: '9.0'\npackages:\n  'pnpm@12.18.0':\n    resolution: {}\nsnapshots:\n  'pnpm@12.18.0': {}\n---\n"
+            workspace="lockfileVersion: '9.0'\npackages:\n  '@djangocfg/ui-core@2.1.678':\n    resolution: {}\nsnapshots:\n"
+            lock=fe/'pnpm-lock.yaml'
+            lock.write_text(manager+workspace)
+            self.assertEqual(f.expected_pins(root,'','frontend'),(None,[('package.json','@djangocfg/ui-core','2.1.678')]))
+            lock.write_text(manager.replace("  'pnpm@12.18.0':\n","  '@djangocfg/ui-core@2.1.671':\n")+workspace)
+            with self.assertRaisesRegex(ValueError,'pnpm lock'):
+                f.expected_pins(root,'','frontend')
+            lock.write_text(manager+workspace.replace('2.1.678','2.1.671'))
+            with self.assertRaisesRegex(ValueError,'pnpm lock'):
+                f.expected_pins(root,'','frontend')
+
     def test_installed_python_check_rejects_stale_volume_and_editable(self):
         import os,sys
         with tempfile.TemporaryDirectory() as d:

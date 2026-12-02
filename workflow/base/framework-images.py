@@ -58,8 +58,20 @@ def expected_pins(root, py_dir, fe_dir, *, check_lock=True):
                     npm.append((path.relative_to(frontend).as_posix(), name, match[1]))
         if npm and check_lock:
             lock = (frontend / "pnpm-lock.yaml").read_text()
-            package_keys = lock.split("\npackages:\n", 1)[-1].split("\nsnapshots:\n", 1)[0]
-            entries = re.findall(r"^  ['\"]?(@djangocfg/[a-z0-9-]+)@([0-9]+\.[0-9]+\.[0-9]+)['\"]?:\s*$", package_keys, re.M)
+            # pnpm 12 may prepend a package-manager lock document. Inspect
+            # all top-level packages sections, excluding snapshots/importers.
+            entries = []
+            in_packages = False
+            for line in lock.splitlines():
+                if re.fullmatch(r"packages:[ \t]*", line):
+                    in_packages = True
+                    continue
+                if re.match(r"^[^ \t#]", line):
+                    in_packages = False
+                if in_packages:
+                    match = re.fullmatch(r"""  ['"]?(@djangocfg/[a-z0-9-]+)@([0-9]+\.[0-9]+\.[0-9]+)['"]?:[ \t]*""", line)
+                    if match:
+                        entries.append(match.groups())
             for _, name, version in npm:
                 require({v for n, v in entries if n == name} == {version}, "pnpm lock is not aligned: " + name)
     return python, sorted(set(npm))

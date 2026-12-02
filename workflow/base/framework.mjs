@@ -142,8 +142,15 @@ export function verifyLocks(pins,selected) {
   // pnpm 9 packages keys, excluding peer-suffixed snapshots. Match full key
   // lines, not references to dependencies in importer records.
   const locked=new Map();
-  const packageSection=text.split(/^packages:\s*$/m)[1]?.split(/^snapshots:\s*$/m)[0] ?? '';
-  for (const m of packageSection.matchAll(/^  ['"]?(@djangocfg\/[a-z0-9-]+)@(\d+\.\d+\.\d+)['"]?:\s*$/gm)) {
+  // pnpm 12 can prefix a package-manager lock document before the workspace
+  // document. Inspect every top-level packages section, never snapshots.
+  let inPackages=false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^packages:[ \t]*$/.test(line)) { inPackages=true; continue; }
+    if (/^[^ \t#]/.test(line)) inPackages=false;
+    if (!inPackages) continue;
+    const m=line.match(/^  ['"]?(@djangocfg\/[a-z0-9-]+)@(\d+\.\d+\.\d+)['"]?:[ \t]*$/);
+    if (!m) continue;
     if (!locked.has(m[1])) locked.set(m[1],new Set());
     locked.get(m[1]).add(m[2]);
   }

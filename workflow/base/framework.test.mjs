@@ -108,3 +108,18 @@ test('Makefile skips solvers for verified current locks and rejects empty CLI ou
   assert.throws(()=>execFileSync('make',[...args,'FRAMEWORK=true'],options),e=>e.status!==0&&e.stdout.includes('framework plan produced no output'));
   assert.deepEqual(files.map(p=>readFileSync(p,'utf8')),before);
 });
+
+
+test('pnpm 12 package-manager document does not hide workspace pins or stale copies',async t=>{
+  const f=fixture(t,'2.4.140','2.1.678');
+  const path=join(f.fe,'pnpm-lock.yaml');
+  const lock=readFileSync(path,'utf8');
+  const manager="---\nlockfileVersion: '9.0'\npackages:\n  'pnpm@12.18.0':\n    resolution: {}\nsnapshots:\n  'pnpm@12.18.0': {}\n---\n";
+  const selected=await targets(f.pins(),{read:registry,keepNpm:true});
+  writeFileSync(path,manager+lock);
+  verifyLocks(f.pins(),selected);
+  writeFileSync(path,manager.replace("  'pnpm@12.18.0':\n","  '@djangocfg/ui-core@2.1.671':\n")+lock);
+  assert.throws(()=>verifyLocks(f.pins(),selected),/pnpm lock/);
+  writeFileSync(path,manager+lock.replace("'@djangocfg/ui-core@2.1.678':","'@djangocfg/ui-core@2.1.671':"));
+  assert.throws(()=>verifyLocks(f.pins(),selected),/pnpm lock/);
+});
