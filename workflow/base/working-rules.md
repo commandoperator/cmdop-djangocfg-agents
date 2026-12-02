@@ -123,6 +123,8 @@ result: say so. Never retry it blindly.
 - A worker hands back its branch, SHA, the paths it touched and the gates it
   ran. The integrator reviews before merging.
 - A session that looks stale is asked, never taken over silently.
+- Two sessions are kept apart by the paths they claim, never by the project: a session does not
+  wait because another one is working. Locks, budgets and paid calls: [concurrency](concurrency.md).
 
 ## Research and experiments
 
