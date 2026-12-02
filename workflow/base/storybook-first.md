@@ -34,7 +34,7 @@ A product's UI is developed in Storybook before it is wired to live data:
   `brandTitle` (and `brandUrl`, optionally `brandImage`), so the sidebar and the
   browser tab say which project's Storybook is open, not "Storybook". The tab
   keeps "⋅ Storybook" whatever the theme says; the canonical `manager.ts` swaps
-  it with a small title observer. A manager change needs a dev-server restart.
+  it with a small title observer. After a pull/merge touching `.storybook/` or moving a `staticDirs` source, restart the dev server (the supervised wrapper restarts on configuration changes) and run the static-asset probe; a green index is not enough.
 - A product with more than one locale shows each story in every Active locale from the
   same message resolver as the app (a locale toolbar), and its rendered localisation gate
   runs on the stories (shared rule `general/localisation.md`).

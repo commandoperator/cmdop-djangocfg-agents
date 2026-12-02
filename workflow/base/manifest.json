@@ -1,6 +1,6 @@
 {
-  "version": "3.4.17",
-  "django_cfg": "2.4.139",
+  "version": "3.4.18",
+  "django_cfg": "2.4.140",
   "files": {
     "base/README.md": "aeb26837537a38ae22de0f1327163f82543f0940b2161f00ad065af2b9ea7c35",
     "base/brief.md": "0e66a545eb90ecdfeb1eeea614811ad9982397079d32a8acc70fbab37a961991",
@@ -81,9 +81,12 @@
     "base/skills/practice-update/SKILL.md": "12f2e9f08a6c7de716fd308950eb8c7d7c0469fc6341b0d6ce1c8673d832c1e6",
     "base/skills/run-gate-and-explain/SKILL.md": "4c77ec5d6d1aafc4d4367d74707902b19e06eaaa368e69b153c1383aafa7e7b7",
     "base/skills/upstream-a-lesson/SKILL.md": "f4283733b3125dd3b3c9c11ca99efe4059696e66a8f41402b764841c3a0fd114",
-    "base/storybook-first.md": "7c0ae59aab96aaa40d8c79637fc0a7b201741322e6fc4a301b5889dfb8ad282a",
+    "base/storybook-first.md": "138d1a06b225019e825f605252ff3b22078d87c1c424130f6ed48f7e28bd7829",
+    "base/storybook/check-static-dirs.mjs": "4b488a0deda3e973ef9f6aad92e841bfe263a70452e45789242441e8acfeb398",
+    "base/storybook/image-gate.ts": "be5220f0d249f02b44149d96ae247672b80637177c51c0fc0af705692276d8ec",
     "base/storybook/json-import-attributes.ts": "c0ebbc3d84b359addc59d686c0f8031e54c5ee6a48cc8680f629bc9eaa572544",
     "base/storybook/pair.mjs": "4e92302fc50a614163e77956fccda583a3dee60da4b4a84c82c665d9667e348e",
+    "base/storybook/storybook-dev.mjs": "8b4c67bda87eeb637ee0663d2487a1919abd7891d32df643e692a154606c7451",
     "base/work-returns-upstream.md": "f729b585836583b7b4e660916baafb9aae5669b9f14c5b074c7171ef8f6c06c8",
     "base/working-rules.md": "14db62a39474a0d600b21fcaa06e0e0640e74e206e35f3a06163f7b55fe23746",
     "base/working-together.md": "3b596044f983139ec3da6fa711b6d47e0bf64b61c5bc273779d89399111a526c",
