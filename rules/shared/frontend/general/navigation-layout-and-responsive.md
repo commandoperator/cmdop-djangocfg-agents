@@ -85,6 +85,22 @@ Compact viewport:
 
 Sharing layout mechanics does not mean sharing domain content policy.
 
+### Detail in a side panel (application shells)
+
+In an application shell (a cabinet, a console, a desktop or panel app), the detail of one thing opens in the right
+panel beside the list, not on a separate page. A detail is the facts of one record plus one or two actions: a
+record, a source, a connection.
+
+- The panel holds one item; opening another detail replaces it.
+- When the panel also hosts a tool (an assistant, agents), the detail covers it without stopping it.
+- The detail stays open across navigation until Close, Escape or Back, and the URL names it (`?panel=<kind>:<id>`),
+  so it survives reload and can be shared.
+- Lists, settings, whole objects with their own sections and multi-step flows stay pages; confirmations stay dialogs.
+- At narrow widths the panel becomes a drawer, with the same Close, Escape and Back.
+
+This does not apply to a public site's records: a record a search engine indexes or a reader shares (a listing, an
+article, a product) is its own route with its own metadata.
+
 ## Layout primitives
 
 - Use a persistent shell for global navigation and status when route changes

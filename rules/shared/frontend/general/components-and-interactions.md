@@ -110,7 +110,7 @@ Choose by task, not by desired animation:
 |---|---|
 | Popover/menu | short contextual choice or utility |
 | Dialog | focused decision that must complete or cancel before return |
-| Sheet/side panel | contextual detail that benefits from retained background |
+| Sheet/side panel | contextual detail that benefits from retained background; in an application shell, the detail of one record (navigation rules, "Detail in a side panel") |
 | Dedicated route | deep, shareable, multi-step, or independently navigable task |
 
 Global dialog state is appropriate when a custom dialog opens from multiple
