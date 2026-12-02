@@ -1,10 +1,10 @@
 {
-  "version": "3.4.15",
+  "version": "3.4.16",
   "django_cfg": "2.4.139",
   "files": {
     "base/README.md": "aeb26837537a38ae22de0f1327163f82543f0940b2161f00ad065af2b9ea7c35",
     "base/brief.md": "0e66a545eb90ecdfeb1eeea614811ad9982397079d32a8acc70fbab37a961991",
-    "base/build-host.md": "9697518bfe0abc2329281944d0ef0908f7ec2c3b1002ba62751a0d11672b783f",
+    "base/build-host.md": "137274f6cfb185369e4dd1d66e1e031534cc79321035154128db889f8cffb0d9",
     "base/concurrency.md": "4bcbfad6da34e7503caaa87d58d6ce1fe3683db7195bf20325d764a31fa7592e",
     "base/custom-template/Makefile.practice": "faccd13403dd6f1d99c2456c592932baccfeba6548194e3ccac0ddba353a8dfa",
     "base/custom-template/README.md": "94ca47f93d6b683d75889a921e21ad1e7b959942b5fea2f0c3a573e26b5424f0",

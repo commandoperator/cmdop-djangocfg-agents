@@ -62,6 +62,19 @@ laptop that stays free.
 Exact recipe, limits and the Storybook specifics: the framework's
 `docker-cfg/frontend/apps/storybook/WORKBENCH.md`, sections 2 and 4.
 
+## One branch of truth; the laptop mirrors it
+
+Owner rule (2026-12-02): the code lives in **one integration branch on the build host**, normally `main`. Sessions
+work in lanes (a worktree and a `lane/<name>` branch each) and land by fetch, rebase and push; a rejected push is the
+compare-and-swap. A long-lived second branch (a "design" or "v2" branch beside `main`) is a temporary migration
+state, not a model: while one exists, whoever lands in it also merges it into `main` at the end of the batch, so
+the two never drift (a laptop once fell 71 commits behind because nobody did).
+
+The laptop is a **mirror**: `git pull --ff-only`, no commits of its own once the project's build host carries the
+whole cycle (a hook may refuse laptop commits then). The one exception is the owner's inbox: a file the owner drops on
+the laptop into `visual_new/` is committed from the laptop (that path only) and pushed, and an agent on the host does
+the intake.
+
 ## Agents on the host
 
 Agents reach the host through CMDOP first: the machine tools of its MCP server
