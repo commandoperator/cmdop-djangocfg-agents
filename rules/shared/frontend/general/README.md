@@ -39,6 +39,7 @@ pass.
 | Tokens, themes, programmatic colors | [Tokens, themes, and styles](tokens-themes-and-styles.md) |
 | A class list that no longer reads, or a stylesheet to split | [Stylesheets and class lists](stylesheets-and-class-lists.md) |
 | Copy, accessibility, locale, time formats; translating record content from an API | [Accessibility, content, and i18n](accessibility-content-and-i18n.md) |
+| Shipping several languages: locale tiers, one message resolver, the structure / value / rendered gates, design faults that leak English | [Localisation](localisation.md) |
 | Types, `any`, boundaries, narrowing | [Typing and type safety](typing-and-type-safety.md) |
 | Scenarios, interaction contracts, evidence | [Executable UI specifications](executable-ui-specifications.md) |
 | Verifying a change, definition of done | [Delivery and verification](delivery-and-verification.md) |

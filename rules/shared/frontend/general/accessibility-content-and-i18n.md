@@ -93,6 +93,9 @@ primary message. A request ID MAY appear in expandable diagnostic detail.
 
 ## Internationalization ownership
 
+Locale tiers, the shared message resolver, the gates that prove a page is translated and the design faults that leak
+English: [Localisation](localisation.md).
+
 - Visible product text belongs in a feature-owned namespace.
 - Keep the common namespace small: only truly shared actions and phrases.
 - Bind the namespace once in the feature; do not repeat it in every key.

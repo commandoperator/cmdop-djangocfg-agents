@@ -28,6 +28,7 @@ forbids lives in its own `@rules/custom/djangocfg-local/`.
 | **First contact with any `@djangocfg` package** | [Overview and import rules](overview.md) |
 | **Deciding whether to add a package at all** | [Choosing a package](choosing.md) |
 | Does a UI component exist, what is it called | [ui-core — components](ui-core-components.md) |
+| A second language: `@djangocfg/i18n` layers, the resolver, `useLocaleSwitcher` and `t.rich` traps, the gates | [Localisation](localisation.md) |
 | Does a hook exist (router, query state, route progress, storage) | [ui-core — hooks](ui-core-hooks.md) |
 | Theme tokens, presets, the CSS entry, dark mode | [ui-core — styling](ui-core-styling.md) |
 | App shell, `BaseApp` options, the QueryClient, sidebar, auth screens, loading bar | [layouts](layouts.md) |

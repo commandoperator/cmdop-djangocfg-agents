@@ -35,6 +35,9 @@ A product's UI is developed in Storybook before it is wired to live data:
   browser tab say which project's Storybook is open, not "Storybook". The tab
   keeps "⋅ Storybook" whatever the theme says; the canonical `manager.ts` swaps
   it with a small title observer. A manager change needs a dev-server restart.
+- A product with more than one locale shows each story in every Active locale from the
+  same message resolver as the app (a locale toolbar), and its rendered localisation gate
+  runs on the stories (shared rule `general/localisation.md`).
 - The addon panel (Controls, Actions, Interactions) starts closed: `showPanel: false` in
   the same `addons.setConfig` call; open it with A when a story needs it (owner,
   2026-12-02: it opened on every start and took the bottom of the canvas).
