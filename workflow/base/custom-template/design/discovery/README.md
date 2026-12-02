@@ -10,7 +10,7 @@ Choose the track and say it here: **greenfield** (audiences, goals, journeys, pa
 | [route-inventory.md](route-inventory.md) | every route, its role and family |
 | [as-is.md](as-is.md) | the audit per family: strengths, friction, retain / improve / merge / remove / add, TO-BE |
 | `capture.json` | the capture config: origin, widths, one representative path per family |
-| `captures/<YYYY-MM-DD>/` | screenshots and `index.json` (URL, status, time, viewport, page metrics); pictures out of Git |
+| `captures/<YYYY-MM-DD>/` | screenshots and `index.json` (URL, status, time, viewport, page metrics); committed, JPEG |
 
 Capture (brownfield), read-only GET, run from the Storybook app so Playwright resolves:
 

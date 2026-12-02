@@ -15,7 +15,7 @@ explorations/<YYYY-MM-DD>-<family>/
 - Three named directions per key family, at most two attempts each (the generation and one edit). Every picture
   stays with its prompt and inputs; a picture is never edited by hand.
 - Not scored. The owner picks; the pick and the numbered ideas taken apart go to `../assets.md` ("Picks").
-- Pictures are evidence and may stay out of Git; the README and the prompts are the record.
+- Pictures are committed with the README and the prompts (base `design/layout.md`, "Pictures live in Git").
 
 Round README, copy and fill:
 

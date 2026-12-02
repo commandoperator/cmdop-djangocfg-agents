@@ -56,6 +56,7 @@ project's own.
 - [base/README.md](base/README.md) — the development cycle, build host, Storybook first, plans
 - [base/working-rules.md](base/working-rules.md) — which rule wins, commits, statuses, reports, lessons, parallel sessions
 - [base/concurrency.md](base/concurrency.md) — lock the resource, not the workflow: classes, budgets, per-stage locks, paid calls
+- [base/npm-packages.md](base/npm-packages.md) — publishing a project's own npm packages: Trusted Publishing from CI, a release is a tag, no OTP
 - [base/design/README.md](base/design/README.md) — the design flow
 - [base/framework-updates.md](base/framework-updates.md) — taking a release, proposing a change
 - [base/skills/README.md](base/skills/README.md) — skills: playbooks for common tasks (read the page when your tool has no skills)

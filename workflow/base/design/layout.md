@@ -25,6 +25,18 @@ preview and build consumers), never from a second editable copy. Start it from
 | `checkpoints/` | Milestone records and their index |
 | `archive/` | Superseded references and retired tools, outside every active path |
 
+## Pictures live in Git
+
+Owner rule (2026-12-02): design pictures are committed, so the owner's laptop, the build host and every agent see
+the same files and nothing is lost when a session or a machine goes away. In Git: the owner's inbox (`visual_new/`),
+accepted references (`visual/`), idea-round pictures (`explorations/`), discovery captures of the product and of
+competitors (they cannot be taken again once the sites change), checkpoint pictures, the archive. Only renders that a
+committed source regenerates stay out: the PNG of an SVG wireframe (its SVG and generator are in Git).
+
+Keep them light: references and idea-round pictures as PNG at their real size (no 4x exports), captures as JPEG
+quality 70 (the capture tool's default); a picture over about 5 MB is resized or converted before it is committed. No
+ignore rule may hide a design folder; an inbox is committed, emptied by intake, never ignored.
+
 ## Naming
 
 `visual/` is flat: `family--composition--state.png`, lowercase kebab-case

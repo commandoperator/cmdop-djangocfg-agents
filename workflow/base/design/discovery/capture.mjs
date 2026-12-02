@@ -8,7 +8,7 @@
 // Config shape: capture.example.json beside this file. Default out: captures/<YYYY-MM-DD>/ beside the config.
 // playwright is found from the current directory first: run it from the Storybook app
 // (`cd apps/storybook && node ../../@workflow/base/design/discovery/capture.mjs …`), as wireframes/render.mjs.
-// Screenshots are evidence, not sources: keep them out of Git; index.json and the audit in as-is.md are the record.
+// Screenshots are committed with index.json (JPEG q70): a site cannot be captured again once it has changed.
 // Inspect the pictures before drawing conclusions; a narrow screenshot alone does not prove an overflow.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
