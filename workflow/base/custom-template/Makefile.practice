@@ -7,9 +7,9 @@
 #   git submodule add https://github.com/commandoperator/cmdop-djangocfg-agents.git @agents
 #   make -f @agents/workflow/base/custom-template/Makefile.practice practice-update PRACTICE_KIND=<kinds>
 #
-#   make practice-status   read-only: is a newer practice out? (the session-start hook runs it)
+#   make practice-status   read-only: newer practice or framework registry versions? (session-start runs it)
 #   make practice-update   take the latest practice (docs, design flow, shared rules) only: needs git and node
-#   make update            practice-update, then Python pinned to the django-cfg it names, then @djangocfg/*
+#   make update            practice, exact published framework locks, then owned development images and dependency volumes
 #   make practice-check    the gate: the shared layer is untouched, the index is current and linked
 #   make practice-githooks install the practice git hooks for this clone (local wrappers; logic stays in @agents)
 #
@@ -22,7 +22,11 @@
 # PY_DIR        where pyproject.toml lives (empty: no Python part)
 # FE_DIR        where the frontend workspace's package.json lives (empty: no frontend)
 # UV            how uv runs: host uv, or a container command (`docker compose run --rm api uv`)
-# DJANGOCFG_NPM latest: move @djangocfg/* to the newest release; keep: leave a deliberate version line alone
+# DJANGOCFG_NPM latest: align published core and independent package versions; keep: preserve explicit npm pins
+# PNPM         pinned pnpm command on the build host (or a project-specific container command)
+# FRAMEWORK_RUNTIME path to the explicit development Compose mapping (see framework-updates.md).
+#                   none is an explicit opt-out only for a project with no Docker runtime.
+# UPDATE_PYTHON host Python >=3.11 for Compose coordination; Docker must be owned by this project.
 # PRACTICE_STRICT 1: a SKIP (no node, no DEV_IMAGE) fails; default: it prints "not a pass" and exits 0, because the
 #               gate is best-effort where no tool exists and nothing else runs it
 PRACTICE_REPO ?= https://github.com/commandoperator/cmdop-djangocfg-agents.git
@@ -34,6 +38,9 @@ PY_DIR        ?= .
 FE_DIR        ?= .
 UV            ?= uv
 DJANGOCFG_NPM ?= latest
+PNPM          ?= pnpm
+FRAMEWORK_RUNTIME ?= @workflow/custom/framework-runtime.json
+UPDATE_PYTHON ?= python3
 PRACTICE_STRICT ?=
 # PRACTICE_GITHOOKS 1: practice-update also installs the git hooks (pre-commit, pre-push; ../githooks/)
 PRACTICE_GITHOOKS ?=
@@ -62,15 +69,18 @@ SKIP_EXIT = $(if $(PRACTICE_STRICT),1,0)
 # create a missing mount point as root. Make expands a whole recipe before running it, so practice-update moves the
 # submodule first and syncs in a second make run.
 PRACTICE_MOUNT = $(if $(PRACTICE_SRC),$(if $(wildcard $(PRACTICE_ROOT)),-v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro))
-NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) $(PRACTICE_MOUNT) -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
+NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm --pull=never -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) $(PRACTICE_MOUNT) -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
 
-.PHONY: update practice-update practice-sync practice-status practice-check practice-githooks
-practice-status:  ## read-only: is this project behind the latest practice release?
-	@if [ -z "$(NODE)" ]; then echo "practice-status: SKIPPED (no node and no DEV_IMAGE)"; exit 0; fi; \
+.PHONY: update update-locks update-images update-runtime-preflight practice-update practice-sync practice-status practice-check practice-githooks
+FRAMEWORK_ARGS = --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
+FRAMEWORK = $(NODE) @workflow/base/framework.mjs $(FRAMEWORK_ARGS)
+practice-status:  ## read-only: practice and actual published framework versions
+	@if [ -z "$(NODE)" ]; then echo "practice-status: SKIPPED (no node and no DEV_IMAGE)"; echo "framework: SKIPPED"; exit 0; fi; \
 	if $(PRACTICE_REGISTERED) && [ ! -e $(PRACTICE_DIR)/.git ]; then \
-		echo "practice: EMPTY: run git submodule update --init $(PRACTICE_DIR)"; exit 0; fi; \
-	L=$$(git ls-remote --tags --refs "$(PRACTICE_REPO)" 'v*' 2>/dev/null | sed 's|.*refs/tags/v||' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1); \
-	$(NODE) @workflow/base/practice.mjs status --project . $${L:+--latest-version $$L}
+		echo "practice: EMPTY: run git submodule update --init $(PRACTICE_DIR)"; echo "framework: SKIPPED"; exit 0; fi; \
+	L=$$(if command -v timeout >/dev/null 2>&1; then GIT_TERMINAL_PROMPT=0 timeout 7s git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=5 ls-remote --tags --refs "$(PRACTICE_REPO)" 'v*' 2>/dev/null; fi | sed 's|.*refs/tags/v||' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1); \
+	$(NODE) @workflow/base/practice.mjs status --project . $${L:+--latest-version $$L}; \
+	$(FRAMEWORK) status 2>/dev/null || echo "framework: SKIPPED"
 
 practice-update:  ## take the latest practice only (workflow, design flow, shared rules), then the gate
 	@[ -n "$(NODE)" ] || { echo "practice: SKIPPED (no node and no DEV_IMAGE): not a pass"; exit 1; }
@@ -101,17 +111,31 @@ practice-sync:  # internal: sync from the fetched release (its own make run, so 
 	@if [ -n "$(PRACTICE_GITHOOKS)" ]; then $(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) practice-githooks; fi
 	@echo "review the diff (submodule pointer, shared rules, @workflow/INDEX.md and the lock only), commit it on its own"
 
-update: practice-update  ## practice, then Python pinned to the django-cfg the practice names, then @djangocfg/* latest
-	@# The npm packages keep their own version line (ui-core 2.1.x, widgets 0.1.x), so only Python is pinned.
-	@# Pin to the lock's django_cfg, not "latest": right after a release uv's index can still name the previous one
-	@# (uv 0.9 kept 2.4.131 despite --refresh-package --upgrade-package). Older locks carry it as "version".
-	@V=$$(sed -n 's/.*"django_cfg": *"\([^"]*\)".*/\1/p' @workflow/practice.lock | head -1); \
-	[ -n "$$V" ] || V=$$(sed -n 's/.*"version": *"\([0-9][^"]*\)".*/\1/p' @workflow/practice.lock | head -1); \
-	[ -n "$$V" ] || { echo "update: no django-cfg version in @workflow/practice.lock"; exit 1; }; \
-	echo "update: django-cfg $$V"; \
-	if [ -n "$(PY_DIR)" ] && [ -f $(PY_DIR)/pyproject.toml ]; then (cd $(PY_DIR) && $(UV) lock --refresh-package django-cfg --upgrade-package "django-cfg==$$V") || exit 1; fi; \
-	if [ -n "$(FE_DIR)" ] && [ "$(DJANGOCFG_NPM)" = latest ] && [ -f $(FE_DIR)/package.json ]; then (cd $(FE_DIR) && pnpm up -r --latest '@djangocfg/*') || exit 1; fi
+update: practice-update  ## take practice, published framework locks, rebuild and verify the owned dev runtime
+	@# Re-read the included template after practice-update; old make recipes are not a release boundary.
+	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-runtime-preflight
+	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-locks
+	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-images
 	@echo "review the diff, run the gates once, commit"
+
+update-locks:  ## align only the declared framework packages with a verified registry snapshot
+	@[ -n "$(NODE)" ] || { echo "update: no node and no DEV_IMAGE"; exit 1; }; \
+	P=$$($(FRAMEWORK) plan $(if $(filter keep,$(DJANGOCFG_NPM)),--keep-npm)) || exit 1; \
+	V=$$($(FRAMEWORK) python-target --plan "$$P") || exit 1; \
+	if [ -n "$$V" ]; then (cd "$(PY_DIR)" && $(UV) --version) >/dev/null || { echo "update: configure UV before changing locks"; exit 1; }; fi; \
+	if [ -n "$(FE_DIR)" ] && [ "$(DJANGOCFG_NPM)" = latest ] && [ -f "$(FE_DIR)/package.json" ]; then \
+		N=$$(cd "$(FE_DIR)" && $(PNPM) --version) || { echo "update: configure PNPM before changing locks"; exit 1; }; \
+		$(FRAMEWORK) check-pnpm-version --tool-version "$$N" || exit 1; fi; \
+	if [ -n "$$V" ]; then echo "update: django-cfg $$V (PyPI; practice pin is advisory)"; (cd "$(PY_DIR)" && $(UV) lock --refresh-package django-cfg --upgrade-package "django-cfg==$$V") || exit 1; fi; \
+	if [ -n "$(FE_DIR)" ] && [ "$(DJANGOCFG_NPM)" = latest ] && [ -f "$(FE_DIR)/package.json" ]; then \
+		$(FRAMEWORK) align-npm --plan "$$P" && (cd "$(FE_DIR)" && $(PNPM) install --lockfile-only --ignore-scripts --no-frozen-lockfile) || exit 1; fi; \
+	$(FRAMEWORK) verify-locks --plan "$$P"
+
+update-runtime-preflight:  ## verify explicit development target before editing dependency locks
+	@$(UPDATE_PYTHON) @workflow/base/framework-images.py preflight --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
+
+update-images:  ## rebuild selected dev images, refresh mounted dependencies and verify installed versions
+	@$(UPDATE_PYTHON) @workflow/base/framework-images.py update --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 
 practice-check:  ## gate: the vendored base and rules match the lock; INDEX.md current and linked
 	@# One shell line: a SKIP ends the recipe here, whatever its exit code.

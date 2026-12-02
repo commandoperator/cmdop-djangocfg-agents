@@ -13,7 +13,7 @@ they need goes upstream.
 | Data | API sources, fixtures, what is mocked and the API asks |
 | Host route | how agents reach the build host: CMDOP machine tools first, SSH as the named fallback |
 | Gates | the exact commands for type-check, tests, story suite, `make practice-check` |
-| Update | `make update` (from `Makefile.practice`): takes a framework release in one command |
+| Update | `make update` (from `Makefile.practice`): registry-verified locks plus the explicit development runtime in `framework-runtime.json`; see [framework updates](../framework-updates.md) |
 | Release | the project's release and deploy steps, and who runs them |
 | Framework | which project takes a framework release first; open merge requests and their local workarounds |
 | Monitors | production logs, SEO, scheduled runs |
@@ -30,7 +30,7 @@ file too.
    narrow it to `.claude/*` plus `!.claude/settings.json`; local settings stay
    ignored. The hook is one stable line: it initialises `@agents` and calls
    `@agents/workflow/base/session-start.sh`, which runs `make practice-status`,
-   so every agent session learns whether a newer practice is out and the
+   so every agent session learns whether practice or framework dependencies are behind and the
    hook's logic updates with the practice tag (no copy to touch again).
    A session reads `.claude/settings.json` only where it starts. When the
    project sits below the git root, also put the hook in the root's

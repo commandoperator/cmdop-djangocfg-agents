@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { alignNpm, checkPnpmVersion, compare, pythonPin, readPins, statusLine, targets, validatePlan, verifyLocks } from './framework.mjs';
+
+const core='@djangocfg/ui-core', api='@djangocfg/api', widget='@djangocfg/widget-data';
+function fixture(t, python='2.4.138', frontend='2.1.671') {
+  const root=mkdtempSync(join(tmpdir(),'framework-status-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const py=join(root,'django'),fe=join(root,'frontend');
+  mkdirSync(py);mkdirSync(join(fe,'apps/site'),{recursive:true});
+  writeFileSync(join(py,'uv.lock'),`version = 1\n[[package]]\nname = "other"\nversion = "1.0.0"\ndependencies = [{ name = "django-cfg" }]\n[[package]]\nname = "django-cfg"\nversion = "${python}"\nsource = { registry = "https://pypi.org/simple" }\n`);
+  writeFileSync(join(py,'pyproject.toml'),'[project]\nname = "sample"\ndependencies = ["django-cfg[full]"]\n');
+  writeFileSync(join(fe,'package.json'),JSON.stringify({name:'sample',private:true,dependencies:{[core]:frontend,react:'19.3.1'}}));
+  writeFileSync(join(fe,'apps/site/package.json'),JSON.stringify({name:'site',peerDependencies:{[api]:'^'+frontend},dependencies:{[widget]:'0.1.30'}}));
+  writeFileSync(join(fe,'pnpm-lock.yaml'),`lockfileVersion: '9.0'\npackages:\n  '${core}@${frontend}':\n    resolution: {}\n  '${api}@${frontend}':\n    resolution: {}\n  '${widget}@0.1.30':\n    resolution: {}\nsnapshots:\n`);
+  return {root,py,fe,pins:()=>readPins(root,'django','frontend')};
+}
+const registry=async url=>{
+  if(url.includes('pypi.org'))return {info:{name:'django-cfg',version:'2.4.140'},urls:[{yanked:false}]};
+  const name=decodeURIComponent(url.split('registry.npmjs.org/')[1].split('/latest')[0]);
+  return {name,version:name===widget?'0.1.39':'2.1.678'};
+};
+
+test('status compares actual uv package record and every workspace declaration',async t=>{
+  const f=fixture(t);const pins=f.pins();assert.equal(pins.python,'2.4.138');assert.equal(pins.declarations.length,3);
+  assert.equal(statusLine(pins,await targets(pins,{read:registry})),`framework: BEHIND django-cfg 2.4.138→2.4.140, @djangocfg 2.1.671→2.1.678, ${widget} 0.1.30→0.1.39: run make update`);
+});
+
+test('frontend-only and Python-only projects do not query the absent family',async t=>{
+  const f=fixture(t,'2.4.113','2.1.579');
+  const fe=readPins(f.root,'','frontend');const seen=[];
+  assert.match(statusLine(fe,await targets(fe,{read:async u=>{seen.push(u);return registry(u)}})),/^framework: BEHIND @djangocfg 2.1.579→2.1.678/);
+  assert.ok(seen.every(u=>u.includes('registry.npmjs.org')));
+  const py=readPins(f.root,'django','');
+  assert.equal(statusLine(py,await targets(py,{read:registry})),'framework: BEHIND django-cfg 2.4.113→2.4.140: run make update');
+});
+
+test('registry failures, yanked releases and partially visible synchronized core refuse a plan',async t=>{
+  const f=fixture(t);
+  await assert.rejects(targets(f.pins(),{read:async()=>{throw Error('offline')}}),/offline/);
+  await assert.rejects(targets(f.pins(),{read:async u=>u.includes('pypi.org')?{info:{name:'django-cfg',version:'2.4.140'},urls:[{yanked:true}]}:registry(u)}),/yanked/);
+  await assert.rejects(targets(f.pins(),{read:async u=>{const d=await registry(u);if(d.name==='@djangocfg/nextjs')d.version='2.1.677';return d;}}),/not fully visible/);
+});
+
+test('only framework manifest pins change; peer prefixes retained; lock is independently verified',async t=>{
+  const f=fixture(t);const selected=await targets(f.pins(),{read:registry});alignNpm(f.pins(),selected);
+  assert.equal(JSON.parse(readFileSync(join(f.fe,'package.json'))).dependencies.react,'19.3.1');
+  assert.equal(JSON.parse(readFileSync(join(f.fe,'apps/site/package.json'))).peerDependencies[api],'^2.1.678');
+  assert.throws(()=>verifyLocks(f.pins(),selected),/uv.lock/);
+  const py=join(f.py,'uv.lock');writeFileSync(py,readFileSync(py,'utf8').replace('2.4.138','2.4.140'));
+  assert.throws(()=>verifyLocks(f.pins(),selected),/pnpm lock/);
+  const lock=join(f.fe,'pnpm-lock.yaml');writeFileSync(lock,readFileSync(lock,'utf8').replaceAll('2.1.671','2.1.678').replace('0.1.30','0.1.39'));
+  verifyLocks(f.pins(),selected);
+});
+
+test('keep npm preserves independent pins; rollback does not silently downgrade',async t=>{
+  const f=fixture(t,'2.4.141','2.1.679');const selected=await targets(f.pins(),{read:registry,keepNpm:true});
+  assert.equal(selected[core],'2.1.679');assert.equal(selected[widget],'0.1.30');
+  assert.match(statusLine(f.pins(),selected),/AHEAD/);assert.throws(()=>validatePlan(f.pins(),selected),/downgrade/);
+  assert.ok(compare('2.1.99','2.1.100')<0);
+});
+
+test('ambiguous Python lock and unsupported local npm aliases are not guessed',t=>{
+  const f=fixture(t);const lock=join(f.py,'uv.lock');writeFileSync(lock,readFileSync(lock,'utf8')+'\n[[package]]\nname = "django-cfg"\nversion = "2.4.139"\n');
+  assert.throws(()=>pythonPin(lock),/ambiguous/);
+  writeFileSync(join(f.fe,'package.json'),JSON.stringify({dependencies:{[core]:'link:../../framework'}}));
+  assert.throws(()=>readPins(f.root,'','frontend'),/non-numeric/);
+});
+
+test('a mismatched pnpm toolchain fails before changing any locks',t=>{
+  const f=fixture(t); const path=join(f.fe,'package.json'); const doc=JSON.parse(readFileSync(path,'utf8'));doc.packageManager='pnpm@9.15.4';writeFileSync(path,JSON.stringify(doc));
+  assert.throws(()=>checkPnpmVersion(f.pins(),'12.18.0'),/does not match packageManager/);
+  checkPnpmVersion(f.pins(),'9.15.4');assert.equal(readFileSync(path,'utf8'),JSON.stringify(doc));
+});

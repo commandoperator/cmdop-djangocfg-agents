@@ -79,7 +79,7 @@ ${custom}
 
 ## Staying current
 
-\`make practice-status\` says whether a newer practice is out (a session-start hook runs it); \`make practice-update\`
+\`make practice-status\` says whether newer practice and framework versions are out (a session-start hook runs it); \`make practice-update\`
 takes it; \`make practice-check\` proves the shared layer is untouched and this index is current.
 `;
 }
@@ -219,7 +219,7 @@ if (cmd === 'manifest') {
     } else text = readFileSync(src, 'utf8');
     latest = JSON.parse(text).version;
   } catch (e) {
-    console.log(`practice: status unknown (latest release not readable: ${e.message}); have ${have ?? 'none'}`);
+    console.log(`practice: SKIPPED (latest release unavailable); have ${have ?? 'none'}`);
     process.exit(0);
   }
   const a = num(have), b = num(latest);

@@ -29,10 +29,12 @@ into the source, never a merge.
 
 ## The practice: its own repository, a submodule in each project
 
-The workflow, the design flow and the shared rules change far more often than
-the framework code. They are published as their own repository with their own
-version, so a docs change reaches every project without a Python or npm
-release:
+The workflow, design flow and shared rules are released in their own repository
+with their own version. A docs-only practice release needs no package release.
+Every verified framework release (Python or npm) also publishes a new practice
+release: the manifest names the latest **published** `django-cfg` version, not
+an unreleased source version. An accepted upload that is not yet visible is
+pending verification, never a reason to publish the same version again:
 
 - **Written in one place:** the framework source. The public practice
   repository is generated from it through the privacy filter. Nobody commits
@@ -43,11 +45,21 @@ release:
   `@workflow/base` is a link into it. Each kind's shared rules are copied to
   `<kind>/@rules/shared`, because a dev container mounts only its app folder.
 - **Kept current without a person:** the session-start hook initialises the
-  submodule and calls `session-start.sh`, which runs `make practice-status`, which prints `BEHIND … run make
-  practice-update` (or `EMPTY` in a clone that was not initialised). The agent
-  takes the update before new work, reviews the diff (the submodule pointer,
-  the copied rules, the index and the lock) and commits it on its own.
-  `practice-update` needs only git and node, never a dependency upgrade.
+  submodule and calls `session-start.sh`, which runs `make practice-status`.
+  It reports practice drift and independently reads PyPI and npm for the
+  project's `uv.lock` and frontend `package.json` pins, including workspace
+  member dependencies and peers. For example:
+
+  ```text
+  framework: BEHIND django-cfg 2.4.138→2.4.140, @djangocfg 2.1.671→2.1.678: run make update
+  ```
+
+  A frontend-only project has no Python comparison; independent widgets keep
+  their own version line. A partially visible synchronized npm release is not
+  a valid update target. Offline/unavailable registry reads print `SKIPPED`,
+  never a false pass or a dependency change. The agent takes the update in its
+  own lane before new work. `practice-update` alone changes only the practice
+  pointer, copied rules, index and lock; it never changes dependencies.
 - **Checked:** `practice.mjs check` fails when the submodule is not on the
   release tag, has local changes, or a copied rule was edited.
 
@@ -96,18 +108,108 @@ Rules for combining them:
 
 ## Taking a release
 
-1. Read the release notes (`CHANGELOG.md`) for breaking changes and the
-   steps they name (migrations, codegen).
-2. Python: upgrade the one package in the lock (`uv lock --upgrade-package
-   django-cfg`), run migrations and codegen if the notes say so.
-3. Frontend: bump the `@djangocfg/*` line together (one version line), and the
-   Storybook/Vitest/Playwright line when the workbench moved.
-4. Practice: `make practice-update` (also on its own, whenever `practice-status`
-   says BEHIND), review the diff, commit it with the lock.
-5. Gates once, on the build host: type-check, tests, the story suite,
-   `practice.mjs check`. Then the project's own deploy steps.
+1. Read the [Python changelog](https://github.com/commandoperator/cmdop-djangocfg/blob/main/CHANGELOG.md)
+   and [frontend changelog](https://github.com/commandoperator/cmdop-djangocfg/blob/main/docker-cfg/frontend/CHANGELOG.md).
+2. `make update` takes the current practice, resolves exact stable versions
+   from the public registries, and updates the framework pins and locks only.
+   PyPI is authoritative when an older practice manifest names an older Python
+   release. The manifest is a release receipt, not a cap on future upgrades.
+   `uv lock --refresh-package django-cfg --upgrade-package django-cfg==<version>`
+   must resolve exactly that version. An incompatible direct requirement stops
+   the update for review; do not silently relax unrelated constraints.
+3. The synchronized core moves as one line; independent `@djangocfg/*` widgets
+   use their own published versions. Align direct dependencies, dev dependencies,
+   peers and optional dependencies, then regenerate the pinned pnpm lock.
+   A mixed, missing or unverified resolution fails; no automatic downgrade on a
+   registry rollback. `DJANGOCFG_NPM=keep` is a deliberate project decision.
+4. Rebuild and refresh the owned development runtime as described below.
+   Verify installed versions inside the application containers against the locks.
+5. Gates once on the build host: type-check, tests, stories, `make practice-check`;
+   codegen and migrations only where the release notes require them. Review the
+   diff and commit the update separately, then use the project's own deployment
+   process. One project goes first; the others follow once it is green.
 
-One project goes first; the others follow once it is green.
+## Explicit development runtime mapping
+
+A project declares the development target in its custom layer, not in the
+shared template. Set `PY_DIR` and `FE_DIR` in its Makefile (empty for an absent
+family), the pinned `UV` and `PNPM` commands (including container-based commands on
+a build host without those binaries), and
+`FRAMEWORK_RUNTIME=@workflow/custom/framework-runtime.json` (the default).
+For an existing project, take the new practice once with `make practice-update`
+and review the mapping before invoking the new `make update`. The lock step checks the configured
+tool commands and the frontend packageManager pin before modifying locks. The latter
+re-reads the updated Makefile include before the lock and image steps.
+
+Example `@workflow/custom/framework-runtime.json`, with the actual paths and
+service names supplied by the project owner:
+
+```json
+{
+  "compose": ["docker", "compose", "--project-name", "example-dev", "-f", "compose.dev.yaml"],
+  "build": ["api", "site", "storybook"],
+  "restart": ["api", "site", "storybook"],
+  "refresh": [
+    {
+      "service": "deps",
+      "command": ["sh", "-ec", "cd /workspace/django && UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --frozen --no-install-project && cd /workspace/frontend && pnpm install --frozen-lockfile"]
+    }
+  ],
+  "verify": [
+    {"service": "api", "python": "/opt/venv/bin/python"},
+    {"service": "site", "frontend": "/workspace/frontend"},
+    {"service": "storybook", "frontend": "/workspace/frontend"}
+  ]
+}
+```
+
+Use only the project's explicitly owned development Compose project. No
+production target, credentials, implicit project selection, or volume removal
+is part of this command. The `deps` one-shot service mounts `python-deps` at
+`/opt/venv` and the workspace/member `*-deps` volumes at their `node_modules`
+paths, writable; applications mount those same volumes. A reviewed canonical
+frozen dependency service may use its configured command by omitting
+`command`. It must install from the already updated locks, not resolve new
+versions. If an app uses only baked dependencies, no refresh entry is needed
+for it. Separate services can refresh separate dependency trees. `verify`
+checks every restarted application; an app with a pruned workspace can list
+its relative manifest paths in `members`, while the union of all checks must
+cover every declared framework dependency. Paths and service names are never
+guessed. The helper needs host Python 3.11+ and Docker Compose, not a Docker
+socket mounted into the application container.
+
+`make update-runtime-preflight` validates the selection before lock changes.
+`make update-images` runs `docker compose build --no-cache --pull` for the
+explicit build services, stops only the selected development apps, runs the
+one-shot frozen installers, then recreates the apps with `--no-build
+--no-deps --force-recreate`. The build may be shared by several apps using the
+same image. A named dependency volume must be project-owned, have a writable
+refresh service, and have no unlisted running consumer. The command does not
+remove the database, media, application state, or dependency volumes. On a
+failed installation it stops rather than starting apps with a partial update.
+The actual Python distribution and resolved `node_modules` package versions
+are printed from inside the restarted containers; stale or locally linked
+versions fail. Rebuilding the image alone is not an upgrade when old volumes
+mask its dependencies. `FRAMEWORK_RUNTIME=none` is an explicit opt-out for a
+non-Docker project only and prints `SKIPPED`, not a container verification.
+
+## Framework release completion (maintainers)
+
+The framework's normal PyPI release and npm core release commands on the build
+host finish by verifying exact registry versions from the immutable public tag,
+then publishing practice and recording its source/public gitlinks. Use the
+canonical `make release` / `make npm-release` under the existing release lock
+with owner authorization. For a widget-only release with reviewed, committed version changes, use
+`make npm-release FRAMEWORK_RELEASE=npm-v<new-version> YES=1`; it tags without
+bumping the synchronized core and uses the same finalizer. For an existing
+submitted tag, `make framework-release-finish FRAMEWORK_RELEASE=<tag> YES=1`
+resumes completion. It reads the tag's
+committed manifests and registry, never uploads an already accepted package.
+If indexing is pending, resume that command after the exact tagged versions
+are visible; do not bump again, re-publish, or move the tag. The practice
+manifest keeps completed framework tag receipts so retrying the same completion
+does not create duplicate practice releases. Publication stays in Trusted
+Publishing; the public CI job does not acquire private repository credentials.
 
 ## Proposing a change
 
@@ -140,8 +242,9 @@ it, do not open a second.
 
 ## One command
 
-`make update` (from `custom-template/Makefile.practice`) takes everything:
-the practice and its check, then the Python lock pinned to the django-cfg
-release the practice names, then the `@djangocfg/*` packages where the project
-has a frontend. `make practice-update` takes the practice alone. Review the
-diff, run the gates once, commit.
+`make practice-status` is read-only and checks both release families.
+`make practice-update` takes the practice alone. `make update` takes the current
+practice, verifies a published registry snapshot, aligns the locks, rebuilds
+and refreshes the explicitly mapped development runtime, then prints the actual
+installed versions. Review the diff and run the project's gates once before
+committing. No consumer releases the framework itself.
