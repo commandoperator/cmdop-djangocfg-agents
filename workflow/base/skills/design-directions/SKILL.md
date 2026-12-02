@@ -11,8 +11,12 @@ design folder (brief, guides, references, decisions).
 
 ## Steps
 
+0. **Research first.** The product model and the competitor study exist (`discovery/product-model.md`,
+   `discovery/competitors.md`, base `design/discover.md`): business logic, competitors' interfaces from the browser and
+   image search, and the skeleton of page families. If not, do stage 1 before any picture. The family's best
+   competitor screen is the first reference image; an award reference is second.
 1. **Brief.** The app brief exists in the design folder (`brief.md`); if not, write it first, from the product's
-   own words. Note the page family, its required elements and 3–6 exact strings it must show.
+   own words and the stage 1 skeleton. Note the page family, its required elements and 3–6 exact strings it must show.
 2. **Directions.** By default the model invents the three structures in the sheet; name the axes yourself
    (hierarchy, layout, interaction or framing) only when the family needs a particular comparison. Write them, or
    "chosen by the model", into the family's register entry before generating.

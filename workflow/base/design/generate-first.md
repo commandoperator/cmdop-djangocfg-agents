@@ -13,6 +13,9 @@ references) and told the content, never a layout to keep.
 
 ## The app brief comes first
 
+The brief is written from the stage 1 skeleton ([discover](discover.md)): the product model and the competitor
+study decide the page families and the navigation tree before any screen is generated.
+
 Before the first screen, write one brief of the whole application for the image model (owner, 2026-12-01), kept in
 the product's design folder as `brief.md`:
 
@@ -105,7 +108,10 @@ for each line: [prompt template](prompt-template.md). In this order:
    cards inside cards; one primary action; at most two fonts; body 14–16 px for the web (13–14 for a dense desktop
    instrument).
 7. **Images by numbered role**: "image 1 = layout map", "image 2 = style to take: its qualities, not its colours or
-   content". At most two award images in this round. Never ask for a copy of another product's identity.
+   content". References in this order (owner, 2026-12-02): first the **best competitor screen** of this page family
+   from the stage 1 study ([discover](discover.md)), named for the qualities to take ("how it groups the filters",
+   "where the primary action sits"); then, secondary, an **award** reference for the craft bar. At most two images in
+   this round. Never ask for a copy of another product's identity, layout or text.
 
 ## Iterate by edit
 

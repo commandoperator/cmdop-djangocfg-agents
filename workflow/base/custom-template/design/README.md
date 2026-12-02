@@ -11,7 +11,7 @@ Backward design: generate first, pick and take apart, then structure, then rende
 
 | # | Stage | Lands in |
 |---|---|---|
-| 1 | Discover | [discovery/](discovery/README.md): `route-inventory.md`, `as-is.md` (brownfield), `captures/<date>/`; then [brief.md](brief.md) |
+| 1 | Discover | [discovery/](discovery/README.md): **first** `product-model.md` and `competitors.md` (business logic and competitor interfaces, then the skeleton), then `route-inventory.md`, `as-is.md` (brownfield), `captures/<date>/`; then [brief.md](brief.md) |
 | 2 | Generate | [explorations/](explorations/README.md)`<date>-<family>/`: three named directions, prompts as sent |
 | 3 | Pick and take apart | [assets.md](assets.md) "Picks": the owner's words and the numbered ideas |
 | 4 | Distill | [guides/](guides/README.md): identity, navigation, responsive, components, art direction |

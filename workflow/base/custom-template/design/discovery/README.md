@@ -5,6 +5,8 @@ Choose the track and say it here: **greenfield** (audiences, goals, journeys, pa
 
 | File | Holds |
 |---|---|
+| [product-model.md](product-model.md) | **first, always**: roles and their jobs, core objects, money, journeys, never-show list, success (base `design/discover.md`) |
+| [competitors.md](competitors.md) | **first, always**: five to eight competitors and references, observations per page family with evidence, the skeleton |
 | [route-inventory.md](route-inventory.md) | every route, its role and family |
 | [as-is.md](as-is.md) | the audit per family: strengths, friction, retain / improve / merge / remove / add, TO-BE |
 | `capture.json` | the capture config: origin, widths, one representative path per family |
