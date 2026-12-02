@@ -11,16 +11,17 @@ preview and build consumers), never from a second editable copy. Start it from
 | `README.md` | Entry: what is active, links to the roadmap and guides |
 | `brief.md` | The app brief for the image model: product, surfaces and shells, navigation tree, style rules, the award bar ([generate first](generate-first.md#the-app-brief-comes-first)) |
 | `ROADMAP.md` | The design plan: phases, current milestone, the next action |
-| `discovery/` | AS-IS evidence: route inventory, captures with URL, date, viewport and state; the audit; capture tooling |
+| `discovery/` | `route-inventory.md`, `as-is.md` (the audit and the retain / improve / merge / remove / add matrix), `capture.json` and `captures/<date>/` from the base `design/discovery/capture.mjs` |
 | `guides/` | The design guide and its parts: tokens and identity, navigation, responsive contract, components |
-| `specs/` | One contract per page family: goal, blocks, states, real data, acceptance tests; the wireframe atlas index |
-| `wireframes/` | L1–L4 sources (SVG or generator) and their renders; the generator beside them |
-| `generated/` | Stage 2 idea-round screens, `<surface>-<family>[-<n>].png`, kept with their prompts in the register; never edited |
+| `specs/` | One contract per page family (`<family>.md` from `family-template.md`): goal, picks used, blocks, states, real data, acceptance tests; `route-coverage.md`, `state-matrix.md` |
+| `wireframes/` | `l1-global-shell/`, `l2-contextual-shells/`, `l3-page-families/`, `l4-atlas/`: sources (SVG or a generator); renders out of Git |
+| `explorations/` | Stages 2–3: one folder per idea round, `<YYYY-MM-DD>-<family>/` with its README (candidates, picks), `prompts/` as sent, and `family--composition--direction.png`; never edited |
 | `visual/` | Accepted high-fidelity references (stage 6 renders), flat and curated |
 | `visual_new/` | The owner's inbox for images from chat: inspected, then moved |
 | `assets.md` | The register: every reference with family, state, score, decision, source and intake status |
 | `decisions.md` | Where the build deliberately departs from a reference |
 | `reviews/` | Cross-page and pilot reviews |
+| `plans/` | Plans bigger than a roadmap row; `handoff.md` for stage 9 |
 | `checkpoints/` | Milestone records and their index |
 | `archive/` | Superseded references and retired tools, outside every active path |
 

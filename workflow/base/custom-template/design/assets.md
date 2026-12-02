@@ -1,7 +1,7 @@
 # <Product> asset register
 
 One row per picture the design flow produces: idea-round screens in
-`generated/`, wireframes, accepted renders in `visual/`, and decisions pending
+`explorations/`, wireframes, accepted renders in `visual/`, and decisions pending
 from chat. Scores and decisions live here, never in filenames.
 
 A brownfield product without hi-fi pictures registers its working reference
@@ -12,7 +12,7 @@ wireframe and with the live release of the old page, not with a picture
 
 | File | Stage | Surface · family | Route | Inputs | Direction | Attempt | Score | Owner's words | Ideas taken apart | Decision | Spec | Date |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| generated/<surface>-<family>.png | generated | <surface> · <family> | </route> | brief v1; <attached images> | free / award-led (<award>) | 1 | — | "<quoted>" | 1. <idea>; 2. <idea> (proposed) | to pick / picked / dropped | — | <YYYY-MM-DD> |
+| explorations/<date>-<family>/<family>--wide--a-<word>.png | generated | <surface> · <family> | </route> | brief v1; <attached images> | free / award-led (<award>) | 1 | — | "<quoted>" | 1. <idea>; 2. <idea> (proposed) | to pick / picked / dropped | — | <YYYY-MM-DD> |
 
 - **Stage**: generated, wireframe, render or reference.
 - **Inputs**: the brief revision and every attached image.

@@ -1,0 +1,16 @@
+{
+  "origin": "https://example.com",
+  "colorScheme": "light",
+  "widths": {
+    "wide": { "width": 1440, "height": 900 },
+    "mobile": { "width": 390, "height": 844 }
+  },
+  "families": {
+    "home": "/",
+    "list": "/catalog",
+    "detail": "/catalog/some-item",
+    "pricing": "/pricing",
+    "contact": "/contact",
+    "not-found": { "path": "/this-page-does-not-exist", "status": 404 }
+  }
+}

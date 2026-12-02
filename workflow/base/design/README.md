@@ -16,7 +16,7 @@ that owns the problem; do not regenerate what it did not touch.
 
 | # | Stage | What it produces | Gate |
 |---|---|---|---|
-| 1 | **Discover** | Greenfield: audience, goals, journeys, page families. Brownfield: rendered screens of the running product (desktop and phone), routes, components, data contracts; AS-IS strengths and friction; a retain / improve / merge / remove / add matrix; a TO-BE with rationale; the app brief for the image model ([generate first](generate-first.md#the-app-brief-comes-first)) | Representative screens and constraints understood (about 20% discovery, 80% forward design); observed defects kept apart from hypotheses |
+| 1 | **Discover** | Greenfield: audience, goals, journeys, page families. Brownfield: rendered screens of the running product (desktop and phone, captured with `discovery/capture.mjs`), routes, components, data contracts; AS-IS strengths and friction; a retain / improve / merge / remove / add matrix; a TO-BE with rationale; the app brief for the image model ([generate first](generate-first.md#the-app-brief-comes-first)) | Representative screens and constraints understood (about 20% discovery, 80% forward design); observed defects kept apart from hypotheses |
 | 2 | **Generate** | Award-level screens, generated from a written description before any wireframe ([generate first](generate-first.md)): per page family, three named directions that differ on purpose (hierarchy, layout, interaction or framing); each prompt constrains only the hard rules, the required elements and a few exact strings, and leaves the composition free | Three directions per key family, at most two attempts each (the generation and one edit); every result kept with its prompt and inputs |
 | 3 | **Pick and take apart** | The owner's choice across the three directions (whole screens or parts of different ones), then the ideas taken apart from them: a numbered list per screen of what the image model showed that is worth keeping (a hero's anchor figure, a row's live value, a sidebar's grouping), each with the screen it came from | The owner's words recorded beside each pick in the asset register; every idea that goes forward is on the list; no tokens locked yet |
 | 4 | **Distill** | The design guide, distilled from the picks: identity, tokens, type, spacing, layout, navigation, components, imagery, responsive rules, page families; the logo package ([brand assets](brand.md)) | One guide, no contradictions; proposed and approved decisions marked |
@@ -26,6 +26,9 @@ that owns the problem; do not regenerate what it did not touch.
 | 8 | **Cross-page review** | Accepted screens side by side; end-to-end journeys walked | Shell, navigation, repeated actions and return paths consistent |
 | 9 | **Hand off** | Stories built to the references ([to Storybook](to-storybook.md)) | The done gate: side-by-side reviewed, every departure fixed or recorded |
 | 10 | **Learn** | Guide and process updated; a checkpoint when the process changed | Lessons in the page that owns them; superseded guidance archived |
+
+Where each stage's output lands in the product (folder by folder, with file templates): the template's
+[`design/README.md`](../custom-template/design/README.md), copied to the product's `@design/`.
 
 **Backward design** (owner, 2026-12-01): we start from the end. First the best screens the image model can make from
 a description, as we want to see the product; we look at all of them, pick, and take apart the good ideas they show.
@@ -68,4 +71,5 @@ render made from a wireframe or a template alone copies its look (CMDOP pilot, 2
 | [wireframe-to-render.md](wireframe-to-render.md) | An accepted wireframe as the reference image of its render: block labels, PNG export, annotated prompt, provenance |
 | [prompt-template.md](prompt-template.md) | The fill-in prompt for an idea-round screen and for a final render, with the lessons each line encodes |
 | [reviews.md](reviews.md) | The review score, the acceptance record, checkpoints, the process review |
+| [discovery/capture.mjs](discovery/capture.mjs) | Stage 1 brownfield captures: one route per family at 1440 and 390, read-only, with an `index.json`; config shape `discovery/capture.example.json` |
 | [to-storybook.md](to-storybook.md) | From an accepted reference to a story and code: precedence, typed mocks, the done gate |

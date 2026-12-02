@@ -1,19 +1,26 @@
 # <Product> design
 
-Copy this folder once to the product's `@design/` (beside `@docs/` and
-`@dev/`), replace `<Product>`, and keep it current. The flow, its gates and
-formats are the base's `design/` pages; this folder holds the product's own
-facts only.
+Copy this folder once to the product's `@design/` (beside `@docs/` and `@dev/`), replace `<Product>`, and keep it
+current. The flow, its gates and formats are the base's `design/` pages (`@workflow/base/design/README.md`); this
+folder holds the product's own facts and work only. Track: <greenfield | brownfield>. Shell: <application | site>.
+Image tool and series: <the tool, and the series name its pictures use>.
 
-- [App brief](brief.md): the whole product for the image model; every prompt carries it.
-- Image tool and series: <the product's image tool, and the series name its pictures use>.
-- [Roadmap](ROADMAP.md): phases, the current milestone, the next action.
-- `generated/`: idea-round screens (stage 2), kept with their prompts in the register, never edited.
-- [Discovery](discovery/README.md): AS-IS evidence, routes, captures.
-- [Guides](guides/README.md): the design guide (identity, tokens, navigation, responsive, components).
-- [Specs](specs/README.md): one contract per page family.
-- [Wireframes](wireframes/README.md): L1–L4 sources and renders.
-- [Asset register](assets.md) and the curated [`visual/`](visual/) references; owner inbox `visual_new/`.
-- [Implementation decisions](decisions.md): read before any reference audit.
-- [Reviews](reviews/README.md) and [checkpoints](checkpoints/README.md).
-- `archive/`: superseded references and retired tools.
+## Where each stage lands
+
+Backward design: generate first, pick and take apart, then structure, then render.
+
+| # | Stage | Lands in |
+|---|---|---|
+| 1 | Discover | [discovery/](discovery/README.md): `route-inventory.md`, `as-is.md` (brownfield), `captures/<date>/`; then [brief.md](brief.md) |
+| 2 | Generate | [explorations/](explorations/README.md)`<date>-<family>/`: three named directions, prompts as sent |
+| 3 | Pick and take apart | [assets.md](assets.md) "Picks": the owner's words and the numbered ideas |
+| 4 | Distill | [guides/](guides/README.md): identity, navigation, responsive, components, art direction |
+| 5 | Structure | [wireframes/](wireframes/README.md) `l1-global-shell/` → `l2-contextual-shells/` → `l3-page-families/` → `l4-atlas/`; [specs/](specs/README.md)`<family>.md` from `family-template.md`, `route-coverage.md` |
+| 6–7 | Render, accept | [visual/](visual/README.md) `family--composition--state.png`; the acceptance record in `assets.md` and the family spec |
+| 8 | Cross-page review | [reviews/](reviews/README.md) |
+| 9 | Hand off | [plans/handoff.md](plans/handoff.md); `specs/state-matrix.md`; [decisions.md](decisions.md) for every departure |
+| 10 | Learn | [checkpoints/](checkpoints/README.md); [ROADMAP.md](ROADMAP.md) next action |
+
+Always: [ROADMAP.md](ROADMAP.md) holds the current milestone and the next action; [visual_new/](visual_new/README.md)
+is the owner's inbox, emptied at the start and end of each cycle; [archive/](archive/README.md) takes what is
+superseded, outside every active path.
