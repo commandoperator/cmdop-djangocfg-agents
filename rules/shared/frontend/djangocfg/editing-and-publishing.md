@@ -90,7 +90,8 @@ Never pass a code with `--otp` on a command line, write it into a file, a commit
 
 1. `make update` in each project's frontend, one at a time, in the order of the maintainers' release runbook.
 2. Python is separate: `make release-dry BUMP=patch`, then `make release BUMP=patch YES=1` in the
-   `djangocfg` folder, when the maintainers' policy lets an agent run it, and only after the
+   maintainers' integrator checkout on the build host (it tags the public mirror; the mirror's CI publishes
+   to PyPI with Trusted Publishing, no token), when the maintainers' policy lets an agent run it, and only after the
    tests and docs for what ships are in and `make release-dry` is clean. Versions are `X.Y.1xx`
    (2.4.100, 2.4.101 ...): never `BUMP=minor` / `major` or `DJANGOCFG_NEW_LINE=1` unless the owner
    asks for a new line. `make release` refuses an empty CHANGELOG `[Unreleased]`. The npm part still needs the

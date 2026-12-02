@@ -1,5 +1,5 @@
 {
-  "version": "3.4.16",
+  "version": "3.4.17",
   "django_cfg": "2.4.139",
   "files": {
     "base/README.md": "aeb26837537a38ae22de0f1327163f82543f0940b2161f00ad065af2b9ea7c35",
@@ -71,9 +71,10 @@
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
     "base/hooks.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
     "base/new-project.md": "eadb33f2da11002fe39d25b138cdd0686e95640fb1a4665e077ee99ef41e43cb",
-    "base/npm-packages.md": "0f39eb38fb74da42dff69b4ed86ea0add1b206ee5b64fa9923e835361eccae34",
+    "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",
     "base/plans-and-journal.md": "e54c5296b2e00c4741472906cfce8d6309ba911926b6c450c42c26bafe0d5470",
-    "base/practice.mjs": "eb356b33abaca1deda1973c89b5226925e9790038733f049b20f3be7f50ee718",
+    "base/practice.mjs": "aa2ec9d75031c6e2b49d99b5abc9083c622e8bd8e4770f26ce8fb6acbe54af2b",
+    "base/publishing-packages.md": "f10d54ca67fc671c4da58f3b62c50dcad0ba289a7efe46301c488724106e2253",
     "base/session-start.sh": "ae9e5b48aeba7cc5de4c17aa102bbe0df7dca5a91cf20003384650cd57dc8c98",
     "base/skills/README.md": "3de145295daaad71bb374517a4840929e988b0284b4198265e8570d153b1ae18",
     "base/skills/design-directions/SKILL.md": "ca4bd616008f5835da777c6910a974643f9e44a4328e4216b95effa97167d8f2",
@@ -114,7 +115,7 @@
     "rules/frontend/djangocfg/app-icons.md": "a65d0bcf156e9509d3b490f235895e06294865b372180c4ee3caa6372934dfd2",
     "rules/frontend/djangocfg/assistant.md": "5e0cd8cf722e352924cf60d60ac35bddcd4c0a4c3169d31cba0df9c7a245dbca",
     "rules/frontend/djangocfg/choosing.md": "300ee78796ea7de21bd6ec2f91f838be30b1ca2f8c42ce52006a849b82bf6352",
-    "rules/frontend/djangocfg/editing-and-publishing.md": "2ed76e6286885e3246f31b96d5fe8a3fd83ff2d9c185d105e6482039649ef8b6",
+    "rules/frontend/djangocfg/editing-and-publishing.md": "33f234c768f7913df938ada1e21d8e8b779aaa247035bbb256335db2c60b76ab",
     "rules/frontend/djangocfg/layouts.md": "d78cd6819564953dd01dab5d5d4047181b684f85e2f84bc25ed77e995bf3c03d",
     "rules/frontend/djangocfg/localisation.md": "4bc9898b7bfdf7229ffdf2de20950b3eedc84c122c6abcabea2b6a6d5b474b14",
     "rules/frontend/djangocfg/nextjs.md": "5724b49aee96f4b9d9ad4e1434a4b3ae91d712b6db53ba3ccc758e5afe3e015d",
