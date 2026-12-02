@@ -286,7 +286,9 @@ if (cmd === 'manifest') {
     if (existsSync(s)) {
       const text = readFileSync(s, 'utf8');
       // Direct, or through a project wrapper script the hook command names (a .sh path relative to that directory).
-      const wrappers = [...text.matchAll(/[\w./@-]+\.sh/g)].map((m) => join(dir, m[0])).filter((f) => existsSync(f));
+      // `$CLAUDE_PROJECT_DIR/x.sh` and `${CLAUDE_PROJECT_DIR}/x.sh` are that same directory; quotes do not matter.
+      const commands = text.replace(/\$\{?CLAUDE_PROJECT_DIR\}?\//g, '');
+      const wrappers = [...commands.matchAll(/[\w./@-]+\.sh/g)].map((m) => join(dir, m[0])).filter((f) => existsSync(f));
       if (text.includes('session-start.sh') || wrappers.some((f) => readFileSync(f, 'utf8').includes('session-start.sh'))) { hooked = true; break; }
     }
     if (existsSync(join(dir, '.git')) || dirname(dir) === dir) break;

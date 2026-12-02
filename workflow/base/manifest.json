@@ -1,5 +1,5 @@
 {
-  "version": "3.4.6",
+  "version": "3.4.7",
   "django_cfg": "2.4.139",
   "files": {
     "base/README.md": "aeb26837537a38ae22de0f1327163f82543f0940b2161f00ad065af2b9ea7c35",
@@ -68,7 +68,7 @@
     "base/hooks.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
     "base/new-project.md": "eadb33f2da11002fe39d25b138cdd0686e95640fb1a4665e077ee99ef41e43cb",
     "base/plans-and-journal.md": "e54c5296b2e00c4741472906cfce8d6309ba911926b6c450c42c26bafe0d5470",
-    "base/practice.mjs": "5917a784804fcfbc5284a719e23a7844865a3f4524797865551e2637b3dfa0bf",
+    "base/practice.mjs": "fbdc294e4fa313294906ba21afab1b83d33a72c5b53f8e393b32c0bfbd488213",
     "base/session-start.sh": "ae9e5b48aeba7cc5de4c17aa102bbe0df7dca5a91cf20003384650cd57dc8c98",
     "base/skills/README.md": "3de145295daaad71bb374517a4840929e988b0284b4198265e8570d153b1ae18",
     "base/skills/design-directions/SKILL.md": "850baae7c25fc637e4e0389073cf2ca8565d1790c8aaffaa97d0c195b185e074",
