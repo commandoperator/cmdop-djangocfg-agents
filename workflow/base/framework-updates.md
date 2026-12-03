@@ -126,6 +126,12 @@ Rules for combining them:
    registry rollback. `DJANGOCFG_NPM=keep` is a deliberate project decision.
 4. Rebuild and refresh the owned development runtime as described below.
    Verify installed versions inside the application containers against the locks.
+   A running Storybook or Vite dev server keeps its dependency prebundle from
+   before the update and goes on serving old package code, which looks like a
+   bug in the new release. After replacing a dependency, restart the workbench
+   with its generated cache cleared (only that cache, e.g.
+   `node_modules/.cache/storybook/`), then check that the served bundle comes
+   from the new version before reporting a defect upstream.
 5. Gates once on the build host: type-check, tests, stories, `make practice-check`;
    codegen and migrations only where the release notes require them. Review the
    diff and commit the update separately, then use the project's own deployment

@@ -1,5 +1,5 @@
 {
-  "version": "3.4.41",
+  "version": "3.4.42",
   "django_cfg": "2.4.147",
   "framework_releases": [
     "npm-v2.1.678",
@@ -85,7 +85,7 @@
     "base/design/wireframes/render.mjs": "5324fba696063fd21d5d6e6c6bc280c545f92484320cb54162f2047145a5d0b3",
     "base/framework-images.py": "07495a8cdd4f45ef7036ea8581904692b10f5ef76c89fddd649f952f1f2dcba3",
     "base/framework-images.test.py": "0f546f7c4c66113accb5292fca22dad1510282e4a947a1c365f6b8b6118823da",
-    "base/framework-updates.md": "d8b70859466dfe08df5aadcc54975583db05f0e18eee0514fa2816208532a925",
+    "base/framework-updates.md": "2c9ed220b7926b7ae56262ea500ba1f1183fa5c7c2ed5989c77b192b38fee1a9",
     "base/framework.mjs": "2c0d476c53446b1addb3dbca8906b6e462a8b768a6b60f4d4d27f977cd5def55",
     "base/framework.test.mjs": "e8f7723d56f9fdd7ae3e599cd55dceac3fccec65b0c35d467e415ddd1da0e817",
     "base/githooks/install.sh": "ff3f4b29eeb45ce3e6c2e215285ba1582ad5701b14c3eeaefadbb0e847c3d453",
