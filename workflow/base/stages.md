@@ -48,6 +48,31 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
 7. **Before a heavy build**, the build host's storage preflight; the project's custom layer names the command and the
    free-space floor ([concurrency](concurrency.md)).
 
+## Who owns what
+
+Learned on a product redesign (2026-11-30 to 12-03): the product chat, the framework chat and the supervisor each built a
+piece, and steps fell between them (DNS for `new.`, a robots `Disallow` baked into the build, nginx in front of
+Traefik). The split:
+
+| Part | Owner |
+|---|---|
+| Design references; accepting stage 0; the look at stage 3; saying go for a redesign cutover | the product owner (the person) |
+| Stories and integration (stages 1–2), the project's `stages.md`, keeping one environment per stage | the product's session, in its lane |
+| A framework part the product needs (ui-core, layouts, generators, the dev image) | the framework's session, by merge request ([work returns upstream](work-returns-upstream.md)); the product waits or works around it with a recorded workaround |
+| The release candidate at `new.<domain>`: production build, isolated data, Traefik labels | the product's session |
+| The edge: DNS for `new.` and the live host, noindex at the edge by hostname, certificates | whoever holds the project's Cloudflare plane (with the CMDOP supervisor: the supervisor, asked by mail) |
+| Cutover and rollback (stage 4) | the project's release procedure, run by the product's session; checks confirmed by a second session |
+| This practice and the shared rules | the practice's maintainer (the supervisor); a session that finds a missing rule reports it and goes on |
+| Labs and storage | each lab's owner; the host's watcher reports, never deletes another owner's lab |
+
+## Roadmap and checklist
+
+- **Roadmap.** A new site or a redesign has one roadmap plan in `@dev/active/` with a table: every page or family, its
+  stage and its evidence. "How close to production" is one look at that table; the board links it.
+- **Checklist.** Before stage 4 the roadmap plan copies the [release checklist](custom-template/release-checklist.md)
+  and ticks it with evidence (commit, URL, command output). A row that does not apply says why. Stage 4 starts only
+  with every row ticked or explained.
+
 ## The project's table
 
 Each project writes its stages once, in `@workflow/custom/stages.md` (template:

@@ -1,0 +1,36 @@
+# Release checklist (copy into the roadmap plan before stage 4)
+
+Tick each row with its evidence: a commit, a URL, a command and its output. A row that does not apply says why.
+The order follows the [stages](../stages.md); the search rows follow [site replacement](../site-replacement.md).
+
+## Stages 0–2: built and integrated
+
+- [ ] Every page and state of the roadmap has accepted references (stage 0).
+- [ ] Every page has stories, compared with its reference, light and dark, 390 and 1440, axe clean (stage 1).
+- [ ] Live data through generated clients; components unchanged from their stories (stage 2).
+- [ ] Gates green once on the batch: type-check, tests, story suite, `make practice-check`.
+- [ ] Framework and practice current (`make practice-status`): no `BEHIND`.
+
+## Stage 3: release candidate
+
+- [ ] Built from commit `<sha>` of `main`, clean tree; the same commit is the one stage 4 will deploy.
+- [ ] Served at `https://new.<domain>` (or the staging host) by the shared Traefik labels; no nginx in front.
+- [ ] Isolated data: no production database, no real leads, payments or emails from forms.
+- [ ] `x-robots-tag: noindex` on `new.` from the edge rule; nothing noindex or `Disallow` baked into the build.
+- [ ] `new.` is in no sitemap, no Search Console, no link from the live site; canonical points to itself or is absent.
+- [ ] Search baseline written (clicks, indexed pages, top URLs) and the redirect map checked on staging paths.
+- [ ] Performance and the forms checked on staging.
+- [ ] The owner (or a reviewer session) looked at it and said go.
+
+## Stage 4: cutover
+
+- [ ] Rollback ready: the previous build or image kept, the way back written in one command.
+- [ ] The live host's router moved to the new build in one reviewed change.
+- [ ] Right after: no noindex on the live domain; `robots.txt` allows crawling and names the sitemap; canonicals on the
+  live domain; sitemap URLs 200; redirect map answers 301 (sample plus top URLs); the project's monitors green.
+
+## Stage 5: after
+
+- [ ] Sitemap resubmitted; coverage watched daily for a week; a report written.
+- [ ] `new.<domain>` either kept as the next staging address or removed from DNS, edge rule and labels in one change.
+- [ ] Labs of this release trimmed by their owner; only the current and previous builds kept.
