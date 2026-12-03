@@ -1,0 +1,56 @@
+# Stages: from design to production
+
+Owner, 2026-12-03: one line of stages for every product on this practice, so that Storybook, the dev build and
+production follow one another instead of every session building its own copy. Before this, one product had 133 lab
+folders and another had 34 release folders in three days. Nobody could tell which Storybook was the real one, and
+the build host's data disk filled up.
+
+Each stage below has **one environment per project**, an entry, an exit and an owner. A task goes through the
+stages in order; several tasks run in parallel in their own lanes. The other pages of this practice describe how to
+work inside a stage; this page is the order between them.
+
+## The line
+
+| # | Stage | Environment (one per project) | Exit: what is green before the next stage |
+|---|---|---|---|
+| 0 | Design | references in the repository ([design flow](design/README.md)) | accepted wireframes and visual concepts for every state the task touches |
+| 1 | Story | the project's Storybook dev server on the build host, one private preview ([Storybook first](storybook-first.md), [previews](build-host.md)) | compared with the reference; both themes; widths 390 and 1440; axe on the touched stories |
+| 2 | Integration | the project's dev stack on the build host (API + frontend dev servers, seeded test data), one private preview | fixtures swapped for generated hooks without changing the component; gates once per batch; framework versions current ([framework updates](framework-updates.md)) |
+| 3 | Release candidate | the production build of one commit of `main`, on isolated data: `new.<domain>` for a new site or a redesign ([site replacement](site-replacement.md)), the project's staging host otherwise | the owner or the reviewing agent looked at it; search checks; redirect map on the new paths |
+| 4 | Production | the live domain, by the project's release procedure; the previous build kept for rollback | post-cutover checks of the project; monitors green |
+| 5 | After | — | a week of monitoring; the task's lab bulk trimmed; old builds removed (below) |
+
+A small change skips the stages it does not touch (a backend fix has no stage 1); it never skips an exit it does
+touch. Stage 3 for an ordinary release of an existing site is the project's staging host, or none when the project
+has none: then stage 4 goes ahead with the rollback ready, and the project's custom layer says so.
+
+## Rules
+
+1. **One environment per stage per project.** The environments of stages 1–3 are long-lived and shared; a task does
+   not start its own copy of them. A lane runs its own dev server only while its task is active and stops it when the
+   task ends. A second copy that must stay (a pinned review, a rollback comparison) is a **lab**: rule 5.
+2. **What moves forward is a commit of `main`.** Stages 1–2 run from the lane; stages 3 and 4 build from a pushed
+   commit, never from a dirty tree, and stage 4 deploys the same commit that passed stage 3. A fix found at stage 3 goes
+   back to the lane, lands on `main`, and stage 3 runs again.
+3. **The plan says the stage.** The plan of the task carries `Stage: <n> <name>` beside its Next action and moves it
+   when an exit is green, with the evidence ([plans and journal](plans-and-journal.md)). The board shows tasks by stage,
+   so it is visible where work waits.
+4. **Exits are checked by someone else where possible.** Stage 1 and 2 exits by the session itself with the evidence
+   in the plan; stage 3 by the owner or another agent (a reviewer session, the supervisor); stage 4 is the release
+   step of the project.
+5. **Labs.** An environment outside the line (an experiment, a validation, a frozen comparison):
+   - lives in the project's own data area (`/data/<project>/<lab>` on the build host), never in another project's;
+   - carries a `MANIFEST` file: owning session, purpose, expiry date, paths to keep;
+   - is trimmed by its owner when the task ends, in the same task: the bulk (`source/`, toolchains, copied
+     dependencies) goes, evidence and receipts stay. A folder without a manifest is reported to the owner.
+6. **Builds kept.** Release and preview builds: the current one, the previous one and anything a container mounts.
+   The rest goes when a new one is published.
+7. **Before a heavy build**, the build host's storage preflight; the project's custom layer names the command and the
+   free-space floor ([concurrency](concurrency.md)).
+
+## The project's table
+
+Each project writes its stages once, in `@workflow/custom/stages.md` (template:
+[custom-template/stages.md](custom-template/stages.md)): for every stage, the address or preview name, the command
+that starts or updates it, who looks at it, and the exit commands. A session reads that table instead of inventing an
+environment.

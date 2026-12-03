@@ -7,6 +7,7 @@ they need goes upstream.
 | Topic | Write here |
 |---|---|
 | Hosts and paths | build host, checkout path, dev container name, ports |
+| Stages | `stages.md` from [the template](stages.md): the environment, command and exit of every [stage](../stages.md) |
 | Previews | exposure names and who opens them |
 | Brand and art | where the art direction lives; generated graphics |
 | Design guides | where the project's guides live |

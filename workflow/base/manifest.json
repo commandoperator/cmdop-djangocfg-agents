@@ -1,5 +1,5 @@
 {
-  "version": "3.4.26",
+  "version": "3.4.27",
   "django_cfg": "2.4.143",
   "framework_releases": [
     "npm-v2.1.678",
@@ -9,12 +9,12 @@
     "pypi-v2.4.143"
   ],
   "files": {
-    "base/README.md": "14669ac417177527b70c04eb65a5b5cade4822c72da43503a6dbb2bd92cf4aea",
+    "base/README.md": "7e4353ee7a8fab4f23eaf920975de363ef67cdf1c2a825edcd75c93689689773",
     "base/brief.md": "0e66a545eb90ecdfeb1eeea614811ad9982397079d32a8acc70fbab37a961991",
     "base/build-host.md": "137274f6cfb185369e4dd1d66e1e031534cc79321035154128db889f8cffb0d9",
     "base/concurrency.md": "4bcbfad6da34e7503caaa87d58d6ce1fe3683db7195bf20325d764a31fa7592e",
     "base/custom-template/Makefile.practice": "d761cf2de7dc3c3b713029f8bf7996d976449e6332ab075a2d495ff73fe45c94",
-    "base/custom-template/README.md": "be6deaf21d663bc3f8338ef50ce71f5f1b3f575b6daf9252e71f04538fa35f94",
+    "base/custom-template/README.md": "ae220d3e88e49a7dff1463553fd52653275fc8cac178ebb34aba1d2691408360",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
     "base/custom-template/design/README.md": "18cdd59c308df13abea57bd9665368e00a31f7fe27ab6f82190170d3ad20b25d",
     "base/custom-template/design/ROADMAP.md": "318c5b75a4a6690e6ed77f9c8ede162a40b5214afa24cdcda5210043cc90d4fd",
@@ -57,6 +57,7 @@
     "base/custom-template/dev/deprecations.md": "95865f2bdee52a49ad2b0755c13e7e6057403c12b081d32e749d6e47c632fc36",
     "base/custom-template/dev/journal/README.md": "812ab2fd47b09f96d3f7456d9be74cc8359b937a1f8c77d2ea44168a28146467",
     "base/custom-template/dev/workarounds.md": "4eaa43484889f75ae120fbaa7441ed9b5e2b26da1a9751b61ed77557db0ae13d",
+    "base/custom-template/stages.md": "a46f6120809e35131ba50a1ca2825020ff1f81643d2fbc4022714249b9e749c5",
     "base/design-guides.md": "b6aa637503c96cef87c12e93bf1b55f1aa5b7291607ec48f6b977f1549ae2457",
     "base/design/README.md": "d6e84320317d4baa36de1c2a0de90ccc0f84bd7719833e520b25e4f197462c4e",
     "base/design/brand.md": "d5fba47afdb8a847c2fa2e47f957d63f4f477fcbf117a9db04d6989c1f447185",
@@ -93,6 +94,7 @@
     "base/skills/practice-update/SKILL.md": "12f2e9f08a6c7de716fd308950eb8c7d7c0469fc6341b0d6ce1c8673d832c1e6",
     "base/skills/run-gate-and-explain/SKILL.md": "4c77ec5d6d1aafc4d4367d74707902b19e06eaaa368e69b153c1383aafa7e7b7",
     "base/skills/upstream-a-lesson/SKILL.md": "f4283733b3125dd3b3c9c11ca99efe4059696e66a8f41402b764841c3a0fd114",
+    "base/stages.md": "ed8a125e3140109dd94d58c191c57d92c12ddefb87ed102099cb46e7cd0e4ab4",
     "base/storybook-first.md": "138d1a06b225019e825f605252ff3b22078d87c1c424130f6ed48f7e28bd7829",
     "base/storybook/check-static-dirs.mjs": "4b488a0deda3e973ef9f6aad92e841bfe263a70452e45789242441e8acfeb398",
     "base/storybook/image-gate.ts": "be5220f0d249f02b44149d96ae247672b80637177c51c0fc0af705692276d8ec",
