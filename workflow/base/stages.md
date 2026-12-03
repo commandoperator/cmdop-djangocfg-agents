@@ -9,6 +9,17 @@ Each stage below has **one environment per project**, an entry, an exit and an o
 stages in order; several tasks run in parallel in their own lanes. The other pages of this practice describe how to
 work inside a stage; this page is the order between them.
 
+## Pages of the way to production
+
+| Page | What |
+|---|---|
+| this page | The stages, their environments, exits, owners, labs and kept builds |
+| [custom-template/release-checklist.md](custom-template/release-checklist.md) | The release checklist, copied into the roadmap plan before stage 4 |
+| [site-replacement.md](site-replacement.md) | A new site or redesign: `new.<domain>` first, cutover and search steps |
+| [data-safety.md](data-safety.md) | Data before a release: host backup versus the release dump, restore proof, the way back for data |
+| [ai-agent-policy.md](ai-agent-policy.md) | Telling AI agents a site is off-limits, checked at stage 3 |
+| [build-host.md](build-host.md) | Previews, images kept for rollback, Docker cleanup |
+
 ## The line
 
 | # | Stage | Environment (one per project) | Exit: what is green before the next stage |

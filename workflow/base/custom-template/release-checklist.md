@@ -20,6 +20,9 @@ The order follows the [stages](../stages.md); the search rows follow [site repla
 - [ ] `new.` is in no sitemap, no Search Console, no link from the live site; canonical points to itself or is absent.
 - [ ] Search baseline written (clicks, indexed pages, top URLs) and the redirect map checked on staging paths.
 - [ ] Performance and the forms checked on staging.
+- [ ] Data way back written in the plan ([data safety](../data-safety.md)): reversible migration tried once on a copy,
+  or forward-fix only; new databases and media folders registered in the host backup; its last restore test green
+  for this project's databases (snapshot id and time recorded).
 - [ ] AI agent policy as the plan decides ([AI agent policy](../ai-agent-policy.md)): with `deny`, robots.txt,
   headers, `tdmrep.json` and the visible notice checked from outside; the terms-of-service clause is the owner's.
 - [ ] The owner (or a reviewer session) looked at it and said go.
@@ -27,6 +30,8 @@ The order follows the [stages](../stages.md); the search rows follow [site repla
 ## Stage 4: cutover
 
 - [ ] Rollback ready: the previous build or image kept, the way back written in one command.
+- [ ] Release dump of every database the release writes, minutes before the switch, with its MANIFEST (time, commit,
+  SHA-256, object count); restored once into a throwaway database for a migration that rewrites tables.
 - [ ] The live host's router moved to the new build in one reviewed change.
 - [ ] Right after: no noindex on the live domain; `robots.txt` allows crawling and names the sitemap; canonicals on the
   live domain; sitemap URLs 200; redirect map answers 301 (sample plus top URLs); the project's monitors green.
@@ -36,3 +41,4 @@ The order follows the [stages](../stages.md); the search rows follow [site repla
 - [ ] Sitemap resubmitted; coverage watched daily for a week; a report written.
 - [ ] `new.<domain>` either kept as the next staging address or removed from DNS, edge rule and labels in one change.
 - [ ] Labs of this release trimmed by their owner; only the current and previous builds kept.
+- [ ] Release dumps deleted once the release is accepted (or kept to the next release), noted in the plan.

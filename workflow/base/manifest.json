@@ -1,5 +1,5 @@
 {
-  "version": "3.4.40",
+  "version": "3.4.41",
   "django_cfg": "2.4.147",
   "framework_releases": [
     "npm-v2.1.678",
@@ -15,7 +15,7 @@
     "pypi-v2.4.147"
   ],
   "files": {
-    "base/README.md": "0f445d043a41c40fa53b404c1662fe3fb4f8eaf175e872353f3b0755b311d935",
+    "base/README.md": "a2e19aba0ba567d9bc158469529b86f9f35fe6b0cfa023dab07fda24989fb184",
     "base/ai-agent-policy.md": "ed1153ceff9b1f9993242b77f169c36e3320ea2d859036b0b86f31867e712775",
     "base/brief.md": "0e66a545eb90ecdfeb1eeea614811ad9982397079d32a8acc70fbab37a961991",
     "base/build-host.md": "db32f3cb1228c7925083fb1a6d7182ec42c77dfa74c338b089717e8c003ab043",
@@ -64,8 +64,9 @@
     "base/custom-template/dev/deprecations.md": "95865f2bdee52a49ad2b0755c13e7e6057403c12b081d32e749d6e47c632fc36",
     "base/custom-template/dev/journal/README.md": "812ab2fd47b09f96d3f7456d9be74cc8359b937a1f8c77d2ea44168a28146467",
     "base/custom-template/dev/workarounds.md": "4eaa43484889f75ae120fbaa7441ed9b5e2b26da1a9751b61ed77557db0ae13d",
-    "base/custom-template/release-checklist.md": "c42bdd045195a9fd86712a7446a30578f4d234956158e24e65afda56b41fbd35",
+    "base/custom-template/release-checklist.md": "dd95b4b6e97d3743dca69e3356b11c82cb5b53a10c2d6ec83fe9e2b4b2075768",
     "base/custom-template/stages.md": "a46f6120809e35131ba50a1ca2825020ff1f81643d2fbc4022714249b9e749c5",
+    "base/data-safety.md": "1f6ba5c31081da60de86599f676e5123aa14f719f81012d3839aeec6a8c06ab1",
     "base/design-guides.md": "b6aa637503c96cef87c12e93bf1b55f1aa5b7291607ec48f6b977f1549ae2457",
     "base/design/README.md": "b361bd7b09624b3633abb0a8d836095e3be7a3b09e008aaed26f77c2650b1ed9",
     "base/design/brand.md": "d3e6d7ec936f8ac948bbea61fd21c53824d906953663bdb37156b5ee70464e50",
@@ -104,7 +105,7 @@
     "base/skills/practice-update/SKILL.md": "12f2e9f08a6c7de716fd308950eb8c7d7c0469fc6341b0d6ce1c8673d832c1e6",
     "base/skills/run-gate-and-explain/SKILL.md": "4c77ec5d6d1aafc4d4367d74707902b19e06eaaa368e69b153c1383aafa7e7b7",
     "base/skills/upstream-a-lesson/SKILL.md": "f4283733b3125dd3b3c9c11ca99efe4059696e66a8f41402b764841c3a0fd114",
-    "base/stages.md": "c779ff7ded3fadaa81b663da447db142c28321f9ee949777a67be362f2b26635",
+    "base/stages.md": "53fa363607d8eaef683e32598a2690bb18adae94ff90e8274770c908765607c2",
     "base/storybook-first.md": "f33933a04743dcfd49f8fd2865437beb7bcd7650f29cf3eb152de92b490f9cf0",
     "base/storybook-structure.md": "2097eef52431be188c03197083d17bcba812439fdb3baf294f702457e8490113",
     "base/storybook/check-static-dirs.mjs": "4b488a0deda3e973ef9f6aad92e841bfe263a70452e45789242441e8acfeb398",
