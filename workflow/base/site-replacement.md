@@ -85,6 +85,13 @@ then removed in one change (DNS record, edge rule entry, router labels).
    `robots.txt` allows crawling and names the sitemap, canonicals point to the
    live domain, the redirect map answers 301, sitemap URLs return 200, lead
    forms work (without sending a real lead).
+   **Every deploy and cutover ends with the edge cache**: purge the Cloudflare
+   cache for the changed hostnames (purge by host or the changed URLs, from the
+   operator that holds the token), then check from outside: the page and one
+   hashed asset return the new build (`cf-cache-status`, build id or asset
+   hash), with a cache-busting query and without one. "Deployed" is reported
+   only after this readback; HTML that Cloudflare caches must not outlive a
+   release.
 4. **After**: resubmit the sitemap in Search Console and Bing, watch coverage
    daily for a week (404, redirects, soft 404), write the report. Then
    `new.<domain>` stays as the next staging address and the outgoing version
