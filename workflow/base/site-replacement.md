@@ -44,6 +44,30 @@ release candidate.
    - A login wall (Cloudflare Access) only when the staging shows private
      content.
 
+## Previous versions: `v<N>.<domain>`
+
+At cutover the old live version does not vanish and is not renamed to `old`:
+it moves to its own numbered address, **`v<N>.<domain>`** (`v2.<domain>` when V3
+goes live; the next release makes the outgoing one `v3.<domain>`). `new.<domain>`
+stays the one staging address of the next candidate, `<domain>` is the live site,
+and every number is kept for as long as it is needed for rollback or reference,
+then removed in one change (DNS record, edge rule entry, router labels).
+
+- **The same edge lock as `new.<domain>`**: one Cloudflare Transform Rule per
+  zone for every non-live site, `http.host in {"new.<domain>" "v2.<domain>" ...}`,
+  sets `X-Robots-Tag: noindex, nofollow, noarchive, noai, noimageai`; a Traefik
+  header middleware on its routers is the second lock. Adding or removing a
+  version is an edit of that one list. Canonicals on a version point to the live
+  domain's page; versions are not in sitemaps and not linked from the live site.
+- **Never writes production data.** An old version runs against a frozen copy
+  of its data (read-only where it can be), or against the current backend only
+  when that backend is compatible with it. A backend older than the live schema
+  never serves writable traffic again; if no safe backend exists, the version is
+  not published and only its archive is kept.
+- Its login, mail, payments and lead forms are off or point to test inboxes.
+- Rollback to a version is a reviewed routing change back to its build, under
+  the same rule.
+
 ## Order
 
 1. **Before**: a search baseline (Search Console clicks, indexed pages, top
@@ -63,8 +87,8 @@ release candidate.
    forms work (without sending a real lead).
 4. **After**: resubmit the sitemap in Search Console and Bing, watch coverage
    daily for a week (404, redirects, soft 404), write the report. Then
-   `new.<domain>` either stays as the next staging address or its DNS record,
-   edge rule and labels go in one change.
+   `new.<domain>` stays as the next staging address and the outgoing version
+   lives at `v<N>.<domain>` (above).
 5. A move to a **different domain** adds Change of Address in Search Console,
    Bing Site Move and 301s kept for at least twelve months.
 
