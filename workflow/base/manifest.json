@@ -1,5 +1,5 @@
 {
-  "version": "3.4.30",
+  "version": "3.4.31",
   "django_cfg": "2.4.143",
   "framework_releases": [
     "npm-v2.1.678",
@@ -9,9 +9,9 @@
     "pypi-v2.4.143"
   ],
   "files": {
-    "base/README.md": "33c730090606b4abcd9c532dc283940dae1f9ce5493ef5bd85bbb082820c611e",
+    "base/README.md": "2472d2a8e265156e42c11bd21da42d802c87f622732111c700ce40fa46ab8605",
     "base/brief.md": "0e66a545eb90ecdfeb1eeea614811ad9982397079d32a8acc70fbab37a961991",
-    "base/build-host.md": "137274f6cfb185369e4dd1d66e1e031534cc79321035154128db889f8cffb0d9",
+    "base/build-host.md": "db32f3cb1228c7925083fb1a6d7182ec42c77dfa74c338b089717e8c003ab043",
     "base/concurrency.md": "4bcbfad6da34e7503caaa87d58d6ce1fe3683db7195bf20325d764a31fa7592e",
     "base/custom-template/Makefile.practice": "d761cf2de7dc3c3b713029f8bf7996d976449e6332ab075a2d495ff73fe45c94",
     "base/custom-template/README.md": "b27bcf15edf34147c297ab374ba805632945d26a55f18efb7098ea8fb572eae1",

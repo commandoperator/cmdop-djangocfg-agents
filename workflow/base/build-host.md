@@ -152,6 +152,33 @@ and exits 0, because nothing else runs it; `PRACTICE_STRICT=1` makes it fail
 - An agent never cleans another project's data, and never prunes Docker,
   volumes or temp folders wholesale.
 
+## Docker during development: clean as you go
+
+Owner rule (2026-12-03), after a shared build host's Docker disk fell to 7 % free in one day: about 80 GB of unused
+image tags (a rollback tag per deploy, qa, pilot and experiment tags), 170 stopped containers (one-off runs without
+`--rm`, finished test stacks) and their cache volumes. Every task cleans up what it made, in the same task:
+
+- **One-off runs always use `--rm`**: checks, generators, scripts, `docker run` for a single command. A stopped
+  container left behind is a leak.
+- **Name everything after the project** (`<project>-<purpose>`: images, compose projects, volumes), so anyone can
+  see whose it is.
+- **Test stacks and sandboxes** (acceptance runs, pilots, a lane's own stack): when done, `docker compose -p
+  <name> down -v --remove-orphans`. `-v` only on a stack made for that run, never on one that holds real data.
+- **Images: the current one and one rollback per component.** Making a new rollback tag removes the older one by
+  exact name (`docker image rm <repository>:<tag>`, no `-f`). Qa, pilot and experiment tags go in the task that made
+  them.
+- **Volumes**: dependency caches, `node_modules` and build-target volumes of a merged lane or a finished sandbox
+  are removed by exact name.
+- **Build cache** is shared and capped by the host's own timer. `--no-cache` adds a full set of layers: use it only
+  where the practice asks (a framework update), not by default.
+- **End of every task**: list your stopped containers, tags and volumes (`docker ps -a --filter
+  name=<project>`, `docker images "<project>*"`, `docker volume ls --filter name=<project>`), remove what the task
+  made and no longer needs, and name what you removed in the final message.
+- **Before a heavy build** check the Docker disk too, not only the data disk. Below the floor: clean your own first;
+  still short, ask the host's owner.
+- **Never** `docker system prune -a`, `docker volume prune`, another project's images, containers or volumes, a
+  database volume, or anything a live or rollback container uses.
+
 ## What stays with the owner
 
 Exposing a port, widening the access policy, tokens, deploys, releases and
