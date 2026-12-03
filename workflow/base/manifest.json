@@ -1,5 +1,5 @@
 {
-  "version": "3.4.25",
+  "version": "3.4.26",
   "django_cfg": "2.4.143",
   "framework_releases": [
     "npm-v2.1.678",
@@ -9,7 +9,7 @@
     "pypi-v2.4.143"
   ],
   "files": {
-    "base/README.md": "aeb26837537a38ae22de0f1327163f82543f0940b2161f00ad065af2b9ea7c35",
+    "base/README.md": "14669ac417177527b70c04eb65a5b5cade4822c72da43503a6dbb2bd92cf4aea",
     "base/brief.md": "0e66a545eb90ecdfeb1eeea614811ad9982397079d32a8acc70fbab37a961991",
     "base/build-host.md": "137274f6cfb185369e4dd1d66e1e031534cc79321035154128db889f8cffb0d9",
     "base/concurrency.md": "4bcbfad6da34e7503caaa87d58d6ce1fe3683db7195bf20325d764a31fa7592e",
@@ -87,6 +87,7 @@
     "base/practice.mjs": "9314c158aab231bf1dffede864639f66c09df2758e57c63ab7fe7deb6729c0ff",
     "base/publishing-packages.md": "f10d54ca67fc671c4da58f3b62c50dcad0ba289a7efe46301c488724106e2253",
     "base/session-start.sh": "57fd15856d515c378b63b886637d3c9f6f0f40be09525f555ea9808f7e5b5ecd",
+    "base/site-replacement.md": "85525dfe3e0b9a38741cd52f0f9c1a2158ef795d9acc497a5d451ffac5d80cd9",
     "base/skills/README.md": "3de145295daaad71bb374517a4840929e988b0284b4198265e8570d153b1ae18",
     "base/skills/design-directions/SKILL.md": "ca4bd616008f5835da777c6910a974643f9e44a4328e4216b95effa97167d8f2",
     "base/skills/practice-update/SKILL.md": "12f2e9f08a6c7de716fd308950eb8c7d7c0469fc6341b0d6ce1c8673d832c1e6",

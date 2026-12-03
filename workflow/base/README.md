@@ -77,6 +77,7 @@ rest; review the diff like any dependency upgrade.
 |---|---|
 | [working-rules.md](working-rules.md) | How every session works: which rule wins, commits, statuses, reports, lessons, parallel sessions, research, production review |
 | [working-together.md](working-together.md) | Read first: owners, how work crosses projects, messages between sessions, versions |
+| [site-replacement.md](site-replacement.md) | Replacing a live site: the release candidate first at `new.<domain>` (production build, isolated data, Traefik labels only, noindex at the edge by hostname), cutover and search steps |
 | [build-host.md](build-host.md) | All work on the build host; private previews; agents through machine tools |
 | [storybook-first.md](storybook-first.md) | Story-first development; the workbench runbook |
 | [design/](design/README.md) | The design flow: discover, explore, distill, wireframes L1–L4, references, reviews, hand-off to stories |
