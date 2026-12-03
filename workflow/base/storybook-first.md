@@ -1,5 +1,13 @@
 # Storybook first
 
+| Page | What |
+|---|---|
+| this page | Story-first development: states, references, widths, MCP, themes, locales |
+| [storybook-structure.md](storybook-structure.md) | Sections and pages: the roots and their order, grouping by job, moving stories without breaking IDs, review links |
+| [design/to-storybook.md](design/to-storybook.md) | From an accepted reference to a story: precedence, typed mocks, the done gate |
+| [build-host.md](build-host.md) | Private previews of the dev server and Storybook |
+| `docker-cfg/frontend/apps/storybook/WORKBENCH.md` | The runbook: dev image, harness, MCP, Compare, typed mocks, versions |
+
 A product's UI is developed in Storybook before it is wired to live data:
 
 - Every page and component has stories for its states (loading, empty, error,

@@ -1,5 +1,5 @@
 {
-  "version": "3.4.39",
+  "version": "3.4.40",
   "django_cfg": "2.4.147",
   "framework_releases": [
     "npm-v2.1.678",
@@ -15,7 +15,7 @@
     "pypi-v2.4.147"
   ],
   "files": {
-    "base/README.md": "c6a4cfdb9471df57d42ed8dc4c7d5ca7899e4439ac65d05ce7405cff013ccbea",
+    "base/README.md": "0f445d043a41c40fa53b404c1662fe3fb4f8eaf175e872353f3b0755b311d935",
     "base/ai-agent-policy.md": "ed1153ceff9b1f9993242b77f169c36e3320ea2d859036b0b86f31867e712775",
     "base/brief.md": "0e66a545eb90ecdfeb1eeea614811ad9982397079d32a8acc70fbab37a961991",
     "base/build-host.md": "db32f3cb1228c7925083fb1a6d7182ec42c77dfa74c338b089717e8c003ab043",
@@ -77,7 +77,7 @@
     "base/design/layout.md": "5c8c7ce641a5e31e84e4c3481096e302141f7356d442fe8394e610ea6c14f519",
     "base/design/prompt-template.md": "10cc988a469176eda1f68bb8fd562983b19e0744d1f406b80e3532e571b7db0b",
     "base/design/reviews.md": "d8f7e5e850441312d40e4cf111db08faf53987556cc966a6b25c00fad2b3fd57",
-    "base/design/to-storybook.md": "0f3417c01e2511db2267181ec393e227027d9dd59e1f3464a4fc206b75b9dd85",
+    "base/design/to-storybook.md": "a04490f9d19b39a07aa90f68fb3f3279bb5a97914bce7ec65fadeb3cf5875ac4",
     "base/design/wireframe-to-render.md": "09f0601ed699ab1898a995c4fc048d064b343f32be78b57281100600159b2f71",
     "base/design/wireframes/frames.example.json": "914f8b81ac64647e12f44aeb152cdf99f19ff29237a2547cd073c0f46c0282f4",
     "base/design/wireframes/frames.mjs": "a858c20e981648df42d2ac4db3af0aaff9f5411def1017468206b36e83681c5a",
@@ -105,7 +105,8 @@
     "base/skills/run-gate-and-explain/SKILL.md": "4c77ec5d6d1aafc4d4367d74707902b19e06eaaa368e69b153c1383aafa7e7b7",
     "base/skills/upstream-a-lesson/SKILL.md": "f4283733b3125dd3b3c9c11ca99efe4059696e66a8f41402b764841c3a0fd114",
     "base/stages.md": "c779ff7ded3fadaa81b663da447db142c28321f9ee949777a67be362f2b26635",
-    "base/storybook-first.md": "138d1a06b225019e825f605252ff3b22078d87c1c424130f6ed48f7e28bd7829",
+    "base/storybook-first.md": "f33933a04743dcfd49f8fd2865437beb7bcd7650f29cf3eb152de92b490f9cf0",
+    "base/storybook-structure.md": "2097eef52431be188c03197083d17bcba812439fdb3baf294f702457e8490113",
     "base/storybook/check-static-dirs.mjs": "4b488a0deda3e973ef9f6aad92e841bfe263a70452e45789242441e8acfeb398",
     "base/storybook/image-gate.ts": "be5220f0d249f02b44149d96ae247672b80637177c51c0fc0af705692276d8ec",
     "base/storybook/json-import-attributes.ts": "c0ebbc3d84b359addc59d686c0f8031e54c5ee6a48cc8680f629bc9eaa572544",

@@ -86,6 +86,7 @@ rest; review the diff like any dependency upgrade.
 | [site-replacement.md](site-replacement.md) | Replacing a live site: the release candidate first at `new.<domain>` (production build, isolated data, Traefik labels only, noindex at the edge by hostname), cutover and search steps |
 | [build-host.md](build-host.md) | All work on the build host; private previews; agents through machine tools; Docker cleaned as you go |
 | [storybook-first.md](storybook-first.md) | Story-first development; the workbench runbook |
+| [storybook-structure.md](storybook-structure.md) | Storybook sections and pages: roots in order, grouping by the user's job, groups of at most about 20, moving stories with stable IDs, review links |
 | [design/](design/README.md) | The design flow: discover, explore, distill, wireframes L1–L4, references, reviews, hand-off to stories |
 | [design-guides.md](design-guides.md) | Keeping design guides alive |
 | [plans-and-journal.md](plans-and-journal.md) | Plans, the batch journal, workarounds, unattended runs |
