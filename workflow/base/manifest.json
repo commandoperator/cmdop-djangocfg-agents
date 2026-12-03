@@ -1,5 +1,5 @@
 {
-  "version": "3.4.29",
+  "version": "3.4.30",
   "django_cfg": "2.4.143",
   "framework_releases": [
     "npm-v2.1.678",
@@ -159,7 +159,7 @@
     "rules/frontend/general/feature-workflow.md": "0223bf23d46ced6bc90a5c6fd9850b513c81cf4ae5c26b52a02dd469aac7f01d",
     "rules/frontend/general/google-apple-product-principles.md": "dc163763e5f973f791f2626c9ed2a0e8d5c40693f3dacec694fa85b90a459e54",
     "rules/frontend/general/localisation.md": "a8d8dc08ad24660f14151369f9a0c186a234116557b17c7f4bea6a0f57970c73",
-    "rules/frontend/general/navigation-layout-and-responsive.md": "a1baa74ec538a0c136871c8cd0190d95c7e93fb1104f8f6a04b76d78864ca2ec",
+    "rules/frontend/general/navigation-layout-and-responsive.md": "208fbd388af748ec4f4018ede78dbf97c89987c0102be6fa7fa00d443a4aaa3b",
     "rules/frontend/general/product-ux.md": "e94d99689d21fa102662f667b1f61829c9f4de28cc4c4c33b4fe976486d8c3f3",
     "rules/frontend/general/state-and-data.md": "7f39ad6fc9933f45787b188ba067f8133d1effd46251a386b8cf1fe61a14fb09",
     "rules/frontend/general/stylesheets-and-class-lists.md": "0ec2a4a4b01d0cb80c92fcaa0ad1a6860a0bd6d8152fcde15cef8a189f892536",

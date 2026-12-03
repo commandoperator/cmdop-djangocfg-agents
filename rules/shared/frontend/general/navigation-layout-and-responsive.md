@@ -29,10 +29,25 @@ the URL.
 
 ## One route registry
 
-A product SHOULD define route identity, path roots, shell metadata, navigation
-labels, and active-state relationships in one declarative registry. Typed path
-builders consume it.
+A product MUST define route identity, path roots, shell metadata, navigation
+labels, and active-state relationships in one typed declarative registry
+(TypeScript configuration), and every internal route, router target and
+address value comes from it through typed path builders (owner, 2026-12-03,
+after dead cabinet links, duplicate route roots and inline paths shipped in a
+product's plans pages).
 
+- **Every consumer reads the registry:** links and navigation, page metadata
+  and canonicals, redirects and rewrites, response headers keyed by path,
+  auth and OAuth callbacks and return URLs, sitemap, mail templates, story
+  fixtures and their checkout or destination links. A story never invents a
+  destination the registry does not have.
+- **A release-blocking parity gate:** a source check fails on an internal
+  path literal outside the registry, a second definition of a route root, or
+  a link to a route the registry does not define; a route test resolves every
+  registry entry the product ships. The gate runs with the other gates of the
+  batch.
+- Moving to the registry is a reviewed change per consumer, never a blind
+  search-and-replace of literals.
 - Never concatenate internal URLs across features.
 - Encode dynamic segments and query values.
 - Centralize query-key names.
