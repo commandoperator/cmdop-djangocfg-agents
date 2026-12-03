@@ -1,5 +1,5 @@
 {
-  "version": "3.4.31",
+  "version": "3.4.32",
   "django_cfg": "2.4.143",
   "framework_releases": [
     "npm-v2.1.678",
@@ -9,7 +9,7 @@
     "pypi-v2.4.143"
   ],
   "files": {
-    "base/README.md": "2472d2a8e265156e42c11bd21da42d802c87f622732111c700ce40fa46ab8605",
+    "base/README.md": "4bde750dac2d50e16800decf36e9d96f018981b9c3f7d5b56d12d33cabdae246",
     "base/brief.md": "0e66a545eb90ecdfeb1eeea614811ad9982397079d32a8acc70fbab37a961991",
     "base/build-host.md": "db32f3cb1228c7925083fb1a6d7182ec42c77dfa74c338b089717e8c003ab043",
     "base/concurrency.md": "4bcbfad6da34e7503caaa87d58d6ce1fe3683db7195bf20325d764a31fa7592e",
@@ -85,6 +85,7 @@
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
     "base/hooks.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
     "base/new-project.md": "eadb33f2da11002fe39d25b138cdd0686e95640fb1a4665e077ee99ef41e43cb",
+    "base/notion.md": "51dc051be32d128e0624745b2750e64c16e4fc29176297f3a8fb2c9de5e52072",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",
     "base/plans-and-journal.md": "e54c5296b2e00c4741472906cfce8d6309ba911926b6c450c42c26bafe0d5470",
     "base/practice.mjs": "9314c158aab231bf1dffede864639f66c09df2758e57c63ab7fe7deb6729c0ff",
@@ -106,12 +107,12 @@
     "base/work-returns-upstream.md": "f729b585836583b7b4e660916baafb9aae5669b9f14c5b074c7171ef8f6c06c8",
     "base/working-rules.md": "14db62a39474a0d600b21fcaa06e0e0640e74e206e35f3a06163f7b55fe23746",
     "base/working-together.md": "3b596044f983139ec3da6fa711b6d47e0bf64b61c5bc273779d89399111a526c",
-    "rules/django/djangocfg/README.md": "8dd97161fb390929bdbd9cfc698bc87faa91ca49de926f4f322096b0d8bdd83b",
+    "rules/django/djangocfg/README.md": "06090ead0bf634dbccccd7bc81bdfd8e2b5a51de065d0dc47be60c8fe9c5a28f",
     "rules/django/djangocfg/admin/README.md": "15443d40ce69b30c5f5f6a49c169d7c1a0fbec1bae8aa048b3fe6f5e318c6a24",
     "rules/django/djangocfg/admin/composition.md": "6cd5bba2ed7b1bd5c18005dd04956ab70b2093c482dbf3dbf146032392e7177a",
     "rules/django/djangocfg/admin/patterns-and-safety.md": "e6c7a3ae49519cfc924a711fa0aa99616c55878570ea1cf40c9186f2338cbe69",
     "rules/django/djangocfg/admin/reference.md": "b6241bc8abe3789191b4a6f2788ec7c73daad3a08fe3d5288336d48b68e2353a",
-    "rules/django/djangocfg/capability-map.md": "f92652f77562b10c7ebd964ec1aa665488d75c625c637c3a1f3643aea4500918",
+    "rules/django/djangocfg/capability-map.md": "33a32320c69dbd49196578d233952c0b88fa2fb7df4bfa4e9eea49e48645631b",
     "rules/django/djangocfg/realtime.md": "95c5723a24837966bb8ee45412c1df8a8a874f843656a75ad728b7b70d9f9c71",
     "rules/django/djangocfg/working-with-the-framework.md": "15f8909991aa50411bdf8d1c33bd40263845efbecb2c2cba766f297c65255ffa",
     "rules/django/general/README.md": "93b4fc1b9750036110508f4de6a87a68fc35bb69040c443f90d95e5aef4ccf61",
@@ -129,7 +130,7 @@
     "rules/django/general/security-and-tenancy.md": "3d98ebd0ef04b45b47eeaa0317998639f737058998b15383a45287073cd677fa",
     "rules/django/general/services-errors-and-integrations.md": "ad8d80652ab9742a6d1c269a236a69cf87fa4e541fc53207ce03ffe4e79eee94",
     "rules/django/general/testing-and-verification.md": "0b66da0a2aaf12ea379ccefb94ffec84470274cea008ffe5b4789de8d77a2351",
-    "rules/frontend/djangocfg/README.md": "153a9ebad5311d6059c3bb3389b5db33770aea98fcf2c68f99fc050b048b14f8",
+    "rules/frontend/djangocfg/README.md": "7088cfe12ad8092a4c8710e76eb97930e28393ef42427cc46d8042da8cdacee1",
     "rules/frontend/djangocfg/api-and-others.md": "14b883a08fe602c7dc0cf845ff2a024190c1de24ebcb4a290ffb0e3ab97586fd",
     "rules/frontend/djangocfg/app-icons.md": "a65d0bcf156e9509d3b490f235895e06294865b372180c4ee3caa6372934dfd2",
     "rules/frontend/djangocfg/assistant.md": "5e0cd8cf722e352924cf60d60ac35bddcd4c0a4c3169d31cba0df9c7a245dbca",
