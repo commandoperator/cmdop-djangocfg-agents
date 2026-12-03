@@ -35,6 +35,8 @@ a description, as we want to see the product; we look at all of them, pick, and 
 Only then are the picks laid out as SVG wireframes, and the wireframes are turned back into the design we fixed: the
 final render gets the wireframe and the pick together. A wireframe drawn before the pick freezes an admin draft; a
 render made from a wireframe or a template alone copies its look (CMDOP pilot, 2026-12-01).
+The same holds for characters: a mascot or recurring object is made once as an approved master picture, and every
+later picture starts from that image, never from a text description again ([master first](characters.md)).
 
 ## Rules that hold at every stage
 
@@ -68,6 +70,7 @@ render made from a wireframe or a template alone copies its look (CMDOP pilot, 2
 |---|---|
 | [layout.md](layout.md) | The design folder, visual intake, naming, the asset register, implementation decisions |
 | [discover.md](discover.md) | Stage 1: business logic and competitor research first, then the skeleton (page families, navigation, patterns) the brief and wireframes build on |
+| [characters.md](characters.md) | Master first: a mascot, character or recurring object is made once as an approved master picture, kept in the brand assets, and every later picture starts from it as the reference image |
 | [generate-first.md](generate-first.md) | Stages 2 and 3, backward design: award-level screens from a description before any wireframe, the pick, the ideas taken apart |
 | [wireframe-to-render.md](wireframe-to-render.md) | An accepted wireframe as the reference image of its render: block labels, PNG export, annotated prompt, provenance |
 | [prompt-template.md](prompt-template.md) | The fill-in prompt for an idea-round screen and for a final render, with the lessons each line encodes |

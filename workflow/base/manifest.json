@@ -1,5 +1,5 @@
 {
-  "version": "3.4.28",
+  "version": "3.4.29",
   "django_cfg": "2.4.143",
   "framework_releases": [
     "npm-v2.1.678",
@@ -60,8 +60,9 @@
     "base/custom-template/release-checklist.md": "e85f76bc8ccbdbfcc8b0c403c12f21343ce3a7e109ae046a7d7b98dfe72a2a4e",
     "base/custom-template/stages.md": "a46f6120809e35131ba50a1ca2825020ff1f81643d2fbc4022714249b9e749c5",
     "base/design-guides.md": "b6aa637503c96cef87c12e93bf1b55f1aa5b7291607ec48f6b977f1549ae2457",
-    "base/design/README.md": "d6e84320317d4baa36de1c2a0de90ccc0f84bd7719833e520b25e4f197462c4e",
-    "base/design/brand.md": "d5fba47afdb8a847c2fa2e47f957d63f4f477fcbf117a9db04d6989c1f447185",
+    "base/design/README.md": "b361bd7b09624b3633abb0a8d836095e3be7a3b09e008aaed26f77c2650b1ed9",
+    "base/design/brand.md": "d3e6d7ec936f8ac948bbea61fd21c53824d906953663bdb37156b5ee70464e50",
+    "base/design/characters.md": "f70ee8dad4ffc14b4d805169de33b0fd1b9602a4dfd0597ef5b39d12b4b0fe25",
     "base/design/discover.md": "f032c9c4babbfecda3340ba367b4eb51858b872fb0c5a801294659b17ee1a663",
     "base/design/discovery/capture.example.json": "df9127ecf3ce4d7eae4c1c8b85ed472244b98b3defe06af59928628d0fc4c39c",
     "base/design/discovery/capture.mjs": "fa7c4546deb441240f6b4437826fc4e91ce2c83c6f69f05498a1700a3b6e2635",

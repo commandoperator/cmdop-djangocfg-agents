@@ -101,3 +101,5 @@ owns the brand.
   date in the package README. Technical success is not brand approval.
 - A project's own logo rules (a fixed mark, a vector it must composite) go in
   its custom layer and win over this page for that project.
+
+Mascots, characters and recurring objects: [master first](characters.md).
