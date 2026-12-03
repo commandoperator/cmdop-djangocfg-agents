@@ -20,6 +20,8 @@ The order follows the [stages](../stages.md); the search rows follow [site repla
 - [ ] `new.` is in no sitemap, no Search Console, no link from the live site; canonical points to itself or is absent.
 - [ ] Search baseline written (clicks, indexed pages, top URLs) and the redirect map checked on staging paths.
 - [ ] Performance and the forms checked on staging.
+- [ ] AI agent policy as the plan decides ([AI agent policy](../ai-agent-policy.md)): with `deny`, robots.txt,
+  headers, `tdmrep.json` and the visible notice checked from outside; the terms-of-service clause is the owner's.
 - [ ] The owner (or a reviewer session) looked at it and said go.
 
 ## Stage 4: cutover

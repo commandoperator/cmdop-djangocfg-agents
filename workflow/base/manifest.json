@@ -1,16 +1,18 @@
 {
-  "version": "3.4.33",
-  "django_cfg": "2.4.144",
+  "version": "3.4.34",
+  "django_cfg": "2.4.145",
   "framework_releases": [
     "npm-v2.1.678",
     "npm-v2.1.679",
     "pypi-v2.4.141",
     "pypi-v2.4.142",
     "pypi-v2.4.143",
-    "pypi-v2.4.144"
+    "pypi-v2.4.144",
+    "pypi-v2.4.145"
   ],
   "files": {
-    "base/README.md": "4bde750dac2d50e16800decf36e9d96f018981b9c3f7d5b56d12d33cabdae246",
+    "base/README.md": "c6a4cfdb9471df57d42ed8dc4c7d5ca7899e4439ac65d05ce7405cff013ccbea",
+    "base/ai-agent-policy.md": "ed1153ceff9b1f9993242b77f169c36e3320ea2d859036b0b86f31867e712775",
     "base/brief.md": "0e66a545eb90ecdfeb1eeea614811ad9982397079d32a8acc70fbab37a961991",
     "base/build-host.md": "db32f3cb1228c7925083fb1a6d7182ec42c77dfa74c338b089717e8c003ab043",
     "base/concurrency.md": "4bcbfad6da34e7503caaa87d58d6ce1fe3683db7195bf20325d764a31fa7592e",
@@ -58,7 +60,7 @@
     "base/custom-template/dev/deprecations.md": "95865f2bdee52a49ad2b0755c13e7e6057403c12b081d32e749d6e47c632fc36",
     "base/custom-template/dev/journal/README.md": "812ab2fd47b09f96d3f7456d9be74cc8359b937a1f8c77d2ea44168a28146467",
     "base/custom-template/dev/workarounds.md": "4eaa43484889f75ae120fbaa7441ed9b5e2b26da1a9751b61ed77557db0ae13d",
-    "base/custom-template/release-checklist.md": "e85f76bc8ccbdbfcc8b0c403c12f21343ce3a7e109ae046a7d7b98dfe72a2a4e",
+    "base/custom-template/release-checklist.md": "c42bdd045195a9fd86712a7446a30578f4d234956158e24e65afda56b41fbd35",
     "base/custom-template/stages.md": "a46f6120809e35131ba50a1ca2825020ff1f81643d2fbc4022714249b9e749c5",
     "base/design-guides.md": "b6aa637503c96cef87c12e93bf1b55f1aa5b7291607ec48f6b977f1549ae2457",
     "base/design/README.md": "b361bd7b09624b3633abb0a8d836095e3be7a3b09e008aaed26f77c2650b1ed9",
