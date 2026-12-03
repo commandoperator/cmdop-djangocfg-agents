@@ -1,5 +1,5 @@
 {
-  "version": "3.4.35",
+  "version": "3.4.36",
   "django_cfg": "2.4.145",
   "framework_releases": [
     "npm-v2.1.678",
@@ -89,7 +89,7 @@
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
     "base/hooks.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
     "base/new-project.md": "eadb33f2da11002fe39d25b138cdd0686e95640fb1a4665e077ee99ef41e43cb",
-    "base/notion.md": "51dc051be32d128e0624745b2750e64c16e4fc29176297f3a8fb2c9de5e52072",
+    "base/notion.md": "56815e718e993474fd696e9163542f93b461f9fb1768d4d4b5bbfd0e1a0fa61f",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",
     "base/plans-and-journal.md": "e54c5296b2e00c4741472906cfce8d6309ba911926b6c450c42c26bafe0d5470",
     "base/practice.mjs": "9314c158aab231bf1dffede864639f66c09df2758e57c63ab7fe7deb6729c0ff",

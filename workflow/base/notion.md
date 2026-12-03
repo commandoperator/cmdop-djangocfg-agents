@@ -18,7 +18,7 @@ the backend's environment.
 
 | Concern | The library (`django_notion`) | The project |
 |---|---|---|
-| Config | `NotionConfig` / `NotionTarget` (Pydantic, validated when settings load); token from `NOTION__TOKEN` or per target, never shown in `repr`, logs or errors | which targets exist; one integration per stage; the env names and the secret store |
+| Config | `NotionConfig` / `NotionTarget` (Pydantic, validated when settings load); token from `NOTION__TOKEN` or per target, never shown in `repr`, logs or errors | which targets exist; which integration (one may serve all); the env names and the secret store |
 | Wiring | `connect(Model, adapter=..., route=..., notify=...)`: fires once per created row | the lead model, the adapter, the route (which rows go where, which never go) |
 | Schema | default column names and types; per-target renames; `notion_doctor` checks columns and types | the database itself, its options, who owns which columns |
 | Project and brand | `project_keys` (site to project key); the Brand option is matched from the live schema | the key per site; adding the Brand option in Notion |
@@ -32,8 +32,9 @@ Anything in the right column is project policy. A project writes its choices in 
 
 ## 1. Notion: integration and permissions
 
-- **One internal integration per project and stage.** Production has its own; a staging or test database has another.
-  A token never serves two stages.
+- **One integration is enough.** One internal integration may serve every project and stage of the same owner's
+  Notion workspace (owner, 2026-12-03: "one Notion, the same integration"). Separate integrations per project or
+  stage are optional hardening, not a requirement. The project writes which integration it uses in its custom layer.
 - **Least capability.** Creating a page needs **Insert content**. **Read content** is needed for the schema check in
   `notion_doctor`, for matching the Brand option, for a target given only as a database id, and for
   `lookup_before_retry`. Without it the page is still created, Brand stays empty and the doctor warns. The module's
@@ -49,15 +50,16 @@ Anything in the right column is project policy. A project writes its choices in 
 | Stage | Notion | Why |
 |---|---|---|
 | 1 Story | none | stories run on fixtures; components never fetch |
-| 2 Integration | off (no token), or a test database with its own integration | the dev stack proves form, API and database; it writes no CRM |
-| 3 Release candidate | a staging copy of the database with its own integration | the delivery path is proven without touching the real CRM |
+| 2 Integration | off (no token), or a test database (marked rows, own prefix) | the dev stack proves form, API and database; it writes no CRM |
+| 3 Release candidate | a staging copy of the database, or the real one with marked test rows and its own prefix | the delivery path is proven without touching the real CRM |
 | 4 Production | the production database and integration | real leads only |
 
-- **Never put the production token on a non-production stage.** A stage that does not need Notion has no token.
-- **Two stages never share one data source.** The idempotency key is `<project>:<app.model>:<pk>`. Two databases
-  number their rows independently, so two stages writing to one data source produce equal keys for different leads,
-  and a lookup before a retry can match the other stage's page. If sharing cannot be avoided, give each stage its
-  own `project` prefix and mark its rows (below).
+- **A stage that does not need Notion has no token.** A non-production stage that does write to Notion marks its
+  rows as test rows and uses its own `project` prefix (below).
+- **Two stages on one data source need their own prefix.** The idempotency key is `<project>:<app.model>:<pk>`. Two
+  databases number their rows independently, so two stages writing to one data source with the same prefix produce
+  equal keys for different leads, and a lookup before a retry can match the other stage's page. Give each stage its own
+  `project` prefix and mark its rows (below); a separate staging data source is better when it is cheap.
 - **A staging lead is visibly not real.** With `enrich=True` the environment, site and API host go into Details. A
   project may also prefix the name of a staging lead in its adapter.
 - **No real people in test data.** Seeds and fixtures use invented names and reserved example addresses. No
@@ -228,7 +230,7 @@ Copy into the project's plan and tick each row with evidence.
 - [ ] The lead model, serializer and view exist; the row is saved before anything else happens.
 - [ ] The form is a story (success, field errors, network failure), then uses the generated mutation hook.
 - [ ] No Notion token, id or URL anywhere in the frontend or its environment (grep the bundle).
-- [ ] The workspace owner created one integration per stage, with the least capability, shared with one database.
+- [ ] The integration is chosen (one shared integration is fine) and the target database is shared with it; the choice is written in the custom layer.
 - [ ] Each stage's token is in its secret store and in both the web and worker environments; none in the repository.
 - [ ] The staging database is a copy; production ids appear only in production config.
 - [ ] `project_keys` set per site; the Brand option exists in each target.
