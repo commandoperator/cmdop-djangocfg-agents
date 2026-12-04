@@ -1,5 +1,5 @@
 {
-  "version": "3.4.72",
+  "version": "3.4.73",
   "django_cfg": "2.4.155",
   "framework_releases": [
     "npm-v0.1.70",
@@ -38,7 +38,7 @@
     "base/build-host.md": "dfe24c6692cc3698b9da0dcf87c11d165905f2e389c5ba45f9c62706c8de696e",
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
-    "base/custom-template/CODING-HANDOFF.md": "ab35adbeb93b6d0f80b8a4be1f59b393075dd5fe246e28b75d5e0a45ac98a106",
+    "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
     "base/custom-template/Makefile.practice": "1582aceddafd87da6ab17e827c37b67ba13e7d4d93e8fadd33ff5216c196f2c0",
     "base/custom-template/README.md": "b27bcf15edf34147c297ab374ba805632945d26a55f18efb7098ea8fb572eae1",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
@@ -114,7 +114,7 @@
     "base/hooks.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
     "base/lane-audit.py": "9ea50a2c09636892470c84d7560b508404d3ceddbc318219867068cc9497c256",
     "base/lane-audit.test.py": "f012cbf43d25ae20d38c63132fb386f05225f5b18980b5f03c057d45c4336657",
-    "base/multi-agent-lanes.md": "e4b165695a01942d8f430d8d39047c760961965a8011f7f2e2140c0b997c4b7b",
+    "base/multi-agent-lanes.md": "6404cb0d8579fd8d79b4293290c6ec2416ff383737a87c13e97def3765d3c775",
     "base/new-project.md": "eadb33f2da11002fe39d25b138cdd0686e95640fb1a4665e077ee99ef41e43cb",
     "base/notion.md": "124ed279c02c7da41c5c94ba874d3c236b1d8228fa4b512e8fbcfd3d1d7456fe",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",

@@ -1,7 +1,7 @@
 ---
 title: Multi-agent worktree lifecycle
 status: current
-version: "1.4"
+version: "1.5"
 audience: agents, developers, maintainers
 last_reviewed: 2026-12-05
 ---
@@ -43,6 +43,57 @@ base/head and remote reachability, creation and expiry in UTC, last verified
 activity, and intended disposition. Do not introduce a second task board.
 A handoff transfers the claim and exact evidence before another writer
 takes it. See [plans and journal](plans-and-journal.md).
+
+## External checkout roots and branch convergence
+
+Use one owner-declared worktree root per logical source repository,
+outside the primary checkout, other task lanes, any submodule checkout
+and Git administrative directories. The portable recommended layout is
+`<development-workspace>/wt/<stable-repo-id>/<task-lane>`. Record actual
+roots in the private lane inventory and exact paths/claims in the
+owning plan. Git's internal .git/worktrees directory holds metadata,
+not working directories. Prefer a stable plan/task identifier in the
+branch name (for example lane/owner-task), not a branch per agent
+session or command. Reuse existing eligible worktree paths. Keep
+historical locations in the census until reviewed retirement; never
+bulk-migrate them merely to conform to the layout.
+
+Default to one protected integration trunk (normally main). A temporary
+migration/integration or release-support branch needs an explicit
+purpose, owner, expiry and convergence/retirement criterion. Immutable
+release artifacts are not competing development trunks. Keep active
+task branches short-lived; aim for daily safe integration of small,
+independently tested changes. A physical checkout cap does not excuse
+unbounded remote branch growth. Review an idle claim after an hour,
+require a mergeable slice or explicit blocker after 24 hours without
+integration, and review exceptional continuation after 72 hours.
+These are review defaults, not deletion, merge deadlines or a reason to
+integrate unsafe work. Keep feature activation, migrations, publication
+and deployment subject to their independent stage gates.
+
+Before integration, verify the exact source and fresh target SHA,
+write claim, scope, compatibility and tests against the actual target.
+Serialize the final integration using the existing narrow lock or
+protected merge-request gate; recheck both tips. A changed target
+requires reconciliation and affected tests on the new result, never
+force-push. Prefer exact ancestry where suitable. Squash and cherry-pick
+are valid with a receipt identifying the original tip, integrated SHA,
+reviewed final content and post-integration checks. Patch equivalence
+alone is not proof of the final tree. Read back the actual remote target
+and record the tested result. A pushed feature branch is not integration.
+
+At closure review actual local and remote branch refs, dependent merge
+requests, release/rollback support, current owner, unique refs and
+reflogs, child source, ignored data and runtime evidence. Close the task
+ref using the approved repository procedure only after the preservation
+and retirement gates below. No automatic ref deletion, age-based merge,
+or changes to protected-branch/CI settings. Existing monitor should
+report live remote heads, integration ancestry, active/parked/release
+exceptions, missing current claims, time since verified integration and
+completed-ref backlog. Do not infer branch age or owner from commit
+timestamps. The current audit provides ref evidence; actual serialized
+creation/integration and branch-lifecycle enforcement must be qualified
+by their existing owner, not assumed from this rule.
 
 ## Lifecycle and retirement
 
@@ -309,12 +360,14 @@ A coding message must identify the actual work context so its recipient
 can locate and verify the same work rather than create another checkout.
 Use the [handoff template](custom-template/CODING-HANDOFF.md) for claims,
 handoffs, completion and requests that transfer a write claim. Record the
-stable repo identity, execution machine, checkout kind (primary / linked /
-isolated clone), branch or detached HEAD, exact base and current HEAD,
-owning plan/claim, write scope, current stage/status, evidence, and
-intended disposition. Unknown fields stay UNKNOWN; do not invent
-verified state. The recipient confirms live Git state and accepts the
-claim explicitly before writing. Until that acceptance the sender keeps
+stable repo identity and credential-free Git source address, authorized
+execution machine, actual checked-out project path, checkout kind
+(primary / linked / isolated clone), branch or detached HEAD, exact base
+and current HEAD, owning plan/claim, write scope, current stage/status,
+evidence, and intended disposition. Use UNKNOWN for unverified facts;
+an unknown source address, checkout or branch cannot claim writing.
+A non-code question needs no fictitious checkout. The recipient confirms
+live Git state and accepts the claim explicitly before writing. Until that acceptance the sender keeps
 the claim, or records it as blocked. Do not infer inactivity from
 silence or checkout age.
 
@@ -327,7 +380,10 @@ authorization or a signed execution receipt. Non-code coordination
 does not require dummy Git metadata. Keep the format small; do not
 make it a second database of task state.
 
-CMDOP Board may later carry the same optional work-context fields
-through its existing scoped runtime, permission checks and task
-contract. No dependency on the Board for local Git commands or public
+CMDOP Board's planned coding-task/handoff contract carries the required
+work context in its existing audience-scoped runtime and permission
+boundary once released. Subsequent messages may reference the same
+verified context revision; a changed repo/machine/checkout/branch
+requires explicit redeclaration. Never include credential-bearing
+addresses or private paths in public/broad rooms. No dependency on the Board for local Git commands or public
 contributions. No import of project runtime code into shared practice.
