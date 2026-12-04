@@ -123,16 +123,16 @@ database consoles, the API schema and docs of a closed API, and any side service
 - **The tunnel is a second lock, not the only one.** The surface keeps its own sign-in (the admin keeps its
   staff sign-in and OTP); the tunnel decides who may knock.
 - **Django refuses the admin on public hosts** even if a router appears by mistake: `admin_access.allowed_networks`
-  today; the host guard of the plan below when it ships. Every operator endpoint of the framework answers 404 on a
-  public site or gateway host.
+  can restrict the caller network. Set `operator_access.hosts` for shared staff routes and
+  `admin_access.hosts` if the admin uses a different private host. Guarded routes answer 404 on public hosts.
 - **Without CMDOP** the same rule holds with another private path the owner chooses (a zero-trust access proxy, an
   SSH forward for a one-off); the choice is recorded in `@rules/custom/`. Never a public login page in front of it.
 - **Check from outside before release**: every public host answers 404 for the admin path, the schema path and the
   dashboards; `docker ps` on the server shows no Traefik router label on an operator container; DNS has no name
   for an operator surface.
 
-Plan for the framework side (host guard, one list of operator endpoints, an exposure check command):
-django-cfg `@dev/planned/operator-surfaces-private`.
+Run `cfg exposure check` from the build host with the public site and gateway origins and the
+Compose project name. The check probes the operator URLs and inspects Docker router labels and bound ports.
 
 ## The operator surface is not an exception
 

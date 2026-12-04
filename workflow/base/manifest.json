@@ -1,6 +1,6 @@
 {
-  "version": "3.4.63",
-  "django_cfg": "2.4.153",
+  "version": "3.4.64",
+  "django_cfg": "2.4.154",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -25,7 +25,8 @@
     "pypi-v2.4.150",
     "pypi-v2.4.151",
     "pypi-v2.4.152",
-    "pypi-v2.4.153"
+    "pypi-v2.4.153",
+    "pypi-v2.4.154"
   ],
   "files": {
     "base/README.md": "5a17449d1ee0900f2370ca02ad0bdc4522a3a25ef37b61c8061fc579337703cb",
@@ -150,11 +151,11 @@
     "rules/django/general/nested-apps-and-super-apps.md": "a45d817509d12fd3af01d7cb142273330afd9d031b2076c4d911d637585ddd46",
     "rules/django/general/observability-and-incidents.md": "a346a5fc95f8e5b2c3e15df59cb96631cefed013a2a02fa270cc4d342f11f572",
     "rules/django/general/python-code-quality.md": "8553b040870ae99d77a3fe8bf7cff03eba6b3a9a6a13a8456a3e8e9e25bad804",
-    "rules/django/general/security-and-tenancy.md": "3ee0aa965ebe4a1ae5e73daa715bfd3897fd0d021ed4b5596d87ee0a874cb901",
+    "rules/django/general/security-and-tenancy.md": "9e8c3fc7ff91a562999788dbcbf767ff947870e27cb83015b483b6a819794169",
     "rules/django/general/services-errors-and-integrations.md": "ad8d80652ab9742a6d1c269a236a69cf87fa4e541fc53207ce03ffe4e79eee94",
     "rules/django/general/testing-and-verification.md": "0b66da0a2aaf12ea379ccefb94ffec84470274cea008ffe5b4789de8d77a2351",
     "rules/frontend/djangocfg/README.md": "7088cfe12ad8092a4c8710e76eb97930e28393ef42427cc46d8042da8cdacee1",
-    "rules/frontend/djangocfg/api-and-others.md": "7d935a955d5743637807a8663a2d9bd1121be3f29d5f005f2a81f53f0e8f3406",
+    "rules/frontend/djangocfg/api-and-others.md": "5b0c7631d165d28f62e822af2ebcc3bf9f485ce922bc02c69f26b9232177d456",
     "rules/frontend/djangocfg/app-icons.md": "a65d0bcf156e9509d3b490f235895e06294865b372180c4ee3caa6372934dfd2",
     "rules/frontend/djangocfg/assistant.md": "5e0cd8cf722e352924cf60d60ac35bddcd4c0a4c3169d31cba0df9c7a245dbca",
     "rules/frontend/djangocfg/choosing.md": "300ee78796ea7de21bd6ec2f91f838be30b1ca2f8c42ce52006a849b82bf6352",

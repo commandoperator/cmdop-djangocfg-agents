@@ -158,7 +158,8 @@ a listed set of method + path; everything else answers 404.** One contract, two 
 - **The internal origin never reaches the browser bundle.** `NEXT_PUBLIC_API_URL` is inlined into every browser
   bundle, so it **MUST NOT** hold an internal name (`http://<project>-django:8000`). Set the server's origin with
   `configureApi({ apiUrl: process.env.DJANGO_INTERNAL_URL })` in server-only code (`instrumentation.ts`, a
-  `server-only` module), and set `NEXT_PUBLIC_API_PROXY_URL=''` so the browser goes to the same origin.
+  `server-only` module). For the framework handler at `app/api/[...path]/route.ts`, set
+  `NEXT_PUBLIC_API_PROXY_URL=/api` so the browser calls the route handler on the same origin.
 - **`origin: 'direct'` operations need a public host.** With the API closed, a tag in `direct_origin_tags` resolves to
   a name the browser cannot reach. Either remove the tag (the call goes through the route handler) or point it at the
   gateway host and put its paths on the gateway allow-list, recorded in `@rules/custom/`.
@@ -167,8 +168,9 @@ a listed set of method + path; everything else answers 404.** One contract, two 
 - **Check from outside before release**: an unlisted path under the handler and the admin path answer 404; the
   schema path answers 404; the built `.next/static` contains no internal hostname (`grep -r <project>-django`).
 
-Until the framework ships a helper for this handler, write it by hand to the list above (django-cfg plan
-`frontend-api-proxy-route`).
+Use `createApiProxyRoute` from `@djangocfg/nextjs/api-proxy`. Generate its method and path entries
+with the TypeScript target's `browser_tags` or the schema's `x-cfg-browser: true`. Run
+`pnpm exec djangocfg-check-static-origin` after building the frontend.
 
 **The generated store is the only auth engine.** Do not build a second session
 layer beside it: it already refreshes before an expired token is sent and on a
