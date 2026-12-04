@@ -71,7 +71,7 @@ SKIP_EXIT = $(if $(PRACTICE_STRICT),1,0)
 PRACTICE_MOUNT = $(if $(PRACTICE_SRC),$(if $(wildcard $(PRACTICE_ROOT)),-v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro))
 NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm --pull=never -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) $(PRACTICE_MOUNT) -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
 
-.PHONY: lane-status lane-admit update update-locks update-images update-runtime-preflight practice-update practice-sync practice-status practice-check practice-githooks
+.PHONY: lane-status lane-admit lane-doctor update update-locks update-images update-runtime-preflight practice-update practice-sync practice-status practice-check practice-githooks
 FRAMEWORK_ARGS = --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 FRAMEWORK = $(NODE) @workflow/base/framework.mjs $(FRAMEWORK_ARGS)
 practice-status:  ## read-only: practice and actual published framework versions
@@ -158,3 +158,6 @@ lane-status:  ## inspect local Git lane capacity and claim/evidence gaps
 
 lane-admit:  ## check a prospective extra lane (does not create it)
 	@$(UPDATE_PYTHON) @workflow/base/lane-audit.py --project . --admit $(LANE_AUDIT_ARGS)
+
+lane-doctor:  ## inspect refs, evidence and optional remote/runtime state (read-only)
+	@$(UPDATE_PYTHON) @workflow/base/lane-audit.py --project . --doctor $(LANE_AUDIT_ARGS)

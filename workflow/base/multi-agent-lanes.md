@@ -1,7 +1,7 @@
 ---
 title: Multi-agent worktree lifecycle
 status: current
-version: "1.0"
+version: "1.1"
 audience: agents, developers, maintainers
 last_reviewed: 2026-12-05
 ---
@@ -118,10 +118,65 @@ private. Report counts, capacity, owner/expiry gaps and unresolved risks
 in the existing monitor/journal; no new per-agent timer or destructive
 scheduled action.
 
+## Detailed Git lane doctor
+
+The same tool has a detailed diagnosis mode. Use only trusted repository
+roots and Git configuration. Default operation is local/read-only.
+
+```bash
+make lane-doctor
+python3 @workflow/base/lane-audit.py --project . --doctor --verify-remote \
+  --remote origin --integration-branch main --patch-equivalence --docker-mounts
+python3 @workflow/base/lane-audit.py --project . --doctor --summary --format markdown
+```
+
+Supply the same declared copy paths, claim snapshot and storage floor as
+the lightweight audit. Keep private JSON/Markdown output in the existing
+operator evidence directory. `--verify-remote` explicitly reads the named
+remote's current refs without fetching or updating refs; use only approved
+network access. If local tracking main differs, the remote cannot be verified,
+or requested Docker coverage is unavailable, admission is refused. Reconcile
+the authoritative integration ref in the owning lane, then rerun.
+`--patch-equivalence` adds bounded cherry comparison: patch equivalence
+is a review signal, never a substitute for SHA ancestry or backup.
+
+Doctor reports Git common directory, physical checkout type, current HEAD
+and branch/detached state, shallow status, local branches/tags/special refs
+(including stash and notes), exact remote ref/tip evidence, divergent or
+unavailable objects, bounded reflog-only risks, dirty/untracked and ignored
+counts, Git operation/lock signals, filesystem free space and explicit owner
+pins (`--owner-keep <path>`). Linked trees share a ref store, so divergent
+shared refs may conservatively keep multiple rows in review. Exact remote
+backup is not proof of integration; an object unavailable locally remains
+a preservation concern.
+
+Optional `--docker-mounts` reads only bind-source/container-state metadata
+from the current Docker endpoint. A direct running bind is protected;
+stopped builds and ancestor-directory mounts are separate review signals,
+not proof of an active application. It does not inspect container secrets,
+environment or logs. Process/open-file handles, external machines,
+unlisted clones, off-host backups, actual ignored receipt contents and
+unobserved/truncated reflogs still need separate review. Do not interpret
+a missing mount or recent/old metadata as process liveness.
+
+A report labels keep/review candidates, never authorizes deletion
+(`deletion_authorized=false` on every row). A retirement candidate still
+requires current owner/claim, all refs and backups, actual processes,
+mounts, data and receipt checks. No command here creates a bundle, changes
+Git refs, removes a worktree or deletes data. Prepare/verify any required
+bundle and private evidence in the separate owner-approved preservation
+step. Git's own worktree and bundle commands remain the tools for that
+step, not an automatic cleanup API.
+
 ## Coordination
 
 The repository's `@dev` plan owns task state, claims and evidence.
-Messages point to those plans; they are not a competing backlog.
+Git commits and registry/runtime receipts prove delivery. Board or mailbox
+carries scoped messages, handoffs and acknowledgements pointing back to
+the plan; it is not a competing backlog. Use the existing monitor for a
+short read-only capacity/health review; it does not create tasks or
+delete work. A task is closed or advanced by its named owner with exact
+evidence. Do not make an extra tracking service for those same facts.
 CMDOP Agent Space / Board is the preferred shared internal coordination
 surface **once the relevant runtime, permissions and tools are released
 and verified for the project**. Use scoped project spaces, direct threads,
