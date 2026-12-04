@@ -45,6 +45,15 @@ later picture starts from that image, never from a text description again ([mast
 - **Deterministic structure.** Wireframes and atlases are editable sources
   (SVG or a generator), validated and rendered, not prose or chat sketches. A
   generated picture never establishes routes, permissions or capabilities.
+- **Wireframes are block compositions, not long reads.** Before drawing (Stage 5), list every
+  block of the page: an ID, the user's job it serves, its priority, the real data, states and
+  actions it holds, the existing component or pattern it uses, its place and weight at the wide
+  width and its reading order at the narrow one. The drawing then shows a real hierarchy: the
+  focus or decision first, then conditional attention, collections, filters, supporting context,
+  and disclosure or an inspector. Blocks are told apart by spacing, alignment, dividers or a
+  shared boundary that means something, not a card around every row. The render
+  ([wireframe to render](wireframe-to-render.md)) carries these same block IDs (owner,
+  2026-12-03; CMDOP simple-interfaces W2/W3).
 - **Shell types.** Pick the shell the product needs: an application shell (a
   rail or sidebar, workspaces) or a site shell (header, full-width bands, a
   closing band, no rail). Wireframe frames follow the chosen shell at the
