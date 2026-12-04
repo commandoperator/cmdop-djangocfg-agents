@@ -28,6 +28,9 @@ laptop that stays free.
   exposure is a deliberate, separate switch and never carries an MCP endpoint.
 - One preview per dev server and port; list before adding, close when review
   ends. A preview is development access, not hosting.
+- **The same tunnel serves production operator surfaces** (admin, dashboards, monitoring, side services): a
+  label on the server machine's container, never a public hostname. Rule:
+  [Operator surfaces are private](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/general/security-and-tenancy.md#operator-surfaces-are-private).
 - **Expose it on the build host's own machine**, never from a laptop through a
   tunnel back to the host. A dev page loads hundreds of modules; through a
   laptop's single link they queue, time out, and one failed module leaves the

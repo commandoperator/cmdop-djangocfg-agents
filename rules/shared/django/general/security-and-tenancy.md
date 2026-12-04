@@ -98,11 +98,41 @@ server).
   path prefix to Django is the public API again. Page reads go through server rendering, not the browser. The
   mechanics: [Browser calls when the API is closed](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/frontend/djangocfg/api-and-others.md#browser-calls-when-the-api-is-closed).
 - **Admin and operator tools are reached privately** (a CMDOP private preview), never through a public path, secret
-  or not.
+  or not: [Operator surfaces are private](#operator-surfaces-are-private).
 - **What must be public goes through one gateway host with an explicit allow-list**, path by path: a paid API by key,
   MCP, provider webhooks and OAuth callbacks. Everything else answers 404 at the gateway.
 - **An exception is a recorded decision**: a project whose product is a public API writes it in
   `@rules/custom/` together with the gateway allow-list.
+
+## Operator surfaces are private
+
+Owner rule, 2026-12-04. An operator surface is anything that serves the team, not the visitors: the Django admin,
+job and queue dashboards, monitoring and log viewers, metrics, the realtime server's admin, the proxy's dashboard,
+database consoles, the API schema and docs of a closed API, and any side service we add later for ourselves
+(a monitor, a status board, a review tool).
+
+- **No public DNS name, no Traefik router, no published port** for an operator surface, on any environment that
+  faces the internet. A secret path, an unlisted subdomain, basic auth or an IP allow-list alone is not private:
+  scanners find hostnames through certificate logs and DNS within hours.
+- **It is reached through the machine's private tunnel**: the container is labelled
+  `cmdop.preview.name=<name>` (and `cmdop.preview.port=<port>` when it publishes several), its port published on
+  `127.0.0.1` only, and the team opens it through the private preview address of the server's machine, signed in
+  through the workspace ([previews](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/build-host.md#reviewing-a-private-preview-not-a-port)).
+  A guest gets a time-limited share link to that one surface. Adding the label on a production machine is the
+  machine owner's decision, like any exposure.
+- **The tunnel is a second lock, not the only one.** The surface keeps its own sign-in (the admin keeps its
+  staff sign-in and OTP); the tunnel decides who may knock.
+- **Django refuses the admin on public hosts** even if a router appears by mistake: `admin_access.allowed_networks`
+  today; the host guard of the plan below when it ships. Every operator endpoint of the framework answers 404 on a
+  public site or gateway host.
+- **Without CMDOP** the same rule holds with another private path the owner chooses (a zero-trust access proxy, an
+  SSH forward for a one-off); the choice is recorded in `@rules/custom/`. Never a public login page in front of it.
+- **Check from outside before release**: every public host answers 404 for the admin path, the schema path and the
+  dashboards; `docker ps` on the server shows no Traefik router label on an operator container; DNS has no name
+  for an operator surface.
+
+Plan for the framework side (host guard, one list of operator endpoints, an exposure check command):
+django-cfg `@dev/planned/operator-surfaces-private`.
 
 ## The operator surface is not an exception
 
@@ -134,6 +164,8 @@ are **server-owned**.
 - Is Django reachable only on the internal network, and is every public path on the gateway allow-list?
 - Does the browser reach only a listed set of method + path on the site origin (no blanket `/api/*` rewrite or prefix
   to Django), and does the built bundle contain no internal hostname?
+- Is every operator surface (admin, dashboards, monitoring, side services) without a public DNS name, router or
+  port, reached only through the private tunnel, and does every public host answer 404 for it?
 - Is any client-supplied value being trusted as authorization or as a price?
 - Are secrets absent from responses, logs, generated artifacts and task
   arguments?
