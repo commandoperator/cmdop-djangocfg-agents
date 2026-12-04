@@ -71,7 +71,7 @@ SKIP_EXIT = $(if $(PRACTICE_STRICT),1,0)
 PRACTICE_MOUNT = $(if $(PRACTICE_SRC),$(if $(wildcard $(PRACTICE_ROOT)),-v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro))
 NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm --pull=never -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) $(PRACTICE_MOUNT) -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
 
-.PHONY: update update-locks update-images update-runtime-preflight practice-update practice-sync practice-status practice-check practice-githooks
+.PHONY: lane-status lane-admit update update-locks update-images update-runtime-preflight practice-update practice-sync practice-status practice-check practice-githooks
 FRAMEWORK_ARGS = --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 FRAMEWORK = $(NODE) @workflow/base/framework.mjs $(FRAMEWORK_ARGS)
 practice-status:  ## read-only: practice and actual published framework versions
@@ -148,3 +148,13 @@ practice-check:  ## gate: the vendored base and rules match the lock; INDEX.md c
 
 practice-githooks:  ## install the practice git hooks for this clone (wrappers in the hooks folder; the hooks stay in @agents)
 	sh $(PRACTICE_BASE)/githooks/install.sh
+
+
+# Read-only local lane inventory. Set extra args from the project's known
+# copy roots, claim snapshot and storage floor; never auto-delete.
+LANE_AUDIT_ARGS ?=
+lane-status:  ## inspect local Git lane capacity and claim/evidence gaps
+	@$(UPDATE_PYTHON) @workflow/base/lane-audit.py --project . --summary $(LANE_AUDIT_ARGS)
+
+lane-admit:  ## check a prospective extra lane (does not create it)
+	@$(UPDATE_PYTHON) @workflow/base/lane-audit.py --project . --admit $(LANE_AUDIT_ARGS)

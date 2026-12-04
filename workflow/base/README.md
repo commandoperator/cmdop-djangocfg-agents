@@ -12,7 +12,8 @@ New to a project on this practice: read the [agent brief](brief.md) first.
 
 Several projects and agents work on this at once: start with
 [working together](working-together.md) (who owns what, how work crosses
-between projects, where things are written down).
+between projects, where things are written down), the [three-worktree lifecycle](multi-agent-lanes.md)
+and [public upstream contribution path](contributing-upstream.md).
 
 ## The cycle
 
@@ -23,7 +24,7 @@ stage per project.
 0. **Current.** The session-start hook calls `session-start.sh` (`make practice-status`; [hooks](hooks.md)); on
    `BEHIND`, take `make practice-update` before new work
    ([framework updates](framework-updates.md#the-practice-its-own-repository-a-submodule-in-each-project)).
-1. **Orient.** Read the board (`@dev/README.md`) and the plan of the track you
+1. **Orient.** Check [lane capacity and claims](multi-agent-lanes.md), then read the board (`@dev/README.md`) and the plan of the track you
    take: real Git state, who claims which paths, the Next action
    ([plans and journal](plans-and-journal.md)). The plan names the row, its
    evidence and the Next action; it beats the order in a prompt.
@@ -80,6 +81,8 @@ rest; review the diff like any dependency upgrade.
 | Page | What |
 |---|---|
 | [working-rules.md](working-rules.md) | How every session works: which rule wins, commits, statuses, reports, lessons, parallel sessions, research, production review |
+| [multi-agent-lanes.md](multi-agent-lanes.md) | Three-worktree budget, linked lanes, read-only recurring audit, safe retirement, internal coordination |
+| [contributing-upstream.md](contributing-upstream.md) | Public Issues/PRs for Python/npm improvements from any external development environment |
 | [working-together.md](working-together.md) | Read first: owners, how work crosses projects, messages between sessions, versions |
 | [stages.md](stages.md) | Hub of the way to production. The line from design to production: one environment per stage per project, who owns what, roadmap, release checklist, promotion by commit, labs and kept builds |
 | [ai-agent-policy.md](ai-agent-policy.md) | Telling AI agents a site is off-limits: when to turn `ai_agents` on, what robots.txt, headers, TDMRep, the visible notice and the optional refusal do and do not do, the owner's terms clause, checks from outside |

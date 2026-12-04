@@ -18,6 +18,7 @@ work inside a stage; this page is the order between them.
 | [site-replacement.md](site-replacement.md) | A new site or redesign: `new.<domain>` first, cutover and search steps |
 | [data-safety.md](data-safety.md) | Data before a release: host backup versus the release dump, restore proof, the way back for data |
 | [ai-agent-policy.md](ai-agent-policy.md) | Telling AI agents a site is off-limits, checked at stage 3 |
+| [multi-agent-lanes.md](multi-agent-lanes.md) | Capacity, claims, retirement and coordination |
 | [build-host.md](build-host.md) | Previews, images kept for rollback, Docker cleanup |
 
 ## The line
@@ -37,7 +38,7 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
 
 ## Rules
 
-1. **One environment per stage per project.** The environments of stages 1–3 are long-lived and shared; a task does
+1. **One environment per stage per project.** Respect the [three-worktree budget and lane admission](multi-agent-lanes.md). The environments of stages 1–3 are long-lived and shared; a task does
    not start its own copy of them. A lane runs its own dev server only while its task is active and stops it when the
    task ends. A second copy that must stay (a pinned review, a rollback comparison) is a **lab**: rule 5.
 2. **What moves forward is a commit of `main`.** Stages 1–2 run from the lane; stages 3 and 4 build from a pushed

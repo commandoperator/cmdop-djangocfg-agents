@@ -55,6 +55,8 @@ project's own.
 - [base/brief.md](base/brief.md) — start here: how framework, practice and project fit, and the stance
 - [base/README.md](base/README.md) — the development cycle, build host, Storybook first, plans
 - [base/working-rules.md](base/working-rules.md) — which rule wins, commits, statuses, reports, lessons, parallel sessions
+- [base/multi-agent-lanes.md](base/multi-agent-lanes.md) — three-worktree budget, claims, recurring read-only audit and coordination
+- [base/contributing-upstream.md](base/contributing-upstream.md) — public Issues/PRs for external Python/npm contributions
 - [base/concurrency.md](base/concurrency.md) — lock the resource, not the workflow: classes, budgets, per-stage locks, paid calls
 - [base/publishing-packages.md](base/publishing-packages.md) — publishing a project's own npm and PyPI packages: Trusted Publishing from CI, a release is a tag, no OTP, no token
 - [base/design/README.md](base/design/README.md) — the design flow

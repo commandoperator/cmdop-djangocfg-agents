@@ -230,7 +230,10 @@ Publishing; the public CI job does not acquire private repository credentials.
 ## Proposing a change
 
 When the framework is the right owner (a bug, a missing prop, a rule, a
-workbench script, a lesson):
+workbench script, a lesson), start with [public upstream intake](contributing-upstream.md).
+Outside the canonical framework development environment use public GitHub
+Issues/PRs, regardless of hosting. The steps below apply only to authorized
+canonical-source maintainers, within the [lane budget](multi-agent-lanes.md):
 
 1. **Branch the framework source** on the build host (`<project>/<topic>`),
    never the vendored copy or `node_modules`.
@@ -245,8 +248,8 @@ workbench script, a lesson):
 5. **Maintainers** review, merge and release; the project takes the release
    (above) and deletes its workaround.
 
-Several projects needing the same change share one merge request: comment on
-it, do not open a second.
+Several projects needing the same change share one public issue or canonical
+owning plan: comment on it, do not open a duplicate.
 
 ## What never happens
 

@@ -22,6 +22,10 @@ call to a provider is not.
 
 ## Rules
 
+The [worktree budget](multi-agent-lanes.md) bounds new task checkouts, not
+independent lightweight work. Serialize lane admission/claim/create only;
+do not turn the cap into a machine-wide execution lock.
+
 1. **Narrowest resource.** Lock one file, artefact, record, directory, device, image tag or publication, never the
    whole workflow. Prefer a key-scoped database lock (an advisory lock on a key, a row lock) or a per-item file lock
    over a machine-wide one.

@@ -1,0 +1,140 @@
+---
+title: Multi-agent worktree lifecycle
+status: current
+version: "1.0"
+audience: agents, developers, maintainers
+last_reviewed: 2026-12-05
+---
+
+# Multi-agent worktree lifecycle
+
+One outcome, one owning plan, one writer claim. Use the canonical repository's
+Git object database; a new agent session does not need a new full clone.
+
+## Admission and budget
+
+- At most **three active worktrees per project, including its primary
+  integration checkout**: one primary plus at most two task lanes. Count
+  physical linked worktrees across branches, detached checkouts and
+  independent writable copies of the same project, not just the current
+  branch. An unresolved copy counts against admission until classified.
+  Read-only mirrors on other machines are explicitly inventoried as mirrors,
+  not extra development capacity. A historical overage freezes new lanes;
+  finish or hand off already claimed work. Do not delete to meet the budget.
+- Before opening a lane, read the project's board and actual Git state,
+  identify the owner and non-overlapping write claim, check existing lanes,
+  remote reachability and free space. Reuse an eligible clean lane. Open
+  a linked worktree from the canonical Git database when needed
+  (`git worktree add -b lane/<task> <approved-path> <verified-base>`).
+  Serialize the count/claim/create decision using the project's existing
+  narrow lane-admission lock. The audit is a read-only snapshot, not that lock.
+- Do not nest worktrees inside another checkout. One integration branch,
+  one environment per stage, shared dependency/build caches. An independent
+  clone is an exceptional isolation mechanism, not the default for coding
+  agents. Preserve the existing access/credential boundary: linked
+  worktrees share Git configuration and objects. Never substitute a shared
+  worktree for an isolation boundary without review.
+- Exceptions require an explicit recorded owner decision, task, storage
+  budget, expiry and evidence of why the shared object database is
+  insufficient. Expiry triggers review, not automatic removal.
+
+Record in the owning plan: owner, write paths, stage, lane path and branch,
+base/head and remote reachability, creation and expiry in UTC, last verified
+activity, and intended disposition. Do not introduce a second task board.
+A handoff transfers the claim and exact evidence before another writer
+takes it. See [plans and journal](plans-and-journal.md).
+
+## Lifecycle and retirement
+
+Claim -> preflight -> work -> commit/test/push -> integrate exact source
+and verify main -> reconcile unique evidence -> retire eligible lane ->
+close or update the owning plan. Record a deliberate parked experiment
+separately from an integrated lane. Merged by SHA, patch-equivalent,
+superseded, local-only, detached/broken, and active release/rollback lanes
+are distinct. A clean checkout is not proof that it has no unique work.
+
+Before any retirement, inspect all local refs (not only HEAD), current
+remote reachability, staged/unstaged/untracked files, ignored data and
+build/signing/rollback receipts, processes/locks and the current owner.
+Preserve unique commits in verified reachable refs or verified backups;
+hash and preserve private ignored receipts separately. A missing proof
+means KEEP. Check the backup can be read before retirement. Follow
+[data safety](data-safety.md) and [build host retention](build-host.md).
+A linked tree is removed only with the ordinary `git worktree remove`
+after review and authorization; never use force. Independent-clone
+retirement is a separate reviewed operation. Irreversible data deletion
+requires explicit owner approval. A timer never removes source, refs,
+receipts or data.
+
+## Existing recurring review, not another timer
+
+Run the lightweight audit in the existing session-start/periodic workflow.
+Use the actual Git root, even when the project directory is nested.
+The tool needs Python 3.10+ and Git:
+
+```bash
+make lane-status
+python3 @workflow/base/lane-audit.py --project .
+python3 @workflow/base/lane-audit.py --project . --admit --min-free-gib 10
+```
+
+The last command checks a prospective extra lane; choose the storage
+floor declared by the project's custom workflow. It never opens a lane.
+At two counted checkouts report approaching capacity, at three refuse
+another lane by default. Historical overage reports a freeze. A missing
+tool or incomplete inventory is not green. Provide explicit known
+independent copies with repeated `--copy <path>` and dedicated copy
+directories with repeated `--scan-root <path>` (immediate child
+repositories only). Do not point the scanner at arbitrary project or
+home trees. Include all other known hosts/copies in the owner's
+inventory; this local audit cannot discover remote machines or prove
+an unlisted copy does not exist.
+
+One-hour inactivity is a triage signal only. The script reports
+observable Git metadata and optional last-verified claim timestamps,
+not actual agent liveness. It never classifies a checkout as safe to
+delete. Supply `--claims <private-json>` for a snapshot from the
+existing plans (not a new authority): a JSON object keyed by absolute
+checkout path; values have `owner`, `plan`, `stage`, `created_at`,
+`last_verified_at`, `expires_at` in UTC, and `disposition`. Missing or
+expired claims are flagged for reconciliation. The primary checkout
+does not require a task-lane claim.
+
+At least weekly and after a large multi-agent batch, run the detailed
+read-only audit, confirm live remote refs, inspect ignored receipts and
+actual owners/processes, and measure storage on the declared roots:
+
+```bash
+python3 @workflow/base/lane-audit.py --project . --detail --claims /private/path/claim-snapshot.json
+```
+
+The script reports counts, branch/head, status/ignored evidence signals
+and refs not reachable from locally known remote-tracking refs. It
+does not fetch or print remote URLs or file contents. Local tracking
+refs can be stale; ignored entry counts do not prove receipt contents
+are preserved. Record physical storage and growth separately with the
+host's approved disk inventory. Keep audit output and claim snapshots
+private. Report counts, capacity, owner/expiry gaps and unresolved risks
+in the existing monitor/journal; no new per-agent timer or destructive
+scheduled action.
+
+## Coordination
+
+The repository's `@dev` plan owns task state, claims and evidence.
+Messages point to those plans; they are not a competing backlog.
+CMDOP Agent Space / Board is the preferred shared internal coordination
+surface **once the relevant runtime, permissions and tools are released
+and verified for the project**. Use scoped project spaces, direct threads,
+bounded reads, acknowledgements, a single owning claim, and durable
+handoffs. It is not an autonomous agent launcher or a centralized
+dispatcher.
+
+Until that admission, an existing private file mailbox is an optional
+adapter: controlled shared directory, namespaced recipients, inbox/done,
+self-declared sender (not proof of identity), no secrets, references to
+plans and commits, retention/backup. Use one coordination surface for
+active claims; migrate/archive the fallback messages when Board is
+adopted. No requirement to install CMDOP or reach a particular host
+before contributing. External framework contributions use
+[public GitHub Issues and PRs](contributing-upstream.md), not internal
+coordination channels.

@@ -7,6 +7,7 @@ You are reading the shared practice of products built on Django-CFG. In a projec
    stance every agent works with.
 2. In a project, the entry point is the project's generated `@workflow/INDEX.md`: shared pages first, then the
    project's own layer, and how the two combine.
-3. Search here for how things are done (`workflow/base/`, `rules/shared/<kind>/`) before guessing or browsing.
-4. Do not edit these files in a project: `make practice-check` fails. Project facts go in the project's custom layer;
+3. Read [worktree lifecycle](workflow/base/multi-agent-lanes.md) before opening a lane and [public contribution guide](workflow/base/contributing-upstream.md) before proposing changes.
+4. Search here for how things are done (`workflow/base/`, `rules/shared/<kind>/`) before guessing or browsing.
+5. Do not edit these files in a project: `make practice-check` fails. Project facts go in the project's custom layer;
    general improvements go upstream to the framework source (`workflow/base/framework-updates.md`).

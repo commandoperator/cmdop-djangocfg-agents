@@ -12,4 +12,6 @@
 cd "${1:-.}" 2>/dev/null || { echo "practice: no project at ${1}"; exit 0; }
 command -v make >/dev/null 2>&1 || { echo 'practice: status unavailable: no make on this machine'; echo 'framework: SKIPPED'; exit 0; }
 make -s practice-status 2>/dev/null || { echo 'practice: status unavailable: run make practice-update'; echo 'framework: SKIPPED'; }
+# Read-only local capacity; use the project's existing recurring pass for the same command.
+make -s lane-status 2>/dev/null || echo 'lane-status: unavailable; inspect before opening a lane'
 exit 0

@@ -23,6 +23,7 @@ for Storybook is described in the framework's Storybook `WORKBENCH.md`.
   status change (ACTIVE, PLANNED, BLOCKED, DONE, PARKED). Keep at most three
   tracks active. A track that waits only on the owner is BLOCKED, with the
   exact question.
+- Before any new lane, follow [multi-agent lanes](multi-agent-lanes.md): one owner/claim, at most three worktrees including primary, record creation/expiry and disposition. A plan is not a reason to make another checkout.
 - A plan has a status header (opened, parent plan, what it does not own),
   numbered rows with a status each, an evidence table (date, row, what was
   measured or decided) and a final **Next action**.
@@ -58,6 +59,7 @@ for Storybook is described in the framework's Storybook `WORKBENCH.md`.
 
 A scheduled run (hourly loop, nightly pass) works with nobody to ask:
 
+- Include the [read-only lane review](multi-agent-lanes.md) in the existing periodic pass; an idle or expired claim is never deletion authority.
 - Its prompt names the rows it may take, in order, and what it must never do:
   deploy, release, push, delete, message anyone, change shared configuration.
 - It starts from the plan's Next action and the last journal checkpoint, takes

@@ -19,7 +19,7 @@ process works").
 
 | Thing | Owner | Everyone else |
 |---|---|---|
-| The framework (Python package, `@djangocfg/*`, workbench, this base, shared rules) | the framework maintainer | proposes changes by merge request ([framework updates](framework-updates.md)) |
+| The framework (Python package, `@djangocfg/*`, workbench, this base, shared rules) | the framework maintainer | proposes changes through [upstream intake](contributing-upstream.md) or the authorized canonical source |
 | A product (its code, custom layer, plans, deploys) | that product's session | asks; never edits another product's checkout |
 | Releases, deploys, exposing ports, tokens, one-time codes, money | the owner, or a maintainer the owner named | waits for the release; never works around it |
 | A decision the owner made | the owner | follows it; a better idea goes back to the owner, not around them |
@@ -29,10 +29,10 @@ process works").
 1. **A gap in the framework** (a bug, a missing primitive, a rule that is wrong):
    - write a local workaround in your own code only, registered with an id
      (`UIW-NN`) and the line that removes it;
-   - send the fix upstream: either a merge request from the build host's
-     framework checkout (branch `<project>/<topic>`, change plus test plus docs
-     plus a `CHANGELOG` line), or a message to the maintainer with symptom,
-     cause, evidence and the proposed fix.
+   - send the fix upstream. Outside the canonical framework development
+     environment, use [public GitHub Issues/PRs](contributing-upstream.md).
+     Authorized internal contributors use the existing owning plan and
+     canonical lane; include change, tests, docs and release note.
 2. **The maintainer** reviews, merges, releases, and tells every product what
    the release carries and what to do.
 3. **Each product takes the release** (`make update`), drops its workaround and
@@ -41,6 +41,10 @@ process works").
    returns upstream the same way ([work returns upstream](work-returns-upstream.md)).
 
 ## A message to another session
+
+Use the [single coordination surface and bounded lane lifecycle](multi-agent-lanes.md):
+CMDOP Board after verified runtime admission, optional existing private
+file mailbox until then. The repository plan remains task authority.
 
 - **One message, one topic, one ask.** Say who it is from, what it asks, and
   whether it needs an answer.

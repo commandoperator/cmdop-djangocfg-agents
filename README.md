@@ -27,4 +27,6 @@ then `make practice-status`).
 Releases are tags (`v1.2.3`); `main` is always the latest release. `workflow/base/manifest.json` names the version
 and the django-cfg release it was exported against.
 
-Changes are proposed to the framework, not here: pull requests against this repository are read as proposals.
+Changes are proposed to the framework: [public contribution guide](workflow/base/contributing-upstream.md).
+The [three-worktree lifecycle](workflow/base/multi-agent-lanes.md) governs internal development. This practice
+repository is a generated release projection, not a second public issue tracker.
