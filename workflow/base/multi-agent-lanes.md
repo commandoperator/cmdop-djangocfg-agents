@@ -1,7 +1,7 @@
 ---
 title: Multi-agent worktree lifecycle
 status: current
-version: "1.1"
+version: "1.2"
 audience: agents, developers, maintainers
 last_reviewed: 2026-12-05
 ---
@@ -61,7 +61,11 @@ hash and preserve private ignored receipts separately. A missing proof
 means KEEP. Check the backup can be read before retirement. Follow
 [data safety](data-safety.md) and [build host retention](build-host.md).
 A linked tree is removed only with the ordinary `git worktree remove`
-after review and authorization; never use force. Independent-clone
+after review and authorization; never use force. If populated submodules
+prevent ordinary removal, retain the checkout until the owner has
+verified recoverable submodule refs and private evidence, then use the
+approved source-preserving submodule reconciliation/deinitialization
+procedure and ordinary removal. Do not bypass the refusal. Independent-clone
 retirement is a separate reviewed operation. Irreversible data deletion
 requires explicit owner approval. A timer never removes source, refs,
 receipts or data.
@@ -75,20 +79,62 @@ The tool needs Python 3.10+ and Git:
 ```bash
 make lane-status
 python3 @workflow/base/lane-audit.py --project .
-python3 @workflow/base/lane-audit.py --project . --admit --min-free-gib 10
+python3 @workflow/base/lane-audit.py --project . --inventory /private/lane-inventory.json --admit --verify-remote --min-free-gib 10
 ```
 
 The last command checks a prospective extra lane; choose the storage
 floor declared by the project's custom workflow. It never opens a lane.
 At two counted checkouts report approaching capacity, at three refuse
-another lane by default. Historical overage reports a freeze. A missing
-tool or incomplete inventory is not green. Provide explicit known
-independent copies with repeated `--copy <path>` and dedicated copy
-directories with repeated `--scan-root <path>` (immediate child
-repositories only). Do not point the scanner at arbitrary project or
-home trees. Include all other known hosts/copies in the owner's
-inventory; this local audit cannot discover remote machines or prove
-an unlisted copy does not exist.
+another lane by default. Historical overage reports a freeze.
+
+**Coverage is explicit and fail-closed.** An isolated clone can report
+one local worktree while hundreds of independent copies exist. Without
+a current owner-declared canonical checkout and all approved copy roots,
+the result is `capacity=unknown`, `inventory_incomplete=true`,
+`admit_another=false`. The observed count and observed_capacity remain
+lower bounds, not free slots. Declare complete local coverage in the
+project's private `@workflow/custom/lane-inventory.json` or pass
+`--inventory <file>`. Example (replace paths with the actual approved
+roots; never copy an example's coverage confirmation blindly):
+
+```json
+{
+  "schema": 1,
+  "owner": "project-maintainer",
+  "coverage_confirmed": true,
+  "canonical": "/path/to/primary",
+  "copy_roots": [
+    {"path": "/path/to/approved-copies", "patterns": ["*", "*/repo"]}
+  ],
+  "copies": [],
+  "known_minimum": 1
+}
+```
+
+The declaration is an owner assertion about the approved local census,
+not proof of off-host or unlisted copies. Patterns are bounded relative
+directory components (no recursive wildcard or parent traversal); the
+scanner does not follow matched directory symlinks. Missing roots,
+missing declared copies, claims outside the census or a count below the
+declared minimum make coverage incomplete. The invoking checkout must
+belong to the census, and the canonical entry must be its primary Git
+root. Common Git directories are deduplicated across declared paths.
+Include other known hosts and mirrors in the owner's separate inventory.
+The optional known_minimum is maintained by the owner after verified
+retirement, not silently lowered to fit the budget.
+
+`--copy` and `--scan-root` remain additive observations; a shallow
+scan alone does not attest coverage. Even with sufficient local
+capacity, a prospective admission also requires a fresh named remote
+main comparison (`--verify-remote`), current owner claims and storage
+floor. A missing tracking ref is distinguished from remote failure;
+reconcile the tracking ref in the owning checkout before admission.
+No implicit fetch or repair. `make lane-admit` requests this fresh
+comparison. Status and Doctor are observations, not reservations:
+serialize count/claim/create under the existing narrow admission lock.
+The legacy credential-isolated clone opener must not be used to
+bypass the cap; it needs a qualified serialized guard including
+in-progress reservations before opening new lanes.
 
 One-hour inactivity is a triage signal only. The script reports
 observable Git metadata and optional last-verified claim timestamps,

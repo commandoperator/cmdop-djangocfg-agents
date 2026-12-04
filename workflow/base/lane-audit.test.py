@@ -48,18 +48,29 @@ class LaneTests(unittest.TestCase):
             "disposition": "integrate",
         }}
 
+    def declaration(self, *, copies=(), roots=(), minimum=1):
+        return {"canonical": self.root, "copies": list(copies), "roots": list(roots),
+                "known_minimum": minimum, "owner": "fixture"}
+
     def test_budget_includes_primary_and_missing_claim(self):
-        self.assertTrue(audit.inventory(self.root)["admit_another"])
+        undeclared = audit.inventory(self.root)
+        self.assertEqual(undeclared["capacity"], "unknown")
+        self.assertTrue(undeclared["inventory_incomplete"])
+        self.assertFalse(undeclared["admit_another"])
+        declared = self.declaration()
+        local = audit.inventory(self.root, declaration=declared)
+        self.assertTrue(local["local_capacity_candidate"])
+        self.assertFalse(local["admit_another"])  # no fresh remote proof
         a = self.lane("a")
-        self.assertFalse(audit.inventory(self.root)["admit_another"])
-        self.assertTrue(audit.inventory(self.root, claims=self.claim(a))["admit_another"])
+        self.assertFalse(audit.inventory(self.root, declaration=declared)["local_capacity_candidate"])
+        self.assertTrue(audit.inventory(self.root, claims=self.claim(a), declaration=declared)["local_capacity_candidate"])
         b = self.lane("b")
-        full = audit.inventory(self.root, claims=self.claim(a) | self.claim(b))
+        full = audit.inventory(self.root, claims=self.claim(a) | self.claim(b), declaration=declared)
         self.assertEqual(full["count"], 3)
         self.assertEqual(full["capacity"], "full")
         self.assertFalse(full["admit_another"])
         self.lane("old")
-        self.assertEqual(audit.inventory(self.root)["capacity"], "over_budget")
+        self.assertEqual(audit.inventory(self.root, declaration=declared)["capacity"], "over_budget")
 
     def test_idle_and_expiry_never_retire(self):
         path = self.lane("old")
@@ -102,7 +113,7 @@ class LaneTests(unittest.TestCase):
         result = audit.inventory(self.root, copies=[self.root.parent / "missing"])
         self.assertTrue(result["inventory_incomplete"])
         self.assertFalse(result["admit_another"])
-        self.assertFalse(audit.inventory(self.root, min_free_gib=10**9)["admit_another"])
+        self.assertFalse(audit.inventory(self.root, min_free_gib=10**9, declaration=self.declaration())["local_capacity_candidate"])
 
 
     def remote(self):
@@ -114,7 +125,7 @@ class LaneTests(unittest.TestCase):
         return target
 
     def doctor(self, *, copies=(), **kwargs):
-        result = audit.inventory(self.root, copies=copies, detail=True)
+        result = audit.inventory(self.root, copies=copies, detail=True, declaration=self.declaration(copies=copies))
         return audit.doctor(result, self.root, **kwargs)
 
     def row(self, result, path):
@@ -257,6 +268,86 @@ class LaneTests(unittest.TestCase):
         self.assertEqual(row["mounts"]["direct_running"], 0)
         self.assertEqual(row["doctor_state"], "review_runtime_evidence")
         self.assertFalse(row["deletion_authorized"])
+
+
+    def test_declared_nested_clones_and_undeclared_false_green(self):
+        dest = self.root.parent / "isolated"
+        dest.mkdir()
+        for name in ("one", "two", "three"):
+            parent = dest / name
+            parent.mkdir()
+            git(parent, "clone", "--no-hardlinks", str(self.root), str(parent / "repo"))
+        isolated = dest / "one/repo"
+        observed = audit.inventory(isolated)
+        self.assertEqual(observed["count"], 1)
+        self.assertEqual(observed["capacity"], "unknown")
+        self.assertFalse(observed["admit_another"])
+        declared = audit.inventory(isolated, declaration=self.declaration(roots=[(dest, [["*", "repo"]])]))
+        self.assertEqual(declared["count"], 4)
+        self.assertEqual(declared["capacity"], "over_budget")
+        self.assertFalse(declared["inventory_incomplete"])
+        self.assertFalse(declared["admit_another"])
+
+    def test_declaration_schema_and_missing_claims(self):
+        path = self.root.parent / "inventory.json"
+        data = {"schema": 1, "owner": "fixture", "coverage_confirmed": True,
+                "canonical": str(self.root), "copy_roots": [], "copies": [], "known_minimum": 2}
+        path.write_text(json.dumps(data))
+        result = audit.inventory(self.root, declaration=audit.read_inventory(path))
+        self.assertIn("below_declared_known_minimum", result["issues"])
+        self.assertEqual(result["capacity"], "unknown")
+        data["known_minimum"] = 1
+        path.write_text(json.dumps(data))
+        result = audit.inventory(self.root, declaration=audit.read_inventory(path), claims=self.claim(self.root.parent / "absent"))
+        self.assertIn("claim_paths_not_observed", result["issues"])
+        self.assertFalse(result["local_capacity_candidate"])
+        data["copy_roots"] = [{"path": str(self.root.parent), "patterns": ["../*"]}]
+        path.write_text(json.dumps(data))
+        with self.assertRaises(ValueError):
+            audit.read_inventory(path)
+
+    def test_cli_admission_needs_declaration_and_current_remote(self):
+        self.remote()
+        script = Path(__file__).with_name("lane-audit.py")
+        config = self.root.parent / "inventory.json"
+        config.write_text(json.dumps({"schema": 1, "owner": "fixture", "coverage_confirmed": True,
+            "canonical": str(self.root), "copy_roots": [], "copies": []}))
+        import sys
+        def cli(*args):
+            result = subprocess.run([sys.executable, str(script), "--project", str(self.root), "--admit", "--summary", *args],
+                                    capture_output=True, text=True)
+            return result.returncode, json.loads(result.stdout)
+        rc, result = cli()
+        self.assertEqual(rc, 1)
+        self.assertTrue(result["inventory_incomplete"])
+        rc, result = cli("--inventory", str(config))
+        self.assertEqual(rc, 1)
+        self.assertEqual(result["remote_status"], "not_verified")
+        rc, result = cli("--inventory", str(config), "--verify-remote")
+        self.assertEqual(rc, 0)
+        self.assertTrue(result["admit_another"])
+        self.assertNotIn("canonical_checkout", result)
+
+    def test_primary_path_with_separate_metadata_directory(self):
+        dest = self.root.parent / "separate"
+        metadata = self.root.parent / "metadata"
+        dest.mkdir()
+        git(dest, "init", "--initial-branch=main", "--separate-git-dir", str(metadata))
+        git(dest, "config", "user.email", "fixture@example.invalid")
+        git(dest, "config", "user.name", "Fixture")
+        git(dest, "commit", "--allow-empty", "-m", "separate metadata")
+        result = audit.inventory(dest, declaration={"canonical": dest, "copies": [], "roots": [], "known_minimum": 1, "owner": "fixture"})
+        self.assertEqual(result["worktrees"][0]["path"], str(dest))
+        self.assertEqual(result["worktrees"][0]["claim"], "primary")
+
+
+    def test_missing_tracking_ref_has_distinct_reason(self):
+        self.remote()
+        git(self.root, "update-ref", "-d", "refs/remotes/origin/main")
+        result = self.doctor(verify_remote=True)
+        self.assertEqual(result["remote_status"], "tracking_ref_absent")
+        self.assertFalse(result["admit_another"])
+        self.assertTrue(result["inventory_incomplete"])
 
 
 if __name__ == "__main__":

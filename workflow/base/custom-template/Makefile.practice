@@ -157,7 +157,7 @@ lane-status:  ## inspect local Git lane capacity and claim/evidence gaps
 	@$(UPDATE_PYTHON) @workflow/base/lane-audit.py --project . --summary $(LANE_AUDIT_ARGS)
 
 lane-admit:  ## check a prospective extra lane (does not create it)
-	@$(UPDATE_PYTHON) @workflow/base/lane-audit.py --project . --admit $(LANE_AUDIT_ARGS)
+	@$(UPDATE_PYTHON) @workflow/base/lane-audit.py --project . --admit --verify-remote $(LANE_AUDIT_ARGS)
 
 lane-doctor:  ## inspect refs, evidence and optional remote/runtime state (read-only)
 	@$(UPDATE_PYTHON) @workflow/base/lane-audit.py --project . --doctor $(LANE_AUDIT_ARGS)

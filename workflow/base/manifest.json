@@ -1,5 +1,5 @@
 {
-  "version": "3.4.70",
+  "version": "3.4.71",
   "django_cfg": "2.4.155",
   "framework_releases": [
     "npm-v0.1.70",
@@ -38,7 +38,7 @@
     "base/build-host.md": "630b4500c150b0aa8a2307a2e2b8d06182cacb46fc1040e7f8b94eb48643c96e",
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
-    "base/custom-template/Makefile.practice": "c430e81b9a17f31273dc9027e1498883e4d37db2e5352ca711da60a11b8d4b1d",
+    "base/custom-template/Makefile.practice": "1582aceddafd87da6ab17e827c37b67ba13e7d4d93e8fadd33ff5216c196f2c0",
     "base/custom-template/README.md": "b27bcf15edf34147c297ab374ba805632945d26a55f18efb7098ea8fb572eae1",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
     "base/custom-template/design/README.md": "18cdd59c308df13abea57bd9665368e00a31f7fe27ab6f82190170d3ad20b25d",
@@ -110,9 +110,9 @@
     "base/githooks/pre-commit": "788d500a45e76c2ca58c590217f7530feec2567047d49defdb06f941803d25e1",
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
     "base/hooks.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
-    "base/lane-audit.py": "943e5df10eea4d481d9f8c017529c27a768fae9d91e618f46ff2bd92dc194558",
-    "base/lane-audit.test.py": "36d43490dd281d7042a31a6c2f995483a161465957d7f8da1c8b573645621e31",
-    "base/multi-agent-lanes.md": "2e16109ba2f674533b98816ac83c45bf1983e2a0a7c1af1ada29fa068e0444f5",
+    "base/lane-audit.py": "ed57be1d4f9ba1d279bf3bf7a3f9ebe6cabec0aed21437f4db1dbaa89fbdaf1d",
+    "base/lane-audit.test.py": "86256343bc744402f3733438b8b49871a7c9e9ac9de2cfc708dd0c68e31de735",
+    "base/multi-agent-lanes.md": "5f7b7c250826e09f348bdaa7163c27e4757fc0eab66edba82529b14b67e417c6",
     "base/new-project.md": "eadb33f2da11002fe39d25b138cdd0686e95640fb1a4665e077ee99ef41e43cb",
     "base/notion.md": "124ed279c02c7da41c5c94ba874d3c236b1d8228fa4b512e8fbcfd3d1d7456fe",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",

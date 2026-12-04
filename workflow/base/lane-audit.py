@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
+from fnmatch import fnmatchcase
 import json
 import os
 import re
@@ -121,15 +122,121 @@ def describe(raw, kind, claim, primary, detail, now):
     return result
 
 
-def inventory(project, copies=(), scan_roots=(), claims=None, detail=False, min_free_gib=0):
-    project = Path(git(project, "rev-parse", "--show-toplevel").strip()).resolve()
+def _physical_tree_rows(project):
+    rows = tree_rows(project)
+    if not rows:
+        raise ValueError("Git worktree inventory empty")
+    # A submodule's first worktree can be reported as its common metadata
+    # directory. When this is the actual primary checkout, normalize it.
+    if not rows[0].get("bare") and Path(git(project, "rev-parse", "--absolute-git-dir").strip()).resolve() == common(project):
+        rows[0]["worktree"] = str(project)
+    return rows
+
+
+def _absolute_path(value):
+    if not isinstance(value, str) or not value or len(value) > 4096:
+        raise ValueError("invalid declared path")
+    path = Path(value)
+    if not path.is_absolute():
+        raise ValueError("inventory paths must be absolute")
+    return path
+
+
+def read_inventory(path):
+    """Private project-owned coverage declaration, never inferred from Git."""
+    path = Path(path)
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 128 * 1024:
+        raise ValueError("inventory declaration unavailable")
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if (type(doc) is not dict or not {"schema", "owner", "coverage_confirmed", "canonical", "copy_roots", "copies"} <= set(doc)
+        or set(doc) - {"schema", "owner", "coverage_confirmed", "canonical", "copy_roots", "copies", "known_minimum"}
+        or doc["schema"] != 1 or doc["coverage_confirmed"] is not True
+        or type(doc["owner"]) is not str or not doc["owner"].strip()
+        or type(doc["copy_roots"]) is not list or len(doc["copy_roots"]) > 64
+        or type(doc["copies"]) is not list or len(doc["copies"]) > 4096):
+        raise ValueError("inventory coverage not explicitly declared")
+    canonical = _absolute_path(doc["canonical"])
+    if canonical.is_symlink() or not canonical.is_dir():
+        raise ValueError("canonical checkout unavailable")
+    roots = []
+    for item in doc["copy_roots"]:
+        if type(item) is not dict or set(item) != {"path", "patterns"} or type(item["patterns"]) is not list or not 1 <= len(item["patterns"]) <= 32:
+            raise ValueError("invalid inventory root")
+        patterns = []
+        for pattern in item["patterns"]:
+            if type(pattern) is not str or not pattern or len(pattern) > 500:
+                raise ValueError("invalid inventory pattern")
+            parts = pattern.split("/")
+            if len(parts) > 4 or any(not part or part in (".", "..") or "**" in part or "\\" in part or ":" in part for part in parts):
+                raise ValueError("inventory patterns are bounded relative components")
+            patterns.append(parts)
+        roots.append((_absolute_path(item["path"]), patterns))
+    minimum = doc.get("known_minimum", 1)
+    if type(minimum) is not int or not 1 <= minimum <= 100000:
+        raise ValueError("invalid declared minimum")
+    return {"canonical": canonical, "roots": roots, "copies": [_absolute_path(v) for v in doc["copies"]],
+            "known_minimum": minimum, "owner": doc["owner"]}
+
+
+def _declared_candidates(roots):
+    """Bounded explicit pattern scan; never follow a matched directory symlink."""
+    candidates = set()
+    issues = []
+    visits = 0
+    for root, patterns in roots:
+        try:
+            if root.is_symlink() or not root.is_dir():
+                raise ValueError("declared root unavailable")
+            for pattern in patterns:
+                current = [root]
+                for part in pattern:
+                    following = []
+                    for parent in current:
+                        for child in parent.iterdir():
+                            visits += 1
+                            if visits > 100000:
+                                raise ValueError("declared scan exceeds bound")
+                            if not fnmatchcase(child.name, part):
+                                continue
+                            if child.is_symlink():
+                                issues.append("declared_pattern_symlink")
+                            elif child.is_dir():
+                                following.append(child)
+                    current = following
+                for child in current:
+                    if (child / ".git").exists() or (child / ".git").is_symlink():
+                        candidates.add(child)
+                        if len(candidates) > 4096:
+                            raise ValueError("declared copies exceed bound")
+        except (OSError, ValueError):
+            issues.append("declared_scan_root_unavailable")
+    return sorted(candidates), sorted(set(issues))
+
+
+def _observed_capacity(count):
+    return "over_budget" if count > BUDGET else "full" if count == BUDGET else "approaching" if count == BUDGET-1 else "available"
+
+
+def inventory(project, copies=(), scan_roots=(), claims=None, detail=False, min_free_gib=0, *, declaration=None):
+    current = Path(git(project, "rev-parse", "--show-toplevel").strip()).resolve()
+    project = current
+    if declaration is not None:
+        project = Path(git(declaration["canonical"], "rev-parse", "--show-toplevel").strip()).resolve()
+        if project != declaration["canonical"].resolve():
+            raise ValueError("canonical declaration must name the actual Git root")
+        if Path(git(project, "rev-parse", "--absolute-git-dir").strip()).resolve() != common(project):
+            raise ValueError("canonical declaration must name the primary checkout")
     canonical = common(project)
-    raw = tree_rows(project)
+    raw = _physical_tree_rows(project)
     primary = Path(raw[0]["worktree"]).resolve()
     groups = {canonical}
     rows = [(item, "linked") for item in raw]
-    issues = []
+    issues = [] if declaration is not None else ["coverage_not_declared"]
     candidates = [Path(p) for p in copies]
+    if declaration is not None:
+        discovered, scan_issues = _declared_candidates(declaration["roots"])
+        candidates += declaration["copies"] + discovered
+        issues.extend(scan_issues)
     for root in scan_roots:
         root = Path(root)
         try:
@@ -140,28 +247,40 @@ def inventory(project, copies=(), scan_roots=(), claims=None, detail=False, min_
             issues.append("declared_scan_root_unavailable")
     for copy in sorted(set(candidates)):
         try:
-            if copy.is_symlink() or not copy.is_dir() or not (copy / ".git").exists():
+            if copy.is_symlink() or not copy.is_dir() or (copy / ".git").is_symlink() or not (copy / ".git").exists():
                 raise ValueError
             if Path(git(copy, "rev-parse", "--show-toplevel").strip()).resolve() != copy.resolve():
                 raise ValueError("declared copy is not a repository root")
             identity = common(copy)
             if identity not in groups:
                 groups.add(identity)
-                rows.extend((item, "independent") for item in tree_rows(copy))
+                rows.extend((item, "independent") for item in _physical_tree_rows(copy.resolve()))
         except (OSError, subprocess.SubprocessError, ValueError):
             issues.append("declared_copy_unavailable")
     now = time.time()
-    claims = claims or {}
+    claims = {str(Path(k).resolve()): v for k, v in (claims or {}).items()}
     items = [describe(row, kind, claims.get(str(Path(row["worktree"]).resolve())), primary, detail, now) for row, kind in rows]
+    observed = {item["path"] for item in items}
     count = len(items)
+    if str(current) not in observed:
+        issues.append("invoking_checkout_not_in_declared_inventory")
+    if set(claims) - observed:
+        issues.append("claim_paths_not_observed")
+    if declaration is not None and count < declaration["known_minimum"]:
+        issues.append("below_declared_known_minimum")
     free = shutil.disk_usage(primary).free
     incomplete = bool(issues or any(item.get("unavailable") for item in items))
     claim_gaps = sum(item["claim"] not in ("primary", "recorded") for item in items)
-    admission = count < BUDGET and not incomplete and not claim_gaps and free >= min_free_gib * 1024**3
+    local_candidate = count < BUDGET and not incomplete and not claim_gaps and free >= min_free_gib * 1024**3
     return {
         "budget": BUDGET, "count": count, "independent_databases": len(groups)-1,
-        "capacity": "over_budget" if count > BUDGET else "full" if count == BUDGET else "approaching" if count == BUDGET-1 else "available",
-        "admit_another": admission, "inventory_incomplete": incomplete,
+        "capacity": "unknown" if incomplete else _observed_capacity(count),
+        "observed_capacity": _observed_capacity(count),
+        "coverage": "owner_declared" if declaration is not None else "undeclared",
+        "canonical_checkout": str(project),
+        "local_capacity_candidate": local_candidate,
+        "admit_another": False, "inventory_incomplete": incomplete,
+        "remote_status": "not_verified",
         "claim_gaps": claim_gaps, "free_bytes": free, "issues": issues,
         "detail": detail, "remote_tracking_refs_are_not_live_proof": True,
         "deletion_authorized": False,
@@ -195,7 +314,11 @@ def remote_snapshot(canonical, remote="origin", branch="main", verify=False):
         or remote not in git(canonical, "remote").splitlines()
         or exit_code(canonical, "check-ref-format", "refs/heads/" + branch) != 0):
         raise ValueError("invalid named canonical remote or branch")
-    tracking = git(canonical, "rev-parse", "--verify", f"refs/remotes/{remote}/{branch}").strip()
+    try:
+        tracking = git(canonical, "rev-parse", "--verify", f"refs/remotes/{remote}/{branch}").strip()
+    except subprocess.CalledProcessError:
+        return {"main": None, "remote_main": None, "verified": False,
+                "status": "tracking_ref_absent", "refs": {}}
     if not OID.fullmatch(tracking):
         raise ValueError("invalid tracking ref")
     result = {"main": tracking, "remote_main": None, "verified": False,
@@ -401,8 +524,10 @@ def doctor(result, canonical, *, remote="origin", branch="main", verify_remote=F
     if ((verify_remote and not snapshot["verified"])
         or (docker_mounts and docker_state != "observed")
         or any(row["doctor_state"] == "keep_unknown" for row in result["worktrees"])):
-        result["admit_another"] = False
         result["inventory_incomplete"] = True
+        result["capacity"] = "unknown"
+    result["remote_status"] = snapshot["status"]
+    result["admit_another"] = bool(result["local_capacity_candidate"] and not result["inventory_incomplete"] and snapshot["verified"])
     return result
 
 
@@ -429,6 +554,7 @@ def main():
     parser.add_argument("--copy", action="append", default=[])
     parser.add_argument("--scan-root", action="append", default=[])
     parser.add_argument("--claims", type=Path)
+    parser.add_argument("--inventory", type=Path, help="Private owner-declared canonical checkout and complete copy roots")
     parser.add_argument("--detail", action="store_true")
     parser.add_argument("--doctor", action="store_true", help="Detailed conservative Git/ref/runtime triage")
     parser.add_argument("--verify-remote", action="store_true", help="Explicit read-only remote ref snapshot")
@@ -448,22 +574,37 @@ def main():
         claims = json.loads(args.claims.read_text()) if args.claims else {}
         if not isinstance(claims, dict):
             raise ValueError("invalid claim snapshot")
-        result = inventory(args.project, args.copy, args.scan_root, claims, args.detail or args.doctor, args.min_free_gib)
-        if args.doctor or args.verify_remote or args.docker_mounts or args.patch_equivalence or args.owner_keep:
+        default_inventory = Path(args.project) / "@workflow/custom/lane-inventory.json"
+        declared_path = args.inventory or (default_inventory if default_inventory.exists() or default_inventory.is_symlink() else None)
+        declaration = read_inventory(declared_path) if declared_path is not None else None
+        result = inventory(args.project, args.copy, args.scan_root, claims, args.detail or args.doctor,
+                           args.min_free_gib, declaration=declaration)
+        root = Path(result["canonical_checkout"])
+        if args.doctor or args.docker_mounts or args.patch_equivalence or args.owner_keep:
             if not result["detail"]:
                 raise ValueError("use --doctor for detailed ref/mount checks")
-            root = Path(git(args.project, "rev-parse", "--show-toplevel").strip()).resolve()
             result = doctor(result, root, remote=args.remote, branch=args.integration_branch,
                             verify_remote=args.verify_remote, patch_equivalence=args.patch_equivalence,
                             docker_mounts=args.docker_mounts, owner_keep=args.owner_keep)
+        elif args.verify_remote:
+            try:
+                snapshot = remote_snapshot(root, args.remote, args.integration_branch, True)
+                result["remote_status"] = snapshot["status"]
+                result["admit_another"] = bool(result["local_capacity_candidate"] and snapshot["verified"])
+                if not snapshot["verified"]:
+                    result["inventory_incomplete"] = True
+                    result["capacity"] = "unknown"
+            except (OSError, subprocess.SubprocessError, ValueError):
+                result.update(remote_status="unavailable", inventory_incomplete=True, capacity="unknown", admit_another=False)
     except (OSError, subprocess.SubprocessError, ValueError):
-        print(json.dumps({"status": "unavailable", "admit_another": False}))
+        print(json.dumps({"status": "unavailable", "capacity": "unknown", "inventory_incomplete": True, "admit_another": False}))
         return 2
     if args.format == "markdown":
         print(markdown_report(result, args.summary))
     else:
         if args.summary:
             result.pop("worktrees", None)
+            result.pop("canonical_checkout", None)
         print(json.dumps(result, indent=2, ensure_ascii=True))
     return 1 if args.admit and not result["admit_another"] else 0
 
