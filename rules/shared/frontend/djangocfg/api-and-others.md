@@ -124,6 +124,52 @@ were dropped on purpose and are not coming back.
   Nothing resolved is an `APIConfigurationError` before `fetch`, never a
   silent request to the page's own origin.
 
+### Browser calls when the API is closed
+
+Django has no public host ([security and tenancy](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/general/security-and-tenancy.md#the-api-is-not-on-the-internet)),
+yet a reactive page still calls the API from the browser. **The browser calls only the site's own origin, and only
+a listed set of method + path; everything else answers 404.** One contract, two places that enforce it:
+
+| Call | Goes through |
+|---|---|
+| Ordinary JSON calls of a site with a Next server | a **route handler on the site** (for example `app/api/[...path]/route.ts`) that checks the list and forwards to Django's internal origin |
+| A static export (no Next server), WebSocket/realtime, large uploads, long streams | **gateway path routes on the site host**: Traefik routes only the listed path prefixes to Django or the realtime server; no blanket prefix |
+| Reads a page needs to render | **server rendering**, not the browser: server components and server actions call Django inside the network |
+
+- **MUST NOT** forward a whole prefix: no `rewrites` `/api/:path*` → Django, no Traefik `PathPrefix(/api)` or
+  `PathPrefix(/cfg)` to Django on the site host. *Why:* that republishes the entire API under the site's name, admin
+  and schema included; the closed API becomes a renamed open one.
+- **This hides nothing from a determined client.** Whatever the browser may call, a script may call. The gain is a
+  small designed surface, one host for the edge rules, and limits applied per visitor. So reads that only render a
+  page belong in server rendering; the browser list is for interaction: sign-in and session refresh, mutations,
+  incremental search and paging under the result window and budgets.
+- **The list is code, reviewed like a migration**: method + path pattern per entry, kept next to the handler (or
+  in the gateway labels), each entry tied to a screen that needs it. A new browser call is a new entry; an entry no
+  screen uses is removed.
+- **The route handler forwards, it does not trust.** It forwards `Authorization` (the session is a Bearer token from
+  the generated store) and a fixed allow-list of request headers (`Content-Type`, `Accept`, `Accept-Language`,
+  `If-None-Match`); it **does not pass the browser's cookies** through to Django; it strips client-sent
+  `X-Forwarded-*`, `X-Real-IP` and any identity header, and sets the signed visitor header from the IP the edge
+  reports, so Django's throttles and budgets see the visitor and not the frontend server; it checks `Origin` (must be
+  the site) on unsafe methods; it caps the body size; it applies a timeout; it returns Django's status and body, and
+  a 502 without internals when Django is unreachable.
+- **Responses are `Cache-Control: private, no-store`** unless the entry is marked public. *Why:* the API now shares
+  a host whose edge cache rules were written for pages.
+- **The internal origin never reaches the browser bundle.** `NEXT_PUBLIC_API_URL` is inlined into every browser
+  bundle, so it **MUST NOT** hold an internal name (`http://<project>-django:8000`). Set the server's origin with
+  `configureApi({ apiUrl: process.env.DJANGO_INTERNAL_URL })` in server-only code (`instrumentation.ts`, a
+  `server-only` module), and set `NEXT_PUBLIC_API_PROXY_URL=''` so the browser goes to the same origin.
+- **`origin: 'direct'` operations need a public host.** With the API closed, a tag in `direct_origin_tags` resolves to
+  a name the browser cannot reach. Either remove the tag (the call goes through the route handler) or point it at the
+  gateway host and put its paths on the gateway allow-list, recorded in `@rules/custom/`.
+- **Realtime** connects to its own host or path on the gateway list with a short-lived token the server issues; the
+  realtime server is never reached through the API route handler.
+- **Check from outside before release**: an unlisted path under the handler and the admin path answer 404; the
+  schema path answers 404; the built `.next/static` contains no internal hostname (`grep -r <project>-django`).
+
+Until the framework ships a helper for this handler, write it by hand to the list above (django-cfg plan
+`frontend-api-proxy-route`).
+
 **The generated store is the only auth engine.** Do not build a second session
 layer beside it: it already refreshes before an expired token is sent and on a
 401, keeps tabs in step (a `storage` signal, focus, an expiry timer), lets one

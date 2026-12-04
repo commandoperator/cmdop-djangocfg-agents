@@ -1,5 +1,5 @@
 {
-  "version": "3.4.57",
+  "version": "3.4.58",
   "django_cfg": "2.4.152",
   "framework_releases": [
     "npm-v0.1.70",
@@ -146,11 +146,11 @@
     "rules/django/general/nested-apps-and-super-apps.md": "a45d817509d12fd3af01d7cb142273330afd9d031b2076c4d911d637585ddd46",
     "rules/django/general/observability-and-incidents.md": "a346a5fc95f8e5b2c3e15df59cb96631cefed013a2a02fa270cc4d342f11f572",
     "rules/django/general/python-code-quality.md": "8553b040870ae99d77a3fe8bf7cff03eba6b3a9a6a13a8456a3e8e9e25bad804",
-    "rules/django/general/security-and-tenancy.md": "3521cdafaa7324ead75d1613d704359bffa93cc9daff255901bfd8ecdd0a3c7b",
+    "rules/django/general/security-and-tenancy.md": "0d95305060620968ad53d6c745e47104c7378a0b688d763eb0a3870fb13bef0f",
     "rules/django/general/services-errors-and-integrations.md": "ad8d80652ab9742a6d1c269a236a69cf87fa4e541fc53207ce03ffe4e79eee94",
     "rules/django/general/testing-and-verification.md": "0b66da0a2aaf12ea379ccefb94ffec84470274cea008ffe5b4789de8d77a2351",
     "rules/frontend/djangocfg/README.md": "7088cfe12ad8092a4c8710e76eb97930e28393ef42427cc46d8042da8cdacee1",
-    "rules/frontend/djangocfg/api-and-others.md": "14b883a08fe602c7dc0cf845ff2a024190c1de24ebcb4a290ffb0e3ab97586fd",
+    "rules/frontend/djangocfg/api-and-others.md": "7d935a955d5743637807a8663a2d9bd1121be3f29d5f005f2a81f53f0e8f3406",
     "rules/frontend/djangocfg/app-icons.md": "a65d0bcf156e9509d3b490f235895e06294865b372180c4ee3caa6372934dfd2",
     "rules/frontend/djangocfg/assistant.md": "5e0cd8cf722e352924cf60d60ac35bddcd4c0a4c3169d31cba0df9c7a245dbca",
     "rules/frontend/djangocfg/choosing.md": "300ee78796ea7de21bd6ec2f91f838be30b1ca2f8c42ce52006a849b82bf6352",

@@ -92,9 +92,11 @@ server).
 - **Server rendering calls Django inside that network** by an explicit absolute internal origin (for example
   `http://<project>-django:8000`), never through the public edge. When the API needs the visitor, the frontend
   server forwards it as a signed, short-lived header that Django trusts only from that network.
-- **The browser never calls Django directly.** It calls the site's own origin: route handlers or the frontend's
-  proxy (`NEXT_PUBLIC_API_PROXY_URL`, where `''` means same origin) forward only the operations the site needs and
-  apply the site's limits.
+- **The browser never calls Django directly.** It calls the site's own origin, and only a listed set of method +
+  path: a route handler on the site forwards those to Django's internal origin, and where there is no Next server
+  (static export, realtime, large uploads) the gateway routes only the listed paths. A blanket `/api/*` rewrite or
+  path prefix to Django is the public API again. Page reads go through server rendering, not the browser. The
+  mechanics: [Browser calls when the API is closed](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/frontend/djangocfg/api-and-others.md#browser-calls-when-the-api-is-closed).
 - **Admin and operator tools are reached privately** (a CMDOP private preview), never through a public path, secret
   or not.
 - **What must be public goes through one gateway host with an explicit allow-list**, path by path: a paid API by key,
@@ -130,6 +132,8 @@ are **server-owned**.
   loaded, rendered, or enqueued?
 - Does the endpoint use its intended auth mechanism, at least privilege?
 - Is Django reachable only on the internal network, and is every public path on the gateway allow-list?
+- Does the browser reach only a listed set of method + path on the site origin (no blanket `/api/*` rewrite or prefix
+  to Django), and does the built bundle contain no internal hostname?
 - Is any client-supplied value being trusted as authorization or as a price?
 - Are secrets absent from responses, logs, generated artifacts and task
   arguments?
