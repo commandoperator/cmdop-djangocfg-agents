@@ -70,7 +70,7 @@ Traefik). The split:
 | Design references; accepting stage 0; the look at stage 3; saying go for a redesign cutover | the product owner (the person) |
 | Stories and integration (stages 1–2), the project's `stages.md`, keeping one environment per stage | the product's session, in its lane |
 | A framework part the product needs (ui-core, layouts, generators, the dev image) | the framework's session, by merge request ([work returns upstream](work-returns-upstream.md)); the product waits or works around it with a recorded workaround |
-| The release candidate at `new.<domain>`: production build, isolated data, Traefik labels | the product's session |
+| The release candidate at `new.<domain>`: production build, isolated data, Traefik labels for the frontend and the API gateway only (Django stays internal: [the API is not on the internet](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/general/security-and-tenancy.md#the-api-is-not-on-the-internet)) | the product's session |
 | The edge: DNS for `new.` and the live host, noindex at the edge by hostname, certificates | whoever holds the project's Cloudflare plane (with the CMDOP supervisor: the supervisor, asked by mail) |
 | Cutover and rollback (stage 4) | the project's release procedure, run by the product's session; checks confirmed by a second session |
 | This practice and the shared rules | the practice's maintainer (the supervisor); a session that finds a missing rule reports it and goes on |

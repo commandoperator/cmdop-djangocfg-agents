@@ -1,5 +1,5 @@
 {
-  "version": "3.4.54",
+  "version": "3.4.55",
   "django_cfg": "2.4.151",
   "framework_releases": [
     "npm-v0.1.70",
@@ -113,7 +113,7 @@
     "base/skills/practice-update/SKILL.md": "12f2e9f08a6c7de716fd308950eb8c7d7c0469fc6341b0d6ce1c8673d832c1e6",
     "base/skills/run-gate-and-explain/SKILL.md": "4c77ec5d6d1aafc4d4367d74707902b19e06eaaa368e69b153c1383aafa7e7b7",
     "base/skills/upstream-a-lesson/SKILL.md": "f4283733b3125dd3b3c9c11ca99efe4059696e66a8f41402b764841c3a0fd114",
-    "base/stages.md": "53fa363607d8eaef683e32598a2690bb18adae94ff90e8274770c908765607c2",
+    "base/stages.md": "d259cd74e541f69470f18c7b5b4ddb02daa1454bfcc084401386e3a7d417c9ff",
     "base/storybook-first.md": "f33933a04743dcfd49f8fd2865437beb7bcd7650f29cf3eb152de92b490f9cf0",
     "base/storybook-structure.md": "2097eef52431be188c03197083d17bcba812439fdb3baf294f702457e8490113",
     "base/storybook/check-static-dirs.mjs": "4b488a0deda3e973ef9f6aad92e841bfe263a70452e45789242441e8acfeb398",
@@ -144,7 +144,7 @@
     "rules/django/general/nested-apps-and-super-apps.md": "a45d817509d12fd3af01d7cb142273330afd9d031b2076c4d911d637585ddd46",
     "rules/django/general/observability-and-incidents.md": "a346a5fc95f8e5b2c3e15df59cb96631cefed013a2a02fa270cc4d342f11f572",
     "rules/django/general/python-code-quality.md": "8553b040870ae99d77a3fe8bf7cff03eba6b3a9a6a13a8456a3e8e9e25bad804",
-    "rules/django/general/security-and-tenancy.md": "3d98ebd0ef04b45b47eeaa0317998639f737058998b15383a45287073cd677fa",
+    "rules/django/general/security-and-tenancy.md": "3521cdafaa7324ead75d1613d704359bffa93cc9daff255901bfd8ecdd0a3c7b",
     "rules/django/general/services-errors-and-integrations.md": "ad8d80652ab9742a6d1c269a236a69cf87fa4e541fc53207ce03ffe4e79eee94",
     "rules/django/general/testing-and-verification.md": "0b66da0a2aaf12ea379ccefb94ffec84470274cea008ffe5b4789de8d77a2351",
     "rules/frontend/djangocfg/README.md": "7088cfe12ad8092a4c8710e76eb97930e28393ef42427cc46d8042da8cdacee1",

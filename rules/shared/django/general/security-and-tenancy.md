@@ -3,7 +3,7 @@ title: Security and Tenancy
 status: current
 version: "2.0"
 audience: backend, security, qa, agents
-last_reviewed: 2026-09-01
+last_reviewed: 2026-12-04
 ---
 
 # Security and Tenancy
@@ -81,6 +81,27 @@ A bot that talks to staff is a second sign-in surface, so it follows the same ru
 - **Groups are read-only.** Linking one needs an admin seat; buttons that act are refused in a group.
 - The platform bot token and webhook secret are plain write-only columns where the product's decision says so: never returned by a serializer, left out of the admin, masked in `repr`, never in a log line or a job argument.
 
+## The API is not on the internet
+
+Owner rule, 2026-12-04, for every project from its first deploy. A public API is the widest door for bulk copying
+and attacks, and behind server rendering it cannot even tell visitors apart (all of them arrive as the site's own
+server).
+
+- **Django listens only on the project's internal Docker network**: API, admin, MCP and workers have no Traefik
+  router, no published port and no public DNS name of their own.
+- **Server rendering calls Django inside that network** by an explicit absolute internal origin (for example
+  `http://<project>-django:8000`), never through the public edge. When the API needs the visitor, the frontend
+  server forwards it as a signed, short-lived header that Django trusts only from that network.
+- **The browser never calls Django directly.** It calls the site's own origin: route handlers or the frontend's
+  proxy (`NEXT_PUBLIC_API_PROXY_URL`, where `''` means same origin) forward only the operations the site needs and
+  apply the site's limits.
+- **Admin and operator tools are reached privately** (a CMDOP private preview), never through a public path, secret
+  or not.
+- **What must be public goes through one gateway host with an explicit allow-list**, path by path: a paid API by key,
+  MCP, provider webhooks and OAuth callbacks. Everything else answers 404 at the gateway.
+- **An exception is a recorded decision**: a project whose product is a public API writes it in
+  `@rules/custom/` together with the gateway allow-list.
+
 ## The operator surface is not an exception
 
 Restrict admin actions with the same care as API actions. **Admin convenience
@@ -108,6 +129,7 @@ are **server-owned**.
 - Is tenant scope derived from server-side identity **before** any object is
   loaded, rendered, or enqueued?
 - Does the endpoint use its intended auth mechanism, at least privilege?
+- Is Django reachable only on the internal network, and is every public path on the gateway allow-list?
 - Is any client-supplied value being trusted as authorization or as a price?
 - Are secrets absent from responses, logs, generated artifacts and task
   arguments?
