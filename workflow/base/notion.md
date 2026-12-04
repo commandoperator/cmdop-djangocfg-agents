@@ -204,8 +204,10 @@ Two different checks. Neither stands in for the other.
 
 ## 9. Monitoring
 
-- **Outbox health:** count of `failed` and `dead` rows, and the age of the oldest row not `sent`. Alert on any `dead`
-  row and on an oldest pending row older than the longest backoff.
+- **Outbox health:** on framework versions with `python manage.py notion_outbox_health --json`, collect local pending, failed,
+  sending and dead counts and oldest backlog age from the outbox write database. Nonzero exit means dead rows or unknown
+  metrics; alert on either. Alert also on an oldest backlog age beyond the longest backoff. This is an operator command, not
+  a public readiness probe or proof of remote CRM delivery.
 - **Logs:** the `django_notion` logger warns on every failed attempt, without the token.
 - **Doctor:** `notion_doctor` after every deploy that changes the token, the target or the schema.
 - **Canary:** on a schedule, through the real form endpoint, on every stage that takes leads.
@@ -217,7 +219,6 @@ Two different checks. Neither stands in for the other.
 Project code covers these today; each is a framework task, proposed upstream ([work returns upstream](work-returns-upstream.md)):
 
 - no alert or hook when a row becomes `dead` (a log warning and the admin list only);
-- no outbox health check or metric for monitoring;
 - no startup or system check of the Notion config against Notion (`notion_doctor` is run by hand or by the deploy);
 - no test-row concept or canary helper (`route()` returning `None` is the only switch);
 - no reconciliation command for leads missing from Notion;
