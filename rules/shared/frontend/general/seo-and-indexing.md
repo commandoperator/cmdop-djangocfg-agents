@@ -1,0 +1,164 @@
+---
+title: SEO and indexing
+status: current
+version: "1.0"
+audience: product, frontend, backend, qa, agents
+last_reviewed: 2026-12-04
+---
+
+# SEO and indexing
+
+How a public site we build is found, indexed and kept indexed, by search engines and by AI search. Every section
+ends with the check that proves it. The release gate, the schedule and Search Console triage are in the workflow page
+[SEO: release gate and upkeep](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/seo.md);
+which framework import does what is in [Next.js](../djangocfg/nextjs.md) (`/sitemap`, `/og-image`).
+
+## A public URL is a contract
+
+A public route is shipped only with all of these, in the same change:
+
+1. its **sitemap** entry (or a deliberate reason it has none);
+2. one **canonical** URL, absolute, the final form (scheme, host, trailing slash, locale prefix) that answers 200;
+3. its **robots** policy (`index` by default; `noindex, follow` for thin or duplicate variants);
+4. **metadata**: a unique title and description, `og:*` and the share image, from the shared metadata factory;
+5. a **link** from navigation or a hub page (an orphan page is found late or never);
+6. an **IndexNow** ping on publish where the framework module is on.
+
+A redirect is correct for retired and non-canonical forms; listing a redirecting or 404 URL in a sitemap or an
+internal link is the bug. A route moved or retired gets a 301 to its real successor, or a 404/410 when there is none,
+never a blanket redirect to the home page (that is a soft 404).
+
+Check: view source on one page of each type: canonical, robots meta, title, description, `og:image`; the URL is in
+the sitemap and answers 200 to a Googlebot user agent.
+
+## Status codes tell the truth
+
+- A missing record answers **404** (gone for good: 410), never 200 with an empty page and never 500.
+- A transient read error is a 5xx that is **not cached**; a page that turns every error into `notFound()` pins a
+  404 in ISR for the revalidate window.
+- A thrown 404 from the shared API client in a segment read means absence, not a crash.
+- A response schema that is looser than the data (a nullable field declared non-null, a key sometimes missing) turns
+  into 500s once the generated client validates responses: fix the serializer, regenerate.
+
+Check: request a missing slug, a non-ASCII slug and a deleted record: 404 each; the frontend log has no schema
+validation error for five minutes after a release.
+
+## Structured data
+
+JSON-LD from the shared component, one builder per page type, only with fields the record really has:
+
+| Page | Types |
+|---|---|
+| Home | `Organization`, `WebSite` (with `SearchAction` when the site has search) |
+| Hubs and lists | `BreadcrumbList`, `ItemList` where it helps |
+| Item pages | the type's schema (`Product` with `Offer` for something sold, `Vehicle`, `RealEstateListing`, `SoftwareApplication`...) plus `BreadcrumbList` |
+| Articles and docs | `Article` / `TechArticle`, `BreadcrumbList` |
+
+Never a price, rating or availability the page does not show. Check: the Rich Results test on one page of each type,
+zero errors; Search Console enhancement reports clean after a release.
+
+## Locales
+
+- The default language at the unprefixed URL, others under a two-letter prefix (`/de/...`), one locale per URL.
+- Reciprocal `hreflang` on every localized page, plus `x-default`; each language version canonical to itself.
+- Localized sitemaps or `xhtml:link` alternates in the sitemap; never redirect a reader by `Accept-Language` on a
+  cacheable page.
+
+Check: on one page per locale, every `hreflang` target answers 200 and points back; the SEO review samples every
+locale the sitemap advertises, not only the default.
+
+## Catalogues, filters and pagination
+
+- Hubs (category, make, model, region) are indexable pages with their own content.
+- Filter and sort combinations are `noindex, follow` with a canonical to their hub; only curated facet pages chosen
+  for search demand are indexable and listed in the sitemap.
+- Pagination: each page canonical to itself, no links past the result window, page 2+ never in the sitemap.
+- An item that leaves the market keeps its URL for a while with a clear notice and similar items, then `noindex`
+  and the not-found page after a set number of days (decide the number per project; 30 is a good default).
+- Never index internal search result pages.
+
+Check: a filtered URL shows `noindex, follow` and the hub canonical; a delisted item older than the threshold answers
+404 or `noindex`.
+
+## Sitemaps
+
+- A sitemap index split by page type, and by market when Search Console must report it separately.
+- Bounded: hubs in full; items as a ranked subset (fresh, complete, in demand), never the whole catalogue by default.
+- `lastmod` from a real content change, not from "last seen" or the build time.
+- Only canonical URLs that answer 200; at most 50 000 URLs per file; keyset-paged generation for large tables.
+- Declared in robots.txt and submitted in Search Console and Bing Webmaster.
+
+Check: fetch the index and a sample of 20 URLs as Googlebot: all 200, all canonical, none redirecting.
+
+## robots.txt, AI crawlers and assistants
+
+Three kinds of AI traffic, three answers by default:
+
+| Kind | Examples | Default |
+|---|---|---|
+| Training crawlers | GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider | disallowed |
+| AI search | OAI-SearchBot, Claude-SearchBot, PerplexityBot | allowed (citations bring visits) |
+| User-triggered assistants and link previews | ChatGPT-User, Claude-User, Perplexity-User, Google-Agent, chat and social unfurlers | allowed (a customer asked) |
+
+- `User-agent: *` keeps `Allow: /`, with `Content-Signal: search=yes, ai-input=yes, ai-train=no`.
+- Never `Disallow: /` under `*`, never disallow `/_next/`, scripts, styles, images or anything a renderer needs.
+- An `llms.txt` with the site's key pages is welcome where the site has docs or a product to explain.
+- Turning every AI agent away ([AI agent policy](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/ai-agent-policy.md), mode `deny`) also closes AI search and
+  assistants: an owner decision, written in the project's plan, never a default.
+
+Check: `curl -s https://<host>/robots.txt`; fetch a page with an AI search and a user-assistant user agent: 200.
+
+## Staging and replacement
+
+A release candidate at `new.<domain>` is closed by an edge `X-Robots-Tag: noindex` header by hostname, never by a
+`Disallow` or `noindex` baked into the build (the build is promoted to production as it is). Full procedure:
+[site replacement](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/site-replacement.md).
+
+Check: the production host serves no `noindex` and the robots.txt of production, the staging host serves `noindex`.
+
+## Speed is part of ranking
+
+1. A cacheable public page sends no `Set-Cookie`, does not redirect by reader, and says `s-maxage`, never
+   `no-store`; error statuses and RSC requests are never cached at the edge.
+2. A long edge TTL needs a purge on deploy; otherwise cap it (about an hour for docs).
+3. On a first-load path import from a subpath, not a barrel that re-exports a heavy engine.
+4. Targets: TTFB under 300 ms on an edge hit; mobile LCP under 2.5 s and INP under 200 ms in field data; TBT under
+   300 ms in the lab. Judge by field data, use the lab to find the cause, repeat a run before believing it.
+
+Check: `curl -s -o /dev/null -D - URL` twice with GET: MISS then HIT with a rising `age`; Search Console Core Web
+Vitals after a release.
+
+## Analytics
+
+- Two layers: GA4 for acquisition and funnels, the framework's first-party analytics for human sessions and
+  server-side conversion events that blockers and bots cannot fake. Claims about people use human or engaged
+  numbers.
+- The measurement id comes from config, never hard-coded; it is in the production build of the live host.
+- Consent follows the site's policy; accepting consent really starts collection.
+- Key events listed in the project's `@seo/analytics.md` (lead, sign-up, sign-in, order or payment, API key created
+  for API products), server-side where a record is created; marked as key events in GA.
+- Bots: refused at the edge first; internal traffic and unwanted referrals defined in GA; a saved comparison without
+  proven crawler countries; funnels on engaged sessions only.
+- Search Console linked to GA.
+
+Check after a release: the live page loads the tag with the right id, GA Realtime shows a test visit, DebugView one
+test conversion, the server event appears in the first-party analytics.
+
+## Protection without leaving search
+
+Protect the data, not the site: challenges and limits only on catalogue paths, by network, rate and crawl shape,
+at the edge first; verified search bots, AI search, assistants and render paths are never challenged; the API is not
+on the internet ([security and tenancy](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/general/security-and-tenancy.md#the-api-is-not-on-the-internet)).
+Never: Bot Fight Mode on a zone that also serves an API (it cannot be skipped), e-mail obfuscation together with a
+disallowed `/cdn-cgi/`, a challenge on robots.txt or sitemaps.
+
+Check: Googlebot and a browser get 200 on a catalogue page, a scraper user agent does not; the security event log
+shows no hits on verified bots.
+
+## The `@seo` folder
+
+Every public project keeps `@seo/` with three kinds of document kept apart: the contract (what must be true to ship
+a public route: this rule plus the project's own `@rules/custom` additions), strategy (`@seo/site/`, current, revised
+in place) and records (`@seo/reports/YYYY-MM-DD-<slug>.md`, dated, never rewritten). `@seo/README.md` states the
+sites and their Search Console property, the state in numbers with the read date, and the open messages with the
+report that explains each. When a report and a strategy page disagree, the report is the fact.

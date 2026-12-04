@@ -25,8 +25,8 @@ does not re-export them.
 | `/ai` | AI route helpers |
 | `/i18n`, `/i18n/server`, `/i18n/client`, `/i18n/proxy`, `/i18n/navigation`, `/i18n/routing`, `/i18n/request`, `/i18n/components` | `next-intl` wiring |
 
-SEO policy (canonical, robots, redirects) is the project's own rule page; this
-page only says which import provides the mechanism.
+SEO policy (canonical, robots, redirects, sitemaps, structured data) is [SEO and indexing](../general/seo-and-indexing.md)
+plus the project's own rule page; this page only says which import provides the mechanism.
 
 ## Traps
 

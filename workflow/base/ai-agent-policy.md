@@ -8,6 +8,9 @@ frontend. Reference: the framework docs page *Configuration, AI Agent Policy*.
 ## When to turn it on
 
 - The project owner decides, per project, and writes it in the project's plan. Default is `allow`.
+- `deny` also closes AI search and user-triggered assistants, so the site disappears from AI answers. For "no
+  training, yes AI search and assistants" use the default tiers in
+  [SEO and indexing](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/frontend/general/seo-and-indexing.md#robotstxt-ai-crawlers-and-assistants), not `deny`.
 - Turn it on first on the release candidate (`new.<domain>`, [site replacement](site-replacement.md)), check it from
   outside, then production.
 - Only together with the project's own terms-of-service clause. The clause is the **project owner's text**; the

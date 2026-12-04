@@ -83,6 +83,7 @@ rest; review the diff like any dependency upgrade.
 | [working-together.md](working-together.md) | Read first: owners, how work crosses projects, messages between sessions, versions |
 | [stages.md](stages.md) | Hub of the way to production. The line from design to production: one environment per stage per project, who owns what, roadmap, release checklist, promotion by commit, labs and kept builds |
 | [ai-agent-policy.md](ai-agent-policy.md) | Telling AI agents a site is off-limits: when to turn `ai_agents` on, what robots.txt, headers, TDMRep, the visible notice and the optional refusal do and do not do, the owner's terms clause, checks from outside |
+| [seo.md](seo.md) | SEO release gate and upkeep: registration, the gate before and after a public release, daily / weekly / monthly checks, what to do when Search Console writes |
 | [site-replacement.md](site-replacement.md) | Replacing a live site: the release candidate first at `new.<domain>` (production build, isolated data, Traefik labels only, noindex at the edge by hostname), cutover and search steps |
 | [data-safety.md](data-safety.md) | Data before a release: host backup versus the release dump, MANIFEST with object counts, restore proof, the data way back, retention of dumps |
 | [build-host.md](build-host.md) | All work on the build host; private previews; agents through machine tools; Docker cleaned as you go |
