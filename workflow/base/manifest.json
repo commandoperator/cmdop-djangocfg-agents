@@ -1,8 +1,9 @@
 {
-  "version": "3.4.60",
+  "version": "3.4.61",
   "django_cfg": "2.4.152",
   "framework_releases": [
     "npm-v0.1.70",
+    "npm-v0.1.71",
     "npm-v2.1.678",
     "npm-v2.1.679",
     "npm-v2.1.680",
