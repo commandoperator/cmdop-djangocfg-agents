@@ -137,6 +137,14 @@ Rules for combining them:
    diff and commit the update separately, then use the project's own deployment
    process. One project goes first; the others follow once it is green.
 
+**Offline code generation (OpenAPI client, orval).** Run it in the existing
+network-none container with the root and web `node_modules` mounted read-only,
+and set both `npm_config_verify_deps_before_run=false` and
+`pnpm_config_verify_deps_before_run=false`: pnpm 12 ignores the npm form, starts
+an implicit install, clears `node_modules` and hangs. Give the inner generator a
+time limit. Keep the generator's type-check and the frozen dependency and
+integrity checks; the flags only stop the implicit install.
+
 ## Explicit development runtime mapping
 
 A project declares the development target in its custom layer, not in the
