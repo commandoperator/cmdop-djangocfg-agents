@@ -42,6 +42,8 @@ process works").
 
 ## A message to another session
 
+For coding claims, handoffs and completion, use the [compact work-context template](custom-template/CODING-HANDOFF.md); verify the actual checkout and acknowledge ownership before writing.
+
 Use the [single coordination surface and bounded lane lifecycle](multi-agent-lanes.md):
 CMDOP Board after verified runtime admission, optional existing private
 file mailbox until then. The repository plan remains task authority.

@@ -5,6 +5,7 @@ import argparse
 from collections import Counter
 from datetime import datetime, timezone
 from fnmatch import fnmatchcase
+from urllib.parse import urlsplit, unquote
 import json
 import os
 import re
@@ -126,11 +127,107 @@ def _physical_tree_rows(project):
     rows = tree_rows(project)
     if not rows:
         raise ValueError("Git worktree inventory empty")
-    # A submodule's first worktree can be reported as its common metadata
-    # directory. When this is the actual primary checkout, normalize it.
-    if not rows[0].get("bare") and Path(git(project, "rev-parse", "--absolute-git-dir").strip()).resolve() == common(project):
-        rows[0]["worktree"] = str(project)
+    # Git can report a submodule/separate-git-dir primary as its metadata
+    # directory. A linked checkout may be our first observed copy of it.
+    # Only replace the reported path after verifying the actual Git root.
+    store = common(project)
+    if not rows[0].get("bare"):
+        candidates = []
+        if Path(git(project, "rev-parse", "--absolute-git-dir").strip()).resolve() == store:
+            candidates.append(Path(project))
+        try:
+            value = git(project, "config", "--local", "--get", "core.worktree").strip()
+            if value:
+                candidates.append(store / value)
+        except subprocess.CalledProcessError:
+            pass
+        candidates.append(Path(rows[0]["worktree"]))
+        if store.name == ".git":
+            candidates.append(store.parent)
+        for candidate in candidates:
+            try:
+                candidate = candidate.resolve()
+                if (candidate.is_dir()
+                    and Path(git(candidate, "rev-parse", "--show-toplevel").strip()).resolve() == candidate
+                    and Path(git(candidate, "rev-parse", "--absolute-git-dir").strip()).resolve() == store):
+                    rows[0]["worktree"] = str(candidate)
+                    break
+            except (OSError, subprocess.SubprocessError, ValueError):
+                continue
     return rows
+
+
+def normalize_remote(value, checkout):
+    """Compare configured source identity, never contact it or retain credentials.
+
+    SSH/SCP/HTTPS spellings of the same host and repository path compare
+    equal (default ports only). Case-sensitive repository paths are kept.
+    Local paths resolve against the checkout. Unsupported helpers are
+    unknown, not foreign.
+    """
+    if not isinstance(value, str) or not value or len(value) > 4096 or any(ord(c) < 32 or ord(c) == 127 for c in value):
+        return None
+    if "::" in value:
+        return None
+    if "://" in value:
+        try:
+            parsed = urlsplit(value)
+            if parsed.query or parsed.fragment:
+                return None
+            if parsed.scheme == "file" and parsed.netloc in ("", "localhost"):
+                path = Path(unquote(parsed.path))
+                return ("local", str(path.resolve())) if path.is_absolute() else None
+            if parsed.scheme not in ("ssh", "http", "https", "git") or not parsed.hostname:
+                return None
+            port = parsed.port
+            default = {"ssh": 22, "http": 80, "https": 443, "git": 9418}[parsed.scheme]
+            host = parsed.hostname.lower()
+            if port not in (None, default):
+                host += ":" + str(port)
+            path = parsed.path.strip("/").removesuffix(".git")
+            if not path or any(part in ("", ".", "..") for part in path.split("/")):
+                return None
+            return ("network", host, path)
+        except (ValueError, OSError):
+            return None
+    # Native local paths, including Windows drive-letter syntax, must
+    # not be parsed as SCP-style host:path.
+    if not Path(value).is_absolute() and not re.match(r"^[A-Za-z]:[\\/]", value):
+        scp = re.fullmatch(r"(?:[^@/:\s]+@)?([^/:\s]+):(.+)", value)
+        if scp:
+            host, path = scp.groups()
+            path = path.strip("/").removesuffix(".git")
+            if not path or any(part in ("", ".", "..") for part in path.split("/")):
+                return None
+            return ("network", host.lower(), path)
+    try:
+        return ("local", str((Path(checkout) / value).resolve()))
+    except (OSError, ValueError):
+        return None
+
+
+def configured_identities(checkout):
+    """Read fetch URL metadata only; do not log or return raw remote URLs."""
+    identities = set()
+    unknown = False
+    for name in git(checkout, "remote").splitlines():
+        if not REMOTE.fullmatch(name):
+            unknown = True
+            continue
+        # Do not apply arbitrary url.*.insteadOf rewrites or invoke remote
+        # helpers. Explicit owner aliases cover reviewed old/fork endpoints.
+        try:
+            urls = git(checkout, "config", "--get-all", f"remote.{name}.url").splitlines()
+        except subprocess.CalledProcessError:
+            unknown = True
+            continue
+        for value in urls:
+            identity = normalize_remote(value, checkout)
+            if identity is None:
+                unknown = True
+            else:
+                identities.add(identity)
+    return identities, unknown
 
 
 def _absolute_path(value):
@@ -149,7 +246,7 @@ def read_inventory(path):
         raise ValueError("inventory declaration unavailable")
     doc = json.loads(path.read_text(encoding="utf-8"))
     if (type(doc) is not dict or not {"schema", "owner", "coverage_confirmed", "canonical", "copy_roots", "copies"} <= set(doc)
-        or set(doc) - {"schema", "owner", "coverage_confirmed", "canonical", "copy_roots", "copies", "known_minimum"}
+        or set(doc) - {"schema", "owner", "coverage_confirmed", "canonical", "copy_roots", "copies", "known_minimum", "remote_aliases"}
         or doc["schema"] != 1 or doc["coverage_confirmed"] is not True
         or type(doc["owner"]) is not str or not doc["owner"].strip()
         or type(doc["copy_roots"]) is not list or len(doc["copy_roots"]) > 64
@@ -174,8 +271,14 @@ def read_inventory(path):
     minimum = doc.get("known_minimum", 1)
     if type(minimum) is not int or not 1 <= minimum <= 100000:
         raise ValueError("invalid declared minimum")
+    aliases = doc.get("remote_aliases", [])
+    if type(aliases) is not list or len(aliases) > 32:
+        raise ValueError("invalid project remote aliases")
+    aliases = [normalize_remote(value, canonical) for value in aliases]
+    if any(value is None for value in aliases):
+        raise ValueError("invalid project remote alias")
     return {"canonical": canonical, "roots": roots, "copies": [_absolute_path(v) for v in doc["copies"]],
-            "known_minimum": minimum, "owner": doc["owner"]}
+            "known_minimum": minimum, "owner": doc["owner"], "remote_aliases": aliases}
 
 
 def _declared_candidates(roots):
@@ -232,30 +335,82 @@ def inventory(project, copies=(), scan_roots=(), claims=None, detail=False, min_
     groups = {canonical}
     rows = [(item, "linked") for item in raw]
     issues = [] if declaration is not None else ["coverage_not_declared"]
-    candidates = [Path(p) for p in copies]
+    # Exact paths supplied by an authorized owner are explicit project
+    # attestations (also support credential-isolated clones without a remote).
+    # Glob/scan discoveries, by contrast, must match stable source identity.
+    explicit = {Path(p) for p in copies}
+    discovered = set()
     if declaration is not None:
-        discovered, scan_issues = _declared_candidates(declaration["roots"])
-        candidates += declaration["copies"] + discovered
+        found, scan_issues = _declared_candidates(declaration["roots"])
+        explicit.update(declaration["copies"])
+        discovered.update(found)
         issues.extend(scan_issues)
     for root in scan_roots:
         root = Path(root)
         try:
             if not root.is_dir() or root.is_symlink():
                 raise ValueError
-            candidates += [p for p in root.iterdir() if p.is_dir() and not p.is_symlink() and (p / ".git").exists()]
+            for item in root.iterdir():
+                if item.is_symlink():
+                    issues.append("declared_pattern_symlink")
+                elif item.is_dir() and ((item / ".git").exists() or (item / ".git").is_symlink()):
+                    discovered.add(item)
         except (OSError, ValueError):
             issues.append("declared_scan_root_unavailable")
-    for copy in sorted(set(candidates)):
+    try:
+        accepted, canonical_unknown = configured_identities(project)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        accepted, canonical_unknown = set(), True
+    # A local clone created from the actual canonical root is an exact
+    # identity match even before a public remote is attached.
+    canonical_unknown = canonical_unknown or not accepted
+    accepted.add(("local", str(project)))
+    if declaration:
+        accepted.update(declaration.get("remote_aliases", ()))
+    excluded_stores = set()
+    unknown_stores = set()
+    matched_stores = set()
+    attested_stores = set()
+    source_boundaries = {}
+    # Explicit paths first, so a reviewed no-remote isolated checkout
+    # cannot be spuriously reported as an unknown discovery.
+    for copy in [*sorted(explicit), *sorted(discovered - explicit)]:
         try:
             if copy.is_symlink() or not copy.is_dir() or (copy / ".git").is_symlink() or not (copy / ".git").exists():
                 raise ValueError
             if Path(git(copy, "rev-parse", "--show-toplevel").strip()).resolve() != copy.resolve():
                 raise ValueError("declared copy is not a repository root")
-            identity = common(copy)
-            if identity not in groups:
-                groups.add(identity)
-                rows.extend((item, "independent") for item in _physical_tree_rows(copy.resolve()))
+            store = common(copy)
+            physical = str(copy.resolve())
+            if store in groups or store in excluded_stores or store in unknown_stores:
+                source_boundaries[physical] = (
+                    "project" if store in groups else "foreign" if store in excluded_stores else "unknown"
+                )
+                continue
+            if copy in explicit:
+                attested_stores.add(store)
+            else:
+                identities, unresolved = configured_identities(copy)
+                if identities & accepted:
+                    matched_stores.add(store)
+                    if unresolved:
+                        issues.append("matched_project_identity_partially_unknown")
+                elif unresolved or not identities or canonical_unknown:
+                    unknown_stores.add(store)
+                    source_boundaries[physical] = "unknown"
+                    issues.append("candidate_project_identity_unknown")
+                    continue
+                else:
+                    # A readable non-matching source repository in a mixed
+                    # root is not part of the current project's lane budget.
+                    excluded_stores.add(store)
+                    source_boundaries[physical] = "foreign"
+                    continue
+            source_boundaries[physical] = "project"
+            groups.add(store)
+            rows.extend((item, "independent") for item in _physical_tree_rows(copy.resolve()))
         except (OSError, subprocess.SubprocessError, ValueError):
+            source_boundaries[str(copy.absolute())] = "unknown"
             issues.append("declared_copy_unavailable")
     now = time.time()
     claims = {str(Path(k).resolve()): v for k, v in (claims or {}).items()}
@@ -274,10 +429,15 @@ def inventory(project, copies=(), scan_roots=(), claims=None, detail=False, min_
     local_candidate = count < BUDGET and not incomplete and not claim_gaps and free >= min_free_gib * 1024**3
     return {
         "budget": BUDGET, "count": count, "independent_databases": len(groups)-1,
+        "identity_coverage": {"owner_attested_stores": len(attested_stores),
+                              "remote_matched_stores": len(matched_stores),
+                              "foreign_stores_excluded": len(excluded_stores),
+                              "unknown_stores": len(unknown_stores)},
         "capacity": "unknown" if incomplete else _observed_capacity(count),
         "observed_capacity": _observed_capacity(count),
         "coverage": "owner_declared" if declaration is not None else "undeclared",
         "canonical_checkout": str(project),
+        "source_boundaries": [{"path": path, "scope": scope} for path, scope in sorted(source_boundaries.items())],
         "local_capacity_candidate": local_candidate,
         "admit_another": False, "inventory_incomplete": incomplete,
         "remote_status": "not_verified",
@@ -402,26 +562,167 @@ def inspect_docker_mounts():
             for mount in mounts:
                 source = mount.get("Source")
                 if mount.get("Type") == "bind" and isinstance(source, str) and Path(source).is_absolute():
-                    rows.append((Path(source).resolve(), state, ident[:12]))
+                    rows.append((Path(source).resolve(), state, ident))
     return rows
 
 
 def mount_fence(path, mounts):
     path = Path(path).resolve()
-    direct = []
-    parents = []
+    direct = {}
+    parents = {}
+    direct_count = parent_count = 0
     for source, state, ident in mounts:
         if source == path or source.is_relative_to(path):
-            direct.append({"id": ident, "state": state})
+            direct_count += 1
+            consumer = direct.setdefault(ident, {"id": ident, "state": state, "bind_count": 0})
+            consumer["bind_count"] += 1
         elif path.is_relative_to(source):
-            # A host-wide monitoring mount is not evidence of a live
-            # application checkout; it still merits explicit review.
-            parents.append({"id": ident, "state": state})
+            # A host-wide monitoring or a superproject mount may serve
+            # several Git projects; it is not exclusive checkout ownership.
+            parent_count += 1
+            consumer = parents.setdefault(ident, {"id": ident, "state": state, "bind_count": 0})
+            consumer["bind_count"] += 1
     return {
-        "direct_running": sum(row["state"] in ("running", "paused", "restarting") for row in direct),
-        "direct_other": sum(row["state"] not in ("running", "paused", "restarting") for row in direct),
-        "parent_mounts_review": len(parents), "consumers": direct[:32],
+        "direct_running": sum(row["state"] in ("running", "paused", "restarting") for row in direct.values()),
+        "direct_other": sum(row["state"] not in ("running", "paused", "restarting") for row in direct.values()),
+        "direct_bind_count": direct_count, "parent_bind_count": parent_count,
+        "parent_mounts_review": len(parents), "consumers": list(direct.values())[:32],
+        "ancestor_consumers": list(parents.values())[:32],
+        "shared_consumers_possible": True,
     }
+
+
+MAX_GITLINKS = 512
+MAX_SUBMODULE_DEPTH = 8
+
+
+def gitmodule_paths(path):
+    """Read declared paths only, not URLs, using Git's config parser."""
+    config = path / ".gitmodules"
+    if config.is_symlink():
+        return set(), "unknown"
+    if not config.exists():
+        return set(), "absent"
+    if not config.is_file() or config.stat().st_size > 256 * 1024:
+        return set(), "unknown"
+    try:
+        raw = git(path, "config", "--no-includes", "--file", str(config),
+                  "--null", "--get-regexp", r"^submodule\..*\.path$")
+        values = []
+        for entry in raw.split("\x00"):
+            if not entry:
+                continue
+            _, sep, value = entry.partition("\n")
+            if not sep or not value:
+                raise ValueError("invalid submodule declaration")
+            values.append(value)
+        if len(values) > MAX_GITLINKS or len(values) != len(set(values)):
+            raise ValueError("invalid submodule declaration count")
+        return set(values), "observed"
+    except subprocess.CalledProcessError as exc:
+        return (set(), "observed") if exc.returncode == 1 else (set(), "unknown")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return set(), "unknown"
+
+
+def submodule_topology(path):
+    """Bounded initialized gitlink traversal; never changes a pin or checkout.
+
+    Child refs are local evidence. Its own approved remote and owner/claim
+    must be reconciled independently; a parent remote cannot prove backup
+    of a submodule's objects. No ignored file contents are read.
+    """
+    root = Path(path).resolve()
+    remaining = [MAX_GITLINKS]
+    seen = set()
+
+    def walk(parent, depth):
+        declared, declaration_state = gitmodule_paths(parent)
+        links = {}
+        incomplete = declaration_state == "unknown"
+        for item in git(parent, "ls-files", "--stage", "-z").split("\x00"):
+            if not item:
+                continue
+            meta, _, name = item.partition("\t")
+            if not meta.startswith("160000 "):
+                continue
+            mode, oid, stage = meta.split()
+            if not OID.fullmatch(oid) or not name:
+                raise ValueError("invalid gitlink inventory")
+            if name not in links:
+                remaining[0] -= 1
+            if remaining[0] < 0:
+                incomplete = True
+                break
+            if stage != "0" or name in links:
+                links[name] = {"path": name, "state": "unmerged_gitlink"}
+                incomplete = True
+                continue
+            relative = Path(name)
+            if relative.is_absolute() or ".." in relative.parts:
+                raise ValueError("invalid gitlink path")
+            row = {"path": name, "pinned_head": oid, "declared_in_gitmodules": name in declared,
+                   "state": "not_initialized", "remote_backup": "not_verified",
+                   "deletion_authorized": False}
+            links[name] = row
+            if name not in declared:
+                incomplete = True
+            child = parent / relative
+            if any((parent.joinpath(*relative.parts[:i])).is_symlink() for i in range(1, len(relative.parts)+1)):
+                row["state"] = "unknown_symlink"
+                incomplete = True
+                continue
+            if not ((child / ".git").exists() or (child / ".git").is_symlink()):
+                continue
+            try:
+                if (child / ".git").is_symlink():
+                    raise ValueError("unverified metadata symlink")
+                if Path(git(child, "rev-parse", "--show-toplevel").strip()).resolve() != child.resolve():
+                    raise ValueError("invalid child Git root")
+                head = git(child, "rev-parse", "--verify", "HEAD").strip()
+                if not OID.fullmatch(head):
+                    raise ValueError("invalid submodule HEAD")
+                store = str(common(child))
+                branch = git(child, "rev-parse", "--abbrev-ref", "HEAD").strip()
+                status = git(child, "status", "--porcelain=v1", "-z", "--no-renames",
+                             "--untracked-files=normal", "--ignored=matching", "--ignore-submodules=all")
+                entries = [entry for entry in status.split("\x00") if entry]
+                refs = local_refs(child, head)
+                row.update(
+                    actual_head=head, common_dir=store,
+                    branch=None if branch == "HEAD" else branch,
+                    local_refs=[{"ref": ref, "oid": value} for ref, value in refs],
+                    dirty_or_untracked=sum(not entry.startswith("!! ") for entry in entries),
+                    ignored_entries=sum(entry.startswith("!! ") for entry in entries),
+                    state="pinned" if head == oid else "checkout_differs_from_pin",
+                    ignored_contents_checked=False, owner_claim_checked=False,
+                )
+                # An unverified child is preservation evidence even when
+                # pinned. Traverse only actual initialized gitlinks.
+                if depth >= MAX_SUBMODULE_DEPTH or child.resolve() in seen:
+                    row["nested_coverage"] = "bounded_or_repeated"
+                    incomplete = True
+                    continue
+                seen.add(child.resolve())
+                nested = walk(child.resolve(), depth+1)
+                row["nested"] = nested
+                if nested["coverage_incomplete"]:
+                    incomplete = True
+            except (OSError, subprocess.SubprocessError, ValueError):
+                row["state"] = "unknown_checkout"
+                incomplete = True
+        undeclared_links = sorted(set(links) - declared)
+        unmatched = sorted(declared - set(links))
+        return {"gitlinks": list(links.values()), "gitmodules_state": declaration_state,
+                "declared_without_gitlink": unmatched, "gitlinks_without_declaration": undeclared_links,
+                "coverage_incomplete": bool(incomplete or unmatched or undeclared_links)}
+
+    seen.add(root)
+    result = walk(root, 0)
+    result.update(superproject_checkout=git(root, "rev-parse", "--show-superproject-working-tree").strip() or None,
+                  initialized_links_recursive=True, independent_nested_coverage="declared_census_only",
+                  deletion_authorized=False)
+    return result
 
 
 def doctor(result, canonical, *, remote="origin", branch="main", verify_remote=False,
@@ -457,7 +758,7 @@ def doctor(result, canonical, *, remote="origin", branch="main", verify_remote=F
         row["requires_owner_review"] = row["claim"] not in ("primary", "recorded")
         path = Path(row["path"])
         try:
-            if row.get("unavailable") or not snapshot["main"]:
+            if row.get("unavailable"):
                 continue
             metadata = Path(git(path, "rev-parse", "--absolute-git-dir").strip())
             common_dir = Path(row["common_dir"])
@@ -467,6 +768,19 @@ def doctor(result, canonical, *, remote="origin", branch="main", verify_remote=F
                                                    if (metadata / name).exists() or (common_dir / name).exists()})
             row["shallow"] = git(path, "rev-parse", "--is-shallow-repository").strip() == "true"
             row["detached"] = row.get("branch") is None
+            row["submodules"] = submodule_topology(path)
+            # Even an exact populated pin may contain independent refs,
+            # ignored data or an active owner. Always reconcile both ends.
+            row["nested_repository_boundaries"] = [
+                item for item in result.get("source_boundaries", [])
+                if Path(item["path"]) != path and Path(item["path"]).is_relative_to(path)
+            ]
+            row["submodule_review_required"] = bool(
+                row["submodules"]["gitlinks"] or row["submodules"]["superproject_checkout"]
+                or row["submodules"]["coverage_incomplete"] or row["nested_repository_boundaries"]
+            )
+            if not snapshot["main"]:
+                continue  # local topology still reported; source proof unavailable
             if str(common_dir) not in refs_by_store:
                 refs_by_store[str(common_dir)] = [v for v in local_refs(path, row["head"]) if v[0] != "HEAD"]
             refs = refs_by_store[str(common_dir)] + [("HEAD", row["head"])]
@@ -509,6 +823,8 @@ def doctor(result, canonical, *, remote="origin", branch="main", verify_remote=F
                 state = "keep_incomplete_evidence"
             elif row["mounts"]["direct_other"] or row["mounts"]["parent_mounts_review"] or docker_state == "unavailable":
                 state = "review_runtime_evidence"
+            elif row.get("submodule_review_required"):
+                state = "review_submodule_or_nested_source_evidence"
             elif row.get("ignored_entries", 0):
                 state = "review_preserve_ignored_evidence"
             elif any(f["relation"] not in ("in_main", "tag_exact_remote") for f in findings):
@@ -521,6 +837,10 @@ def doctor(result, canonical, *, remote="origin", branch="main", verify_remote=F
     result["doctor"]["counts"] = dict(sorted(Counter(row["doctor_state"] for row in result["worktrees"]).items()))
     # A candidate is still never authorized to retire. A remote failure
     # also fences admission when an explicitly verified audit was requested.
+    if any(row.get("submodules", {}).get("coverage_incomplete") for row in result["worktrees"]):
+        result["issues"].append("submodule_topology_incomplete")
+        result["inventory_incomplete"] = True
+        result["capacity"] = "unknown"
     if ((verify_remote and not snapshot["verified"])
         or (docker_mounts and docker_state != "observed")
         or any(row["doctor_state"] == "keep_unknown" for row in result["worktrees"])):
@@ -605,6 +925,7 @@ def main():
         if args.summary:
             result.pop("worktrees", None)
             result.pop("canonical_checkout", None)
+            result.pop("source_boundaries", None)
         print(json.dumps(result, indent=2, ensure_ascii=True))
     return 1 if args.admit and not result["admit_another"] else 0
 

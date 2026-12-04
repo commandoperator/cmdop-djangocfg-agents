@@ -350,5 +350,170 @@ class LaneTests(unittest.TestCase):
         self.assertTrue(result["inventory_incomplete"])
 
 
+    def test_mixed_shared_root_filters_foreign_repositories(self):
+        self.remote()
+        root = self.root.parent / "shared"
+        root.mkdir()
+        clone = root / "task" / "repo"
+        clone.parent.mkdir()
+        git(clone.parent, "clone", "--no-hardlinks", str(self.root), str(clone))
+        foreign = root / "other"
+        foreign.mkdir()
+        git(foreign, "init", "--initial-branch=main")
+        git(foreign, "remote", "add", "origin", "https://example.invalid/another/project.git")
+        linked = root / "linked"
+        git(self.root, "worktree", "add", "-b", "lane/linked", str(linked), self.head)
+        # Unknown remote-less copy remains a coverage issue, not a foreign
+        # count or a falsely identified same-project checkout.
+        unknown = root / "unknown"
+        unknown.mkdir()
+        git(unknown, "init", "--initial-branch=main")
+        result = audit.inventory(self.root, declaration=self.declaration(
+            roots=[(root, [["*"], ["*", "repo"]])],
+        ))
+        self.assertEqual(result["count"], 3)
+        self.assertEqual(result["identity_coverage"]["foreign_stores_excluded"], 1)
+        self.assertEqual(result["identity_coverage"]["unknown_stores"], 1)
+        self.assertEqual(result["identity_coverage"]["remote_matched_stores"], 1)
+        self.assertTrue(result["inventory_incomplete"])
+        self.assertEqual(result["capacity"], "unknown")
+        self.assertFalse(result["admit_another"])
+
+    def test_remote_aliases_and_credential_safe_normalization(self):
+        self.assertEqual(
+            audit.normalize_remote("https://fixture-user:fixture-secret@example.invalid/team/repo.git", self.root),
+            audit.normalize_remote("git@example.invalid:team/repo.git", self.root),
+        )
+        self.assertNotEqual(
+            audit.normalize_remote("ssh://git@example.invalid:2222/team/repo.git", self.root),
+            audit.normalize_remote("https://example.invalid/team/repo.git", self.root),
+        )
+        self.assertIsNone(audit.normalize_remote("ext::unsafe-helper", self.root))
+        self.assertIsNone(audit.normalize_remote("https://example.invalid/team/repo.git?fixture=1", self.root))
+        git(self.root, "remote", "add", "origin", "https://example.invalid/team/repo.git")
+        root = self.root.parent / "aliases"
+        root.mkdir()
+        copy = root / "copy"
+        git(root, "clone", "--no-hardlinks", str(self.root), str(copy))
+        git(copy, "remote", "set-url", "origin", "git@old.example.invalid:team/repo.git")
+        declaration = self.declaration(roots=[(root, [["*"]])])
+        result = audit.inventory(self.root, declaration=declaration)
+        self.assertEqual(result["count"], 1)
+        declaration["remote_aliases"] = [audit.normalize_remote("https://old.example.invalid/team/repo.git", self.root)]
+        result = audit.inventory(self.root, declaration=declaration)
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(result["identity_coverage"]["remote_matched_stores"], 1)
+        self.assertNotIn("old.example.invalid", json.dumps(result))
+
+    def test_explicit_isolated_clone_is_owner_attested_not_foreign(self):
+        root = self.root.parent / "copies"
+        root.mkdir()
+        clone = root / "isolated"
+        git(root, "clone", "--no-hardlinks", str(self.root), str(clone))
+        git(clone, "remote", "remove", "origin")
+        result = audit.inventory(self.root, declaration=self.declaration(
+            copies=[clone], roots=[(root, [["*"]])],
+        ))
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(result["identity_coverage"]["owner_attested_stores"], 1)
+        self.assertEqual(result["identity_coverage"]["unknown_stores"], 0)
+        self.assertFalse(result["inventory_incomplete"])
+
+    def test_git_submodule_and_shared_container_are_separate_project_scopes(self):
+        parent_remote = self.remote()
+        module = self.root.parent / "module-source"
+        module.mkdir()
+        git(module, "init", "--initial-branch=main")
+        git(module, "config", "user.name", "Fixture")
+        git(module, "config", "user.email", "fixture@example.invalid")
+        (module / "module.txt").write_text("module fixture\n")
+        git(module, "add", ".")
+        git(module, "commit", "-m", "module")
+        git(self.root, "-c", "protocol.file.allow=always", "submodule", "add", str(module), "deps/module")
+        git(self.root, "commit", "-m", "gitlink")
+        git(self.root, "push", "origin", "main")
+        child = self.root / "deps/module"
+        result = self.doctor(verify_remote=True)
+        parent = self.row(result, self.root)
+        self.assertEqual(result["count"], 1)
+        link, = parent["submodules"]["gitlinks"]
+        self.assertEqual(link["state"], "pinned")
+        self.assertEqual(link["actual_head"], git(child, "rev-parse", "HEAD"))
+        self.assertEqual(audit.submodule_topology(child)["superproject_checkout"], str(self.root))
+        child_result = audit.inventory(child, declaration={
+            "canonical": child, "copies": [], "roots": [], "known_minimum": 1, "owner": "fixture",
+        })
+        self.assertEqual(child_result["count"], 1)
+        self.assertEqual(child_result["worktrees"][0]["path"], str(child))
+        self.assertNotEqual(child_result["worktrees"][0]["common_dir"], parent["common_dir"])
+        # One Docker process can consume both repos. Its identity is not
+        # exclusive ownership by either Git project or a deletion grant.
+        mounts = [(self.root, "running", "fixture-shared"), (child, "running", "fixture-shared")]
+        self.assertEqual(audit.mount_fence(self.root, mounts)["direct_running"], 1)
+        self.assertEqual(audit.mount_fence(self.root, mounts)["direct_bind_count"], 2)
+        self.assertEqual(audit.mount_fence(child, mounts)["direct_running"], 1)
+        self.assertTrue(parent["submodule_review_required"])
+        self.assertEqual(audit.mount_fence(child, mounts)["parent_mounts_review"], 1)
+        self.assertFalse(parent["deletion_authorized"])
+        git(child, "config", "user.name", "Fixture")
+        git(child, "config", "user.email", "fixture@example.invalid")
+        git(child, "commit", "--allow-empty", "-m", "module-only work")
+        self.assertEqual(audit.submodule_topology(self.root)["gitlinks"][0]["state"], "checkout_differs_from_pin")
+        # Child has a separate local-only ref and ignored receipt even
+        # though the parent was previously integrated by exact SHA.
+        (child / ".gitignore").write_text("receipt/\n")
+        git(child, "add", ".gitignore")
+        git(child, "commit", "-m", "private fixture ignore")
+        (child / "receipt").mkdir()
+        (child / "receipt" / "evidence.json").write_text("synthetic ignored receipt")
+        git(child, "branch", "unique-child")
+        row = audit.submodule_topology(self.root)["gitlinks"][0]
+        self.assertEqual(row["state"], "checkout_differs_from_pin")
+        self.assertTrue(row["declared_in_gitmodules"])
+        self.assertGreater(row["ignored_entries"], 0)
+        self.assertTrue(any(r["ref"] == "refs/heads/unique-child" for r in row["local_refs"]))
+        self.assertEqual(row["remote_backup"], "not_verified")
+        self.assertNotIn("synthetic ignored receipt", json.dumps(row))
+        self.assertFalse(row["deletion_authorized"])
+
+
+    def test_recursive_initialized_submodules_and_nested_foreign_source(self):
+        self.remote()
+        grandchild = self.root.parent / "grandchild-source"
+        child = self.root.parent / "child-source"
+        for source in (grandchild, child):
+            source.mkdir()
+            git(source, "init", "--initial-branch=main")
+            git(source, "config", "user.name", "Fixture")
+            git(source, "config", "user.email", "fixture@example.invalid")
+            git(source, "commit", "--allow-empty", "-m", "fixture")
+        git(child, "-c", "protocol.file.allow=always", "submodule", "add", str(grandchild), "nested")
+        git(child, "commit", "-m", "nested gitlink")
+        git(self.root, "-c", "protocol.file.allow=always", "submodule", "add", str(child), "child")
+        git(self.root, "-c", "protocol.file.allow=always", "submodule", "update", "--init", "--recursive")
+        git(self.root, "commit", "-m", "child gitlink")
+        git(self.root, "push", "origin", "main")
+        topology = audit.submodule_topology(self.root)
+        nested, = topology["gitlinks"][0]["nested"]["gitlinks"]
+        self.assertEqual(nested["state"], "pinned")
+        self.assertFalse(topology["coverage_incomplete"])
+        # Independent nested repository not declared in .gitmodules.
+        other = self.root / "untracked-module"
+        other.mkdir()
+        git(other, "init", "--initial-branch=main")
+        git(other, "remote", "add", "origin", "https://example.invalid/other/repo.git")
+        result = audit.inventory(self.root, detail=True, declaration=self.declaration(
+            roots=[(self.root, [["untracked-module"], ["child"], ["child", "nested"]])],
+        ))
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["identity_coverage"]["foreign_stores_excluded"], 3)
+        result = audit.doctor(result, self.root, verify_remote=True)
+        row = self.row(result, self.root)
+        self.assertTrue(any(v["path"] == str(other) and v["scope"] == "foreign"
+                            for v in row["nested_repository_boundaries"]))
+        self.assertTrue(row["submodule_review_required"])
+        self.assertFalse(row["deletion_authorized"])
+
+
 if __name__ == "__main__":
     unittest.main()

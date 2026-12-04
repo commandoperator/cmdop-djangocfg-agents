@@ -81,6 +81,7 @@ rest; review the diff like any dependency upgrade.
 | Page | What |
 |---|---|
 | [working-rules.md](working-rules.md) | How every session works: which rule wins, commits, statuses, reports, lessons, parallel sessions, research, production review |
+| [external-service-usage-alerts.md](external-service-usage-alerts.md) | Optional provider quota/cost evidence, owner acknowledgement and safe action boundary |
 | [multi-agent-lanes.md](multi-agent-lanes.md) | Three-worktree budget, linked lanes, read-only recurring audit, safe retirement, internal coordination |
 | [contributing-upstream.md](contributing-upstream.md) | Public Issues/PRs for Python/npm improvements from any external development environment |
 | [working-together.md](working-together.md) | Read first: owners, how work crosses projects, messages between sessions, versions |

@@ -190,3 +190,8 @@ image tags (a rollback tag per deploy, qa, pilot and experiment tags), 170 stopp
 
 Exposing a port, widening the access policy, tokens, deploys, releases and
 pushes.
+
+For projects that rely on metered providers, use the optional
+[quota and cost-warning practice](external-service-usage-alerts.md) in
+the existing operator review. Provider alerts are distinct from Git,
+disk and Docker capacity; do not launch a separate per-app monitor.

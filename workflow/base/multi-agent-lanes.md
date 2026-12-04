@@ -1,7 +1,7 @@
 ---
 title: Multi-agent worktree lifecycle
 status: current
-version: "1.2"
+version: "1.4"
 audience: agents, developers, maintainers
 last_reviewed: 2026-12-05
 ---
@@ -123,6 +123,23 @@ Include other known hosts and mirrors in the owner's separate inventory.
 The optional known_minimum is maintained by the owner after verified
 retirement, not silently lowered to fit the budget.
 
+Shared roots often contain many unrelated repositories. The inventory
+matches discovered checkouts by canonical Git common directory or
+normalized configured fetch-remote identity, not by basename, path
+prefix, Docker stack name or shared ancestry alone. Reviewed
+`remote_aliases` in the private declaration can identify historical
+mirror/source URLs. Exact `copies` / `--copy` paths are an explicit
+owner attestation (also for intentionally remote-less isolated clones),
+not an automatic identification method. Do not attest a foreign repo.
+Readable nonmatching source stores are counted separately as excluded;
+unreadable, unsupported or remote-less unclassified discoveries keep
+coverage UNKNOWN. This reads remote configuration locally, not a live
+remote query; remote reachability remains a separate gate. Never print
+raw remote URLs or credentials. Owner declarations must cover aliases
+and any other approved roots; a matching URL is a useful identity
+signal, not proof of ownership or permission.
+
+
 `--copy` and `--scan-root` remain additive observations; a shallow
 scan alone does not attest coverage. Even with sufficient local
 capacity, a prospective admission also requires a fresh named remote
@@ -214,6 +231,52 @@ bundle and private evidence in the separate owner-approved preservation
 step. Git's own worktree and bundle commands remain the tools for that
 step, not an automatic cleanup API.
 
+## Repository, submodule and deployment boundaries
+
+The worktree budget applies to a logical source project, not a Docker
+container, Compose project, monorepo directory or host. Multiple
+ordinary modules in one Git repository share its writer claims and
+worktree budget. A Git submodule or nested independent repository has
+its own Git identity, refs, pinned source, ownership and lifecycle.
+Use an explicit separate inventory for a submodule that is itself
+under active development; a populated dependency checkout in a parent
+worktree is a pinned dependency relation, not another worktree of the
+parent project. Do not silently exclude an actively writable module
+from its own project's census.
+
+Doctor reads tracked gitlink mode 160000 and declared paths from
+.gitmodules, recursively follows only initialized real Git submodules
+(up to eight levels and 512 links per root), and records each pin,
+actual HEAD/branch, common directory, local non-tracking refs,
+dirty/untracked and ignored-entry counts. The superproject relation
+and independently discovered nested source boundaries are reported.
+Missing, mismatched, unmerged, unreadable or truncated topology is
+explicit review/incomplete evidence. A clean or exact pin does not
+prove the child's objects or ignored evidence are backed up. Each
+child's actual owner, fresh remote backup and private ignored contents
+must still be reconciled in its own project inventory; the parent's
+remote proves none of those. Independent nested repositories are
+covered only by the explicitly declared census, not by the gitlink
+traversal. Never initialize, update, deinitialize or rewrite submodule
+pins as a side effect of an audit. Generated and vendor submodule source
+publication remains with its canonical owner.
+
+A Compose stack or even one container may build/run code from several
+repositories, submodules and modules. Maintain the existing deployment
+manifest/plan mapping project identity and exact source SHA/pin to
+build context, services, image IDs, volumes and retained rollback
+evidence. This is a many-to-many mapping: a container ID, image or
+volume can occur under several owners. Doctor separates direct and
+ancestor bind mounts, distinct container consumers and bind counts.
+Compose project/service labels are observation metadata, not source
+ownership or permission;
+neither a shared parent mount nor a matching path grants exclusive
+ownership. Build-time sources may have no runtime bind at all.
+For physical storage count unique resources per host/device rather
+than summing project rows. A shared or unknown consumer is KEEP until
+all owners and actual runtime/rollback dependencies are reconciled.
+No per-project global prune or app-container Docker socket.
+
 ## Coordination
 
 The repository's `@dev` plan owns task state, claims and evidence.
@@ -239,3 +302,32 @@ adopted. No requirement to install CMDOP or reach a particular host
 before contributing. External framework contributions use
 [public GitHub Issues and PRs](contributing-upstream.md), not internal
 coordination channels.
+
+## Coding claims, handoffs and completion
+
+A coding message must identify the actual work context so its recipient
+can locate and verify the same work rather than create another checkout.
+Use the [handoff template](custom-template/CODING-HANDOFF.md) for claims,
+handoffs, completion and requests that transfer a write claim. Record the
+stable repo identity, execution machine, checkout kind (primary / linked /
+isolated clone), branch or detached HEAD, exact base and current HEAD,
+owning plan/claim, write scope, current stage/status, evidence, and
+intended disposition. Unknown fields stay UNKNOWN; do not invent
+verified state. The recipient confirms live Git state and accepts the
+claim explicitly before writing. Until that acceptance the sender keeps
+the claim, or records it as blocked. Do not infer inactivity from
+silence or checkout age.
+
+The plan is still authoritative. Attach private checkout path, exact
+refs, commands and restricted evidence only in an authorized private
+project context; a broad room/public issue gets portable repo identity,
+commit and sanitized evidence, not internal host paths or credentials.
+A self-reported machine/branch is a message claim, not machine
+authorization or a signed execution receipt. Non-code coordination
+does not require dummy Git metadata. Keep the format small; do not
+make it a second database of task state.
+
+CMDOP Board may later carry the same optional work-context fields
+through its existing scoped runtime, permission checks and task
+contract. No dependency on the Board for local Git commands or public
+contributions. No import of project runtime code into shared practice.
