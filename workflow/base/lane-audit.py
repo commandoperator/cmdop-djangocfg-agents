@@ -19,7 +19,7 @@ BUDGET = 3
 FIELDS = ("owner", "plan", "stage", "created_at", "last_verified_at", "expires_at", "disposition")
 
 
-def git(path, *args):
+def git(path, *args, input_bytes=None):
     # Explicit trusted repository roots; do not inherit a caller's Git
     # directory/index/object overrides or implicitly fetch missing objects.
     env = {k: v for k, v in os.environ.items() if k not in (
@@ -32,7 +32,7 @@ def git(path, *args):
         ["git", "-C", str(path), "-c", "core.fsmonitor=false", "-c", "protocol.ext.allow=never",
          *([] if args[0] == "ls-remote" else ["-c", "protocol.allow=never"]), *args],
         env=env,
-        capture_output=True, timeout=30, check=True,
+        input=input_bytes, capture_output=True, timeout=30, check=True,
     )
     return result.stdout.decode("utf-8", errors="surrogateescape")
 
@@ -681,11 +681,40 @@ def local_refs(path, head):
     return refs
 
 
-def relation(canonical, main, oid, cache, patch_equivalence=False):
+def batch_commit_presence(canonical, oids, cache):
+    """Check exact commit expressions in one bounded process, preserving tag peeling.
+
+    Missing/non-commit objects remain unavailable; malformed or incomplete
+    responses fail closed. This is local object evidence, not remote backup.
+    """
+    pending = sorted(set(oids) - cache.keys())
+    if not pending:
+        return
+    if len(pending) > MAX_REFS + MAX_REFLOG + 1 or any(not OID.fullmatch(oid) for oid in pending):
+        raise ValueError("invalid or excessive batch object queries")
+    queries = [oid + "^{commit}" for oid in pending]
+    lines = git(canonical, "cat-file", "--batch-check=%(objectname) %(objecttype)",
+                input_bytes=("\n".join(queries) + "\n").encode("ascii")).splitlines()
+    if len(lines) != len(pending):
+        raise ValueError("incomplete batch object response")
+    verified = {}
+    for oid, query, line in zip(pending, queries, lines):
+        if line == query + " missing":
+            verified[oid] = False
+        else:
+            fields = line.split(" ")
+            if len(fields) != 2 or not OID.fullmatch(fields[0]) or fields[1] != "commit":
+                raise ValueError("invalid batch object response")
+            verified[oid] = True
+    cache.update(verified)
+
+
+def relation(canonical, main, oid, cache, patch_equivalence=False, *, presence=None):
     if oid in cache:
         return cache[oid]
-    exists = exit_code(canonical, "cat-file", "-e", oid + "^{commit}")
-    if exists != 0:
+    exists = (presence[oid] if presence is not None
+              else exit_code(canonical, "cat-file", "-e", oid + "^{commit}") == 0)
+    if not exists:
         result = "object_unavailable_in_canonical"
     else:
         merged = exit_code(canonical, "merge-base", "--is-ancestor", oid, main)
@@ -909,6 +938,7 @@ def doctor(result, canonical, *, remote="origin", branch="main", verify_remote=F
                         "remote_ref_count": len(snapshot["refs"]), "docker_coverage": docker_state,
                         "process_handles_checked": False, "deletion_authorized": False}
     refs_cache = {}
+    presence = {}
     refs_by_store = {}
     tipset = {oid for ref, oid in snapshot["refs"].items() if ref.startswith("refs/heads/")}
     for row in result["worktrees"]:
@@ -945,11 +975,20 @@ def doctor(result, canonical, *, remote="origin", branch="main", verify_remote=F
             if str(common_dir) not in refs_by_store:
                 refs_by_store[str(common_dir)] = [v for v in local_refs(path, row["head"]) if v[0] != "HEAD"]
             refs = refs_by_store[str(common_dir)] + [("HEAD", row["head"])]
+            # One bounded batch per row, with shared canonical-object
+            # evidence reused across rows. Ancestry remains a separate gate.
+            logs = git(path, "reflog", "--all", "--format=%H", f"--max-count={MAX_REFLOG+1}").splitlines()
+            row["reflog_coverage_bounded"] = len(logs) > MAX_REFLOG
+            known = {oid for _, oid in refs}
+            unknown = sorted(set(logs[:MAX_REFLOG]) - known)
+            batch_commit_presence(canonical,
+                                  [oid for name, oid in refs if name.startswith("refs/heads/") or name == "HEAD"]
+                                  + unknown, presence)
             findings = []
             for name, oid in refs:
                 exact = snapshot["verified"] and snapshot["refs"].get(name) == oid
                 if name.startswith("refs/heads/") or name == "HEAD":
-                    state = relation(canonical, snapshot["main"], oid, refs_cache, patch_equivalence)
+                    state = relation(canonical, snapshot["main"], oid, refs_cache, patch_equivalence, presence=presence)
                     backed = snapshot["verified"] and oid in tipset
                 elif name.startswith("refs/tags/"):
                     state = "tag_exact_remote" if exact else "tag_unverified_or_divergent"
@@ -963,13 +1002,9 @@ def doctor(result, canonical, *, remote="origin", branch="main", verify_remote=F
             row["ref_counts"] = counts
             # Reflogs can contain the only copy of a commit. Bounded scan;
             # missing/truncated coverage is never proof of safety.
-            logs = git(path, "reflog", "--all", "--format=%H", f"--max-count={MAX_REFLOG+1}").splitlines()
-            row["reflog_coverage_bounded"] = len(logs) > MAX_REFLOG
-            known = {f["oid"] for f in findings}
-            unknown = sorted(set(logs[:MAX_REFLOG]) - known)
             row["reflog_risk_oids"] = [
                 oid for oid in unknown if OID.fullmatch(oid)
-                and relation(canonical, snapshot["main"], oid, refs_cache) != "in_main"
+                and relation(canonical, snapshot["main"], oid, refs_cache, presence=presence) != "in_main"
             ]
             row["reflog_unmerged_or_unavailable"] = len(row["reflog_risk_oids"])
             if row["owner_keep_explicit"] or row["claim"] in ("primary", "recorded") or row["locked"] or row["git_operation_signals"] or row["mounts"]["direct_running"]:

@@ -52,6 +52,33 @@ class LaneTests(unittest.TestCase):
         return {"canonical": self.root, "copies": list(copies), "roots": list(roots),
                 "known_minimum": minimum, "owner": "fixture"}
 
+    def test_batch_commit_presence_matches_single_queries(self):
+        git(self.root, "tag", "-a", "test-tag", "-m", "tag", self.head)
+        tag = git(self.root, "rev-parse", "test-tag")
+        blob = git(self.root, "rev-parse", "HEAD:source.txt")
+        missing = "f" * len(self.head)
+        values = [self.head, tag, blob, missing, self.head]
+        expected = {oid: audit.exit_code(self.root, "cat-file", "-e", oid + "^{commit}") == 0
+                    for oid in values}
+        observed = {}
+        with patch.object(audit, "git", wraps=audit.git) as run:
+            audit.batch_commit_presence(self.root, values, observed)
+            audit.batch_commit_presence(self.root, values, observed)
+            self.assertEqual(run.call_count, 1)
+        self.assertEqual(observed, expected)
+        self.assertEqual(audit.relation(self.root, self.head, missing, {}, presence=observed),
+                         "object_unavailable_in_canonical")
+
+    def test_batch_commit_presence_rejects_incomplete_or_invalid_results(self):
+        for answer in ("", self.head + " blob\n", self.head + " commit\nextra\n"):
+            with self.subTest(answer=answer), patch.object(audit, "git", return_value=answer):
+                cache = {}
+                with self.assertRaises(ValueError):
+                    audit.batch_commit_presence(self.root, [self.head], cache)
+                self.assertEqual(cache, {})
+        with self.assertRaises(ValueError):
+            audit.batch_commit_presence(self.root, ["bad"], {})
+
     def test_budget_includes_primary_and_missing_claim(self):
         undeclared = audit.inventory(self.root)
         self.assertEqual(undeclared["capacity"], "unknown")

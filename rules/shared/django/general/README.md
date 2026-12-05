@@ -14,7 +14,7 @@ dependencies, or domain.
 
 **Nothing in this directory is copied anywhere.** There is no sibling Python
 repository keeping a `@rules` tree, so there is no sync and no drift gate — see
-`@rules/CLAUDE.md`.
+`@rules/AGENTS.md`.
 
 ## Read by task
 

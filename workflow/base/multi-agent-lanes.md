@@ -1,7 +1,7 @@
 ---
 title: Multi-agent worktree lifecycle
 status: current
-version: "1.6"
+version: "1.7"
 audience: agents, developers, maintainers
 last_reviewed: 2026-12-05
 ---
@@ -122,6 +122,28 @@ completed lab after preserving and verifying its artifact and receipts;
 this is not a license to delete unique data, branches or shared volumes.
 
 
+**Retire in qualified batches, not repeated full audits.** For each owner-scoped
+cohort, take one bounded fresh inventory of source identity, refs/reflogs,
+active claims, ignored evidence, all-state container mounts and relevant
+rollback/publisher pins. Rank by independently reclaimable space, checkout
+count and proof cost. Reuse common-store/ref evidence; use one bounded
+`git cat-file --batch-check` process for exact commit-object checks instead
+of spawning a process for every OID. Object existence is not ancestry,
+remote preservation or deletion authority. Missing or malformed results
+remain a hold. Keep expensive independent proof preparation bounded;
+serialize conflicting mutations, then recheck the exact target, claims,
+locks, processes, consumers and source identity immediately before each
+retirement. A held item must not stall a disjoint qualified cohort.
+
+Use one private machine-readable batch receipt (before, per-item evidence,
+after): exact identity, disposition/reason, preservation and restoration
+proof, counts, exclusive allocated bytes where provable, retained archive
+bytes, per-device free space and elapsed inventory/proof/apply/verify time.
+Compare equivalent cohorts and timing boundaries before claiming a speedup;
+do not equate an accelerated substep or a shared filesystem delta with
+end-to-end improvement. Prioritize actual retirement over repeated
+inventory-only reports, without weakening any retention gate.
+
 Before any retirement, inspect all local refs (not only HEAD), current
 remote reachability, staged/unstaged/untracked files, ignored data and
 build/signing/rollback receipts, processes/locks and the current owner.
@@ -134,8 +156,16 @@ after review and authorization; never use force. If populated submodules
 prevent ordinary removal, retain the checkout until the owner has
 verified recoverable submodule refs and private evidence, then use the
 approved source-preserving submodule reconciliation/deinitialization
-procedure and ordinary removal. Do not bypass the refusal. Independent-clone
-retirement is a separate reviewed operation. Irreversible data deletion
+procedure and ordinary removal. Do not bypass the refusal or alter shared submodule registration
+for other linked worktrees. Independent-clone retirement is a separate
+reviewed operation: keep nested Git sources denied by default. A dedicated,
+explicitly owner-authorized exact-source procedure may qualify an independent
+clone with Gitlinks only by restoring its original complete parent and
+initialized child object stores, refs/reflogs, reachable and originally
+unreachable objects, tracked/ignored files and symlink/mode evidence, verifying
+the restored identities and original uninitialized states. This is not a
+procedure for removing linked worktrees or permission to discard their
+shared object database. Irreversible data deletion
 requires explicit owner approval. A timer never removes source, refs,
 receipts or data.
 

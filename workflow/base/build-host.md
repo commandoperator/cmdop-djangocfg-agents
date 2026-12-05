@@ -231,6 +231,50 @@ image tags (a rollback tag per deploy, qa, pilot and experiment tags), 170 stopp
 - **Never** `docker system prune -a`, `docker volume prune`, another project's images, containers or volumes, a
   database volume, or anything a live or rollback container uses.
 
+## Fast, bounded retirement batches
+
+Reuse the [lane lifecycle](multi-agent-lanes.md#lifecycle-and-retirement)
+for source and claim evidence. Take one fresh inventory for a cohort, not
+one expensive full-host scan per candidate. Include stopped as well as
+running containers and exact image, volume, mount, builder and rollback
+identities. Rank eligible resources by likely exclusive bytes and proof
+cost, and group independent candidates by owning project and resource
+class. An ambiguous image, worktree or volume stays protected while other
+qualified work advances. Recheck the affected identities, usage and
+ownership immediately before each native removal; serialize conflicting
+operations under existing host/owner admission. Do not run parallel heavy
+scans or create new builds merely to benchmark cleanup.
+
+- Generated dependency/build trees: require the exact frozen source/lock,
+  retained artifacts and private receipts, and no current consumer or
+  unresolved mount. For allocated bytes, walk metadata once per cohort,
+  deduplicate by device/inode and account for external hardlinks. Trim
+  only proven generated paths, retaining unique files and package/build
+  evidence. Content-addressed cache duplicates require a complete retained
+  keeper, byte-level identity, unchanged exact paths and no active consumer;
+  a matching basename or shared hash index is not enough.
+- BuildKit: shared cache is a host-operator resource. An optional
+  owner-authorized retirement may target an exact cache ID on the approved
+  builder only after a fresh bounded inventory proves source/step ownership,
+  reclaimability, non-shared state, dependencies and no active build or
+  protected runtime/rollback use. Use the builder's native exact-ID filter,
+  one ID at a time, in dependency-safe leaf-first order. Recheck before
+  removal, verify absence and preserved runtime identities afterward.
+  Multiple IDs in one filter are not assumed supported. Shared/ambiguous
+  records stay protected. A zero-byte/no-op removal is not success.
+- Report actual work in one compact private receipt: inventory, candidates
+  and holds, exact before/after identities, preservation/recovery proof,
+  monotonic phase durations, retired counts, exclusive allocated bytes,
+  retained archives, tool-reported cache bytes and separately observed
+  filesystem deltas. Compare like-for-like full passes before claiming
+  throughput improvements. Concurrent writers and shared layers mean
+  logical reclaimable bytes are not necessarily physical savings.
+
+Do not add a global prune command, timer, daemon or application Docker
+socket to accelerate this procedure. Continue using the existing host
+retention policy, exact ordinary retirement commands and live service
+protections.
+
 ## What stays with the owner
 
 Exposing a port, widening the access policy, tokens, deploys, releases and
