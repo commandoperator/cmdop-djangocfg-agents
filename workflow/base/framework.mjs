@@ -12,18 +12,23 @@ const json = path => JSON.parse(readFileSync(path, 'utf8'));
 function stable(v) { if (typeof v !== 'string' || !STABLE.test(v)) throw new Error('unsupported release version'); return v; }
 export function compare(a,b) { const x=stable(a).split('.').map(Number),y=stable(b).split('.').map(Number); return (x[0]-y[0]) || (x[1]-y[1]) || (x[2]-y[2]); }
 
-export function pythonPin(path) {
+export function pythonPin(path, {retain=false}={}) {
   const text=readFileSync(path,'utf8');
   const versions=new Set();
+  let records=0;
   // uv's top-level [[package]] records, not dependency-name occurrences.
   for (const record of text.split(/^\[\[package\]\]\s*$/m).slice(1)) {
     const head=record.split(/^\[/m)[0];
     if (/^name\s*=\s*["']django-cfg["']\s*$/m.test(head)) {
       const v=head.match(/^version\s*=\s*["']([^"']+)["']\s*$/m)?.[1];
       versions.add(stable(v));
+      records++;
+      if (retain && !/^source\s*=\s*\{\s*registry\s*=\s*["']https:\/\/[^"']+["']\s*\}\s*$/m.test(head)) {
+        throw new Error('keep-python requires a locked HTTPS registry package, not local source');
+      }
     }
   }
-  if (versions.size>1) throw new Error('ambiguous django-cfg pins in uv.lock');
+  if (versions.size>1 || (retain && records!==1)) throw new Error('ambiguous or missing django-cfg pins in uv.lock');
   return [...versions][0] ?? null;
 }
 
@@ -66,10 +71,15 @@ export async function readRegistry(url) {
   return r.json();
 }
 
-export async function targets(pins, {read=readRegistry, keepNpm=false}={}) {
+export async function targets(pins, {read=readRegistry, keepNpm=false, keepPython=false}={}) {
   const names=[...new Set(pins.declarations.map(d=>d.name))].sort();
   const tasks=[];
-  if (pins.python) tasks.push((async()=>{
+  if (keepPython) {
+    if (!pins.py || !pins.python || pythonPin(join(pins.py,'uv.lock'),{retain:true})!==pins.python) {
+      throw new Error('keep-python requires an exact existing django-cfg registry lock');
+    }
+    tasks.push(Promise.resolve(['django-cfg',stable(pins.python)]));
+  } else if (pins.python) tasks.push((async()=>{
     const d=await read('https://pypi.org/pypi/django-cfg/json');
     if (d.info?.name?.toLowerCase().replaceAll('_','-')!=='django-cfg' || !d.urls?.some(f=>!f.yanked)) throw new Error('invalid or yanked Python release');
     return ['django-cfg',stable(d.info.version)];
@@ -229,7 +239,7 @@ export function alignNpm(pins,selected) {
 }
 
 export function verifyLocks(pins,selected) {
-  if (pins.python && pins.python!==selected['django-cfg']) throw new Error('uv.lock does not match selected django-cfg');
+  if ((pins.python || selected['django-cfg']) && pins.python!==selected['django-cfg']) throw new Error('uv.lock does not match selected django-cfg');
   for (const d of pins.declarations) if (d.version!==selected[d.name]) throw new Error('manifest does not match selected version: '+d.name);
   if (!pins.declarations.length) return;
   const text=readFileSync(join(pins.fe,'pnpm-lock.yaml'),'utf8');
@@ -257,7 +267,7 @@ export function verifyLocks(pins,selected) {
 }
 
 async function main() {
-  const {positionals:[cmd],values}=parseArgs({allowPositionals:true,options:{project:{type:'string',default:'.'},'py-dir':{type:'string',default:'.'},'fe-dir':{type:'string',default:'.'},'keep-npm':{type:'boolean'},plan:{type:'string'},'tool-version':{type:'string'}}});
+  const {positionals:[cmd],values}=parseArgs({allowPositionals:true,options:{project:{type:'string',default:'.'},'py-dir':{type:'string',default:'.'},'fe-dir':{type:'string',default:'.'},'keep-npm':{type:'boolean'},'keep-python':{type:'boolean'},plan:{type:'string'},'tool-version':{type:'string'}}});
   try {
     const pins=readPins(resolve(values.project),values['py-dir'],values['fe-dir']);
     if (cmd==='status') {
@@ -267,7 +277,8 @@ async function main() {
     if (cmd==='plan') {
       if (pins.py && !existsSync(join(pins.py,'uv.lock'))) throw new Error('configured Python lock is missing; use a full checkout or set PY_DIR empty');
       if (pins.fe && !existsSync(join(pins.fe,'package.json'))) throw new Error('configured frontend manifest is missing; use a full checkout or set FE_DIR empty');
-      const selected=await targets(pins,{keepNpm:values['keep-npm']});validatePlan(pins,selected);
+      const selected=await targets(pins,{keepNpm:values['keep-npm'],keepPython:values['keep-python']});validatePlan(pins,selected);
+      if(values['keep-python']) console.error('framework: retaining exact locked django-cfg '+selected['django-cfg']+'; installed verification remains required');
       const evidence=await admitPublication(pins,selected,{keepNpm:values['keep-npm']});
       if(evidence.length) console.error('framework: first-party publication eligible '+JSON.stringify(evidence));
       console.log(JSON.stringify(selected));return; }

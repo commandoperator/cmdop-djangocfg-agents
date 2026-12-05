@@ -147,6 +147,27 @@ an implicit install, clears `node_modules` and hangs. Give the inner generator a
 time limit. Keep the generator's type-check and the frozen dependency and
 integrity checks; the flags only stop the implicit install.
 
+## Independent package-family updates
+
+Normally `make update` selects the latest eligible versions of both
+families. If one first-party family is intentionally held by its owning
+plan while the other is independently admitted, use
+`make update DJANGOCFG_PY=keep` (retain exact locked Python) or the
+existing `make update DJANGOCFG_NPM=keep` (retain npm).
+Record the retained family/version and reason in the owning plan.
+Keep the real Python/frontend directories and runtime mapping. Do not
+pretend a family is absent to avoid its checks.
+
+The keep-Python mode requires one unambiguous existing registry-backed
+django-cfg lock record. It does not select a newer PyPI release, run a
+Python solver, or rewrite the Python lock. The changed npm family still
+undergoes its complete synchronized registry, age and integrity checks.
+Both families remain in the plan and post-lock/runtime verification;
+the same owned no-cache build, frozen install and installed-version
+gates apply. This is not a downgrade, a local-source exemption, a new
+deployment or feature approval. Ordinary status still reports latest
+versions, including the intentionally held family.
+
 ## First-party package publication admission
 
 For the independently published Django-CFG PyPI and synchronized

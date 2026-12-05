@@ -173,3 +173,74 @@ test('exact artifact HEAD permits npm binary responses without length, not missi
   await assert.rejects(artifactReachable(url,{fetchImpl:response(200,{'Content-Type':'application/octet-stream','Content-Length':'0'})}),/unavailable/);
   await assert.rejects(artifactReachable(url,{fetchImpl:response(200,{'Content-Type':'text/html'})}),/unavailable/);
 });
+
+test('keep-python retains the exact registry-backed lock without reading PyPI',async t=>{
+  const f=fixture(t);
+  const pins=f.pins();
+  const selected=await targets(pins,{keepPython:true,read:async url=>{
+    assert.ok(url.startsWith('https://registry.npmjs.org/'),url);
+    return registry(url);
+  }});
+  assert.equal(selected['django-cfg'],'2.4.138');
+  assert.equal(selected[core],'2.1.678');
+  assert.equal(selected[widget],'0.1.39');
+  assert.equal(Object.keys(selected).length,13);
+  const lock=join(f.py,'uv.lock');
+  const before=readFileSync(lock,'utf8');
+  for(const invalid of [
+    before.replace('source = { registry = "https://pypi.org/simple" }','source = { editable = "../django-cfg" }'),
+    before+'\n[[package]]\nname = "django-cfg"\nversion = "2.4.138"\nsource = { registry = "https://pypi.org/simple" }\n',
+    before.replace('\nname = "django-cfg"\n','\nname = "unrelated"\n'),
+  ]){
+    writeFileSync(lock,invalid);
+    await assert.rejects(targets(f.pins(),{keepPython:true,read:registry}),/keep-python|ambiguous or missing/);
+  }
+  writeFileSync(lock,before);
+  await assert.rejects(targets(readPins(f.root,'','frontend'),{keepPython:true,read:registry}),/keep-python/);
+  writeFileSync(lock,before.replace('\nname = "django-cfg"\n','\nname = "unrelated"\n'));
+  assert.throws(()=>verifyLocks(f.pins(),selected),/uv.lock/);
+});
+
+test('Makefile keep-Python skips uv entirely and retains its full lock while qualifying npm',t=>{
+  const f=fixture(t,'2.4.157','2.1.684');
+  const base=fileURLToPath(new URL('.',import.meta.url));
+  mkdirSync(join(f.root,'@workflow'));
+  symlinkSync(base,join(f.root,'@workflow/base'),'dir');
+  const mock=join(f.root,'registry.mjs');
+  const calls=join(f.root,'registry-calls.jsonl');
+  writeFileSync(mock,`
+    import {appendFileSync} from 'node:fs';
+    globalThis.fetch=async (url,opts={})=>{
+      appendFileSync(${JSON.stringify(calls)},JSON.stringify({url,method:opts.method||'GET'})+'\\n');
+      if(!url.startsWith('https://registry.npmjs.org/')) throw Error('unexpected PyPI lookup');
+      if(opts.method==='HEAD') return new Response(null,{status:200,headers:{'Content-Type':'application/octet-stream'}});
+      const [name,suffix]=url.slice('https://registry.npmjs.org/'.length).split('/').map(decodeURIComponent);
+      const version=name.endsWith('widget-data')?'0.1.39':'2.1.689';
+      const doc={name,version,dist:{integrity:'sha512-'+Buffer.alloc(64,1).toString('base64'),tarball:'https://registry.npmjs.org/'+encodeURIComponent(name)+'/-/fixture.tgz'}};
+      if(suffix==='latest'||suffix===version) return new Response(JSON.stringify(doc));
+      if(suffix) throw Error('unexpected exact version');
+      return new Response(JSON.stringify({name,time:{[version]:new Date(Date.now()-3600000).toISOString()},versions:{[version]:doc}}));
+    };
+  `);
+  const fakePnpm=join(f.root,'pnpm.mjs');
+  writeFileSync(fakePnpm,`
+    import {readFileSync,writeFileSync} from 'node:fs';
+    if(process.argv[2]==='--version')console.log('12.18.0');
+    else if(process.argv[2]==='install')writeFileSync('pnpm-lock.yaml',readFileSync('pnpm-lock.yaml','utf8').replaceAll('2.1.684','2.1.689').replaceAll('0.1.30','0.1.39'));
+    else process.exit(2);
+  `);
+  writeFileSync(join(f.root,'Makefile'),'PY_DIR=django\nFE_DIR=frontend\nUV=false\nPNPM='+process.execPath+' '+fakePnpm+'\ninclude @workflow/base/custom-template/Makefile.practice\n');
+  const before=readFileSync(join(f.py,'uv.lock'),'utf8');
+  const options={cwd:f.root,encoding:'utf8',env:{...process.env,NODE_OPTIONS:'--import '+mock}};
+  const args=['-s','update-locks','NODE='+process.execPath,'DJANGOCFG_PY=keep'];
+  assert.match(execFileSync('make',args,options),/lock versions verified/);
+  assert.equal(readFileSync(join(f.py,'uv.lock'),'utf8'),before);
+  assert.equal(f.pins().python,'2.4.157');
+  assert.ok(f.pins().declarations.filter(d=>d.name!==widget).every(d=>d.version==='2.1.689'));
+  const observed=readFileSync(calls,'utf8').trim().split('\n').map(JSON.parse);
+  assert.ok(observed.every(row=>row.url.startsWith('https://registry.npmjs.org/')));
+  assert.equal(observed.filter(row=>row.method==='HEAD').length,12);
+  assert.match(execFileSync('make',args,options),/no solver changes/);
+  assert.throws(()=>execFileSync('make',[...args,'DJANGOCFG_PY=wrong'],options),e=>e.status!==0&&e.stdout.includes('must be latest or keep'));
+  assert.equal(readFileSync(join(f.py,'uv.lock'),'utf8'),before);
+});

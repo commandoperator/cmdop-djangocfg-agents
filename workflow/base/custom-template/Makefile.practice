@@ -22,6 +22,7 @@
 # PY_DIR        where pyproject.toml lives (empty: no Python part)
 # FE_DIR        where the frontend workspace's package.json lives (empty: no frontend)
 # UV            how uv runs: host uv, or a container command (`docker compose run --rm api uv`)
+# DJANGOCFG_PY latest: align published Python; keep: retain the exact existing registry lock (no uv solver)
 # DJANGOCFG_NPM latest: align published core and independent package versions; keep: preserve explicit npm pins
 # PNPM         pinned pnpm command on the build host (or a project-specific container command)
 # FRAMEWORK_RUNTIME path to the explicit development Compose mapping (see framework-updates.md).
@@ -37,6 +38,7 @@ DEV_IMAGE     ?=
 PY_DIR        ?= .
 FE_DIR        ?= .
 UV            ?= uv
+DJANGOCFG_PY ?= latest
 DJANGOCFG_NPM ?= latest
 PNPM          ?= pnpm
 FRAMEWORK_RUNTIME ?= @workflow/custom/framework-runtime.json
@@ -120,16 +122,17 @@ update: practice-update  ## take practice, published framework locks, rebuild an
 
 update-locks:  ## align only the declared framework packages with a verified registry snapshot
 	@[ -n "$(NODE)" ] || { echo "update: no node and no DEV_IMAGE"; exit 1; }; \
-	P=$$($(FRAMEWORK) plan $(if $(filter keep,$(DJANGOCFG_NPM)),--keep-npm)) || exit 1; \
+	case "$(DJANGOCFG_PY)" in latest|keep) ;; *) echo "update: DJANGOCFG_PY must be latest or keep"; exit 1;; esac; \
+	P=$$($(FRAMEWORK) plan $(if $(filter keep,$(DJANGOCFG_NPM)),--keep-npm) $(if $(filter keep,$(DJANGOCFG_PY)),--keep-python)) || exit 1; \
 	[ -n "$$P" ] || { echo "update: framework plan produced no output"; exit 1; }; \
 	if $(FRAMEWORK) verify-locks --plan "$$P" >/dev/null 2>&1; then \
 		echo "framework: locks already match the published target; no solver changes"; exit 0; fi; \
 	V=$$($(FRAMEWORK) python-target --plan "$$P") || exit 1; \
-	if [ -n "$$V" ]; then (cd "$(PY_DIR)" && $(UV) --version) >/dev/null || { echo "update: configure UV before changing locks"; exit 1; }; fi; \
+	if [ -n "$$V" ] && [ "$(DJANGOCFG_PY)" = latest ]; then (cd "$(PY_DIR)" && $(UV) --version) >/dev/null || { echo "update: configure UV before changing locks"; exit 1; }; fi; \
 	if [ -n "$(FE_DIR)" ] && [ "$(DJANGOCFG_NPM)" = latest ] && [ -f "$(FE_DIR)/package.json" ]; then \
 		N=$$(cd "$(FE_DIR)" && $(PNPM) --version) || { echo "update: configure PNPM before changing locks"; exit 1; }; \
 		$(FRAMEWORK) check-pnpm-version --tool-version "$$N" || exit 1; fi; \
-	if [ -n "$$V" ]; then echo "update: django-cfg $$V (PyPI; practice pin is advisory)"; (cd "$(PY_DIR)" && $(UV) lock --refresh-package django-cfg --upgrade-package "django-cfg==$$V") || exit 1; fi; \
+	if [ -n "$$V" ] && [ "$(DJANGOCFG_PY)" = latest ]; then echo "update: django-cfg $$V (PyPI; practice pin is advisory)"; (cd "$(PY_DIR)" && $(UV) lock --refresh-package django-cfg --upgrade-package "django-cfg==$$V") || exit 1; fi; \
 	if [ -n "$(FE_DIR)" ] && [ "$(DJANGOCFG_NPM)" = latest ] && [ -f "$(FE_DIR)/package.json" ]; then \
 		$(FRAMEWORK) align-npm --plan "$$P" && (cd "$(FE_DIR)" && $(PNPM) install --lockfile-only --ignore-scripts --no-frozen-lockfile) || exit 1; fi; \
 	$(FRAMEWORK) verify-locks --plan "$$P"

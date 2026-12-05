@@ -1,5 +1,5 @@
 {
-  "version": "3.4.88",
+  "version": "3.4.89",
   "django_cfg": "2.4.158",
   "framework_releases": [
     "npm-v0.1.70",
@@ -43,7 +43,7 @@
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
-    "base/custom-template/Makefile.practice": "e79ea8ffcbcc2145bbc370e71ec9d138979c49e4a30574c132635f8893fa7026",
+    "base/custom-template/Makefile.practice": "3f9ac4a52fb37e8f36b92cb5539b75765b6bd15c0c67e9199f2adfe06663a46e",
     "base/custom-template/README.md": "b27bcf15edf34147c297ab374ba805632945d26a55f18efb7098ea8fb572eae1",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
     "base/custom-template/design/README.md": "18cdd59c308df13abea57bd9665368e00a31f7fe27ab6f82190170d3ad20b25d",
@@ -109,9 +109,9 @@
     "base/external-service-usage-alerts.md": "4a0e20e3601d6919cece545f99a884729b512885fa1fda73894eb39836893883",
     "base/framework-images.py": "7f112239496a0f01048290a61cb12b3eb5d718b76724d6ee379a36923e59fd28",
     "base/framework-images.test.py": "3280ebb0fcf13abe1c66163f6a213d59af2020782c4c7e32d5536532eb55eda6",
-    "base/framework-updates.md": "3694d4eaa635bf4c2e75c24b70847a085966ce128a3d3a46a6a4e6b998d29a1d",
-    "base/framework.mjs": "638a35d252c342ae3bdc97e4bfba3ee20672cfb31ebaffcd4f745dd27ff6ff74",
-    "base/framework.test.mjs": "4ba6dd4456db01762c7c850941618790fb905a14487baa5f5d422cf37d954b2d",
+    "base/framework-updates.md": "b8ba11130043144055f57b286eb74b0ca4bf07d69058f46d6899d03c679cf4e0",
+    "base/framework.mjs": "44fc9f12a20274963982991b0c9d10f37aa3269d3256c9d8ed9a8119d61d21ea",
+    "base/framework.test.mjs": "b3a79adcd2fda550d3ecfc27a6cf505c4ece748115376d9159820716989c1c08",
     "base/githooks/install.sh": "ff3f4b29eeb45ce3e6c2e215285ba1582ad5701b14c3eeaefadbb0e847c3d453",
     "base/githooks/pre-commit": "788d500a45e76c2ca58c590217f7530feec2567047d49defdb06f941803d25e1",
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
