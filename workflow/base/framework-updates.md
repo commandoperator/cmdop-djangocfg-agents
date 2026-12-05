@@ -1,7 +1,7 @@
 ---
 title: Framework updates and change requests
 status: current
-version: "1.1"
+version: "1.2"
 audience: django, frontend, agents, maintainers
 last_reviewed: 2026-12-01
 ---
@@ -253,6 +253,38 @@ service's `python_packages` verification field. The lock, not a hardcoded
 SDK version or a floating latest, determines the expected version. Rebuilding the image alone is not an upgrade when old volumes
 mask its dependencies. `FRAMEWORK_RUNTIME=none` is an explicit opt-out for a
 non-Docker project only and prints `SKIPPED`, not a container verification.
+
+## Check installed drift without another rebuild
+
+Use `make update-runtime-check` in the existing authorized development
+mapping during ordinary review, before assuming the locked framework
+is already installed. It uses the same Python/Node version and module
+location checks as the updater, but does not build, create, start,
+stop, refresh or pull anything. It executes only the installed
+metadata probes in the selected already-running instances, checks all
+observed replicas, and rechecks their immutable container/image IDs,
+start times and Compose scope after observation. It hashes the declared
+mapping, uv/pnpm locks and frontend member manifests before and after
+the read. The receipt contains versions, package names, service/instance
+identity, UTC observation time and input hashes, not expanded config,
+credentials or logs. Keep it in the existing private plan/evidence.
+
+- `MATCH` / exit 0: all selected running checks match the local pins.
+- `DRIFT` / exit 1: at least one verified installed distribution or
+  package location differs. Reconcile the owning dependency update.
+- `PARTIAL` / exit 2: image-only services were intentionally not
+  probed. No new temporary container is started just to get a green.
+- `UNKNOWN` / exit 2: unavailable or changing scope, incomplete
+  observation, lock/config mismatch or failed metadata read.
+- `NOT_APPLICABLE` / exit 2: explicitly configured non-Docker project.
+
+No stage acceptance, registry latest readback, source compatibility,
+migration or mounted-data backup guarantee follows from this snapshot.
+Concurrent external dependency writers remain outside this observational
+check; retain the existing ownership/update lock for an actual refresh.
+A nonzero result needs review, not an automatic rebuild, restart or
+extra timer. Use the existing hourly/daily review only where a Docker
+runtime is actually in scope.
 
 ## Active and intentionally stopped development stages
 

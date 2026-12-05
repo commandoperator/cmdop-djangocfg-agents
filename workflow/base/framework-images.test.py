@@ -266,4 +266,98 @@ version = "1.1.6"
             self.assertNotEqual(subprocess.run(args,env={**env,"PYTHONPATH":str(shadow)+os.pathsep+d},capture_output=True).returncode,0)
 
 
+    def probe_reader(self, *, drift=False, changed=False, unavailable=False):
+        counters={}
+        ids={"api":["a"*64,"b"*64],"site":["c"*64]}
+        by_id={ident:service for service,items in ids.items() for ident in items}
+        def read(cmd):
+            self.calls.append(cmd)
+            if cmd[:2]==["docker","compose"]:
+                self.assertIn("ps",cmd)
+                service=cmd[-1]
+                return "\n".join(ids[service])
+            if cmd[:2]==["docker","inspect"]:
+                rows=[]
+                for ident in cmd[4:]:
+                    service=by_id[ident]
+                    n=counters.get(ident,0)
+                    counters[ident]=n+1
+                    started="2026-12-05T02:00:00Z" if not changed or n==0 else "2026-12-05T02:01:00Z"
+                    rows.append("\t".join(map(json.dumps,(ident,"sha256:"+"d"*64,"running",started,"fixture-dev",service))))
+                return "\n".join(rows)
+            if cmd[:2]==["docker","exec"]:
+                if unavailable:raise subprocess.CalledProcessError(1,cmd)
+                ident=cmd[2]
+                if by_id[ident]=="api":
+                    return json.dumps([{"package":"django-cfg","expected":self.python,
+                        "actual":"2.4.139" if drift and ident=="b"*64 else self.python,
+                        "status":"DRIFT" if drift and ident=="b"*64 else "MATCH"}])
+                return json.dumps([{"member":p,"package":n,"expected":v,"actual":v,"status":"MATCH"} for p,n,v in self.npm])
+            self.fail("unexpected command "+repr(cmd))
+        return read
+
+    def test_drift_check_all_running_replicas_no_mutation(self):
+        report=f.check_running_stages(self.mapping,lambda _:(self.config,self.running),
+            self.python,self.npm,self.probe_reader(drift=True))
+        self.assertEqual(report["status"],"DRIFT")
+        self.assertFalse(report["mutation"])
+        self.assertFalse(report["stage_acceptance"])
+        self.assertEqual(len(report["services"][0]["containers"]),2)
+        self.assertEqual(report["services"][0]["containers"][1]["packages"][0]["actual"],"2.4.139")
+        self.assertEqual(sum(c[:2]==["docker","exec"] for c in self.calls),3)
+        self.assertTrue(all(c[1] in ("compose","inspect","exec") for c in self.calls))
+
+    def test_drift_check_restart_or_missing_probe_is_unknown(self):
+        for kwargs in ({"changed":True},{"unavailable":True}):
+            result=f.check_running_stages(self.mapping,lambda _:(self.config,self.running),
+                self.python,self.npm,self.probe_reader(**kwargs))
+            self.assertEqual(result["status"],"UNKNOWN")
+            self.assertTrue(all(r["status"]=="UNKNOWN" and not r["containers"] for r in result["services"]))
+
+    def test_drift_check_stopped_stage_not_probed_or_green(self):
+        doc, configs = self.split_stages()
+        report=f.check_running_stages(doc,lambda m:configs[m["compose"][3]], self.python,self.npm,self.probe_reader())
+        self.assertEqual(report["status"],"PARTIAL")
+        self.assertEqual({r["service"]:r["status"] for r in report["services"]},{"site":"MATCH","api":"NOT_CHECKED"})
+        self.assertEqual(sum(c[:2]==["docker","exec"] for c in self.calls),1)
+        self.assertTrue(all("fixture-integration" not in c for c in self.calls))
+
+    def test_invalid_probe_results_are_not_green(self):
+        expected=[{"package":"django-cfg","expected":self.python}]
+        for row in (
+            {"package":"django-cfg","expected":self.python,"actual":"2.4.139","status":"MATCH"},
+            {"package":"django-cfg","expected":self.python,"actual":"private metadata","status":"DRIFT"},
+            {"package":"django-cfg","expected":self.python,"actual":self.python,"status":"MATCH","other":"private"},
+        ):
+            with self.subTest(row=row["status"]),self.assertRaises(ValueError):
+                f.validated_probe(json.dumps([row]),expected)
+
+    def test_python_report_actual_metadata_drift_and_missing(self):
+        import os,sys
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); cfg=root/"django_cfg-2.4.150.dist-info"; cfg.mkdir()
+            (cfg/"METADATA").write_text("Name: django-cfg\nVersion: 2.4.150\n")
+            args=[sys.executable,"-B","-c",f.PY_CHECK,"2.4.156",json.dumps({"openrouter":"1.3.244"}),"--report"]
+            rows=json.loads(subprocess.check_output(args,env={**os.environ,"PYTHONPATH":d},text=True))
+            self.assertEqual(rows[0],{"package":"django-cfg","expected":"2.4.156","actual":"2.4.150","status":"DRIFT"})
+            self.assertEqual(rows[1]["status"],"DRIFT")
+
+
+    def test_observation_hashes_declared_mapping_locks_and_member_manifests(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            (root/"django").mkdir()
+            (root/"frontend/apps/site").mkdir(parents=True)
+            config=root/"mapping.json"
+            files={config:"{}",root/"django/uv.lock":"lock",
+                root/"frontend/package.json":"{}",
+                root/"frontend/apps/site/package.json":"{}",
+                root/"frontend/pnpm-lock.yaml":"lock"}
+            for path,content in files.items():path.write_text(content)
+            before=f.observation_inputs(root,config,"django","frontend")
+            self.assertEqual(set(before),{str(path.relative_to(root)) for path in files})
+            (root/"frontend/apps/site/package.json").write_text('{"version":"1.0.1"}')
+            self.assertNotEqual(before,f.observation_inputs(root,config,"django","frontend"))
+
+
 if __name__=='__main__':unittest.main()

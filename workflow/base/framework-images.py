@@ -8,6 +8,8 @@ Inactive stages get immutable image-only checks; they are never implicitly start
 from __future__ import annotations
 
 import argparse
+import hashlib
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
@@ -32,6 +34,26 @@ def read_json(path):
     return json.loads(path.read_text())
 
 
+def frontend_manifests(frontend):
+    paths = [frontend / "package.json"]
+    for group in ("apps", "packages", "widgets"):
+        paths.extend(sorted((frontend / group).glob("*/package.json")))
+    return [p for p in paths if not any(part.startswith((".", "@")) for part in p.relative_to(frontend).parts)]
+
+
+def observation_inputs(root, config, py_dir, fe_dir):
+    """Hash the exact declared inputs without retaining their content."""
+    paths = [config]
+    if py_dir:
+        paths.append(root / py_dir / "uv.lock")
+    if fe_dir:
+        frontend = root / fe_dir
+        paths.extend(frontend_manifests(frontend))
+        if (frontend / "pnpm-lock.yaml").is_file():
+            paths.append(frontend / "pnpm-lock.yaml")
+    return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+
+
 def expected_pins(root, py_dir, fe_dir, *, check_lock=True):
     python = None
     if py_dir:
@@ -45,12 +67,7 @@ def expected_pins(root, py_dir, fe_dir, *, check_lock=True):
     if fe_dir:
         frontend = root / fe_dir
         require((frontend / "package.json").is_file(), "configured frontend manifest missing")
-        paths = [frontend / "package.json"]
-        for group in ("apps", "packages", "widgets"):
-            paths.extend(sorted((frontend / group).glob("*/package.json")))
-        for path in paths:
-            if any(part.startswith((".", "@")) for part in path.relative_to(frontend).parts):
-                continue
+        for path in frontend_manifests(frontend):
             doc = read_json(path)
             for section in GROUPS:
                 for name, spec in doc.get(section, {}).items():
@@ -228,36 +245,64 @@ def validate(mapping, config, running, python, npm, *, require_coverage=True):
     return compose
 
 
-PY_CHECK = """import importlib.metadata as m, json, sys
+PY_CHECK = """import importlib.metadata as m, json, sys, re
 from pathlib import Path
 from importlib.util import find_spec
 expected={'django-cfg':sys.argv[1]}
-if len(sys.argv)>2: expected.update(json.loads(sys.argv[2]))
+args=sys.argv[2:]
+report='--report' in args
+args=[a for a in args if a!='--report']
+if args: expected.update(json.loads(args[0]))
+rows=[]
 for name,want in expected.items():
- d=m.distribution(name)
- if d.version!=want or json.loads(d.read_text('direct_url.json') or '{}').get('dir_info',{}).get('editable'):
-    raise SystemExit('installed '+name+' differs from the published lock')
- if name=='openrouter':
-    spec=find_spec('openrouter')
-    installed=Path(d.locate_file('openrouter')).resolve()
-    if not spec or not spec.origin or not Path(spec.origin).resolve().is_relative_to(installed):
-       raise SystemExit('native OpenRouter SDK is shadowed or missing')
- print(name,d.version)
+ actual=None
+ state='MATCH'
+ try:
+    d=m.distribution(name)
+    actual=d.version if re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+',d.version) else None
+    if d.version!=want or json.loads(d.read_text('direct_url.json') or '{}').get('dir_info',{}).get('editable'):
+       state='DRIFT'
+    elif name=='openrouter':
+       spec=find_spec('openrouter')
+       installed=Path(d.locate_file('openrouter')).resolve()
+       if not spec or not spec.origin or not Path(spec.origin).resolve().is_relative_to(installed):
+          state='DRIFT'
+ except m.PackageNotFoundError:
+    state='DRIFT'
+ except Exception:
+    state='UNKNOWN'
+ if report:
+    rows.append({'package':name,'expected':want,'actual':actual,'status':state})
+ elif state!='MATCH':
+    raise SystemExit('installed '+name+' differs from the published lock or cannot be verified')
+ else:
+    print(name,actual)
+if report: print(json.dumps(rows,sort_keys=True))
 """
 NODE_CHECK = """const fs=require('node:fs'), path=require('node:path');
 const root=path.resolve(process.argv[1]), rows=JSON.parse(process.argv[2]);
+const report=process.argv[3]==='--report', result=[];
 for(const [rel,name,want] of rows){
- const manifest=path.resolve(root,rel);
- if(!manifest.startsWith(root+path.sep)||!fs.existsSync(manifest)) throw Error('missing member '+rel);
- let dir=path.dirname(manifest),found;
- while(dir===root||dir.startsWith(root+path.sep)){
-  const file=path.join(dir,'node_modules',name,'package.json');
-  if(fs.existsSync(file)){const actual=fs.realpathSync(file);if(!actual.startsWith(root+path.sep)||!actual.includes(path.sep+'node_modules'+path.sep))throw Error('local package link: '+name);found=JSON.parse(fs.readFileSync(file,'utf8'));break;}
-  if(dir===root)break;dir=path.dirname(dir);
- }
- if(found?.name!==name||found?.version!==want)throw Error(rel+' '+name+': installed version does not match lock');
- console.log(rel+' '+name+' '+want);
+ let state='MATCH', actual=null;
+ try{
+  const manifest=path.resolve(root,rel);
+  if(!manifest.startsWith(root+path.sep)||!fs.existsSync(manifest)) {state='UNKNOWN';}
+  else {
+   let dir=path.dirname(manifest),found;
+   while(dir===root||dir.startsWith(root+path.sep)){
+    const file=path.join(dir,'node_modules',name,'package.json');
+    if(fs.existsSync(file)){const resolved=fs.realpathSync(file);if(!resolved.startsWith(root+path.sep)||!resolved.includes(path.sep+'node_modules'+path.sep)){state='DRIFT';break;}found=JSON.parse(fs.readFileSync(file,'utf8'));break;}
+    if(dir===root)break;dir=path.dirname(dir);
+   }
+   if(typeof found?.version==='string'&&/^[0-9]+[.][0-9]+[.][0-9]+$/.test(found.version))actual=found.version;
+   if(found?.name!==name||found?.version!==want)state='DRIFT';
+  }
+ }catch(_){state='UNKNOWN';}
+ if(report)result.push({member:rel,package:name,expected:want,actual,status:state});
+ else if(state!=='MATCH')throw Error(rel+' '+name+': installed version does not match lock');
+ else console.log(rel+' '+name+' '+want);
 }
+if(report)console.log(JSON.stringify(result));
 """
 
 
@@ -288,6 +333,23 @@ def guard_dependency_consumers(mapping, config, read, *, allow_selected):
             if physical.intersection(used):
                 require(allow_selected and project == config["name"] and service in mapping["restart"],
                         "a running container outside the refresh claim uses a dependency volume")
+
+
+def verification_probes(check, python, npm, automatic_python, locked_python, *, report=False):
+    """Same distribution/link verification used for update and observation."""
+    if "python" in check:
+        extra = {**automatic_python, **{n: locked_python[n] for n in check.get("python_packages", [])}}
+        if "openrouter" in extra and "jsonpath-python" in locked_python:
+            extra["jsonpath-python"] = locked_python["jsonpath-python"]
+        expected = [{"package":name,"expected":version} for name,version in {"django-cfg":python, **extra}.items()]
+        args = ["-c", PY_CHECK, python, *([json.dumps(extra, sort_keys=True)] if extra else [])]
+        if report:
+            args = ["-B", *args, "--report"]
+        yield check["python"], args, expected
+    if "frontend" in check:
+        rows = [r for r in npm if r[0] in check.get("members", [p for p, _, _ in npm])]
+        expected = [{"member":p,"package":n,"expected":v} for p,n,v in rows]
+        yield "node", ["-e", NODE_CHECK, check["frontend"], json.dumps(rows), *(["--report"] if report else [])], expected
 
 
 def execute(mapping, config, running, python, npm, run, *, preflight=False,
@@ -328,15 +390,8 @@ def execute(mapping, config, running, python, npm, run, *, preflight=False,
                         "--entrypoint", program, image_ids[service]]
             return [*compose, "exec", "-T", service, program]
 
-        if "python" in check:
-            extra = {**automatic_python, **{n: locked_python[n] for n in check.get("python_packages", [])}}
-            if "openrouter" in extra and "jsonpath-python" in locked_python:
-                extra["jsonpath-python"] = locked_python["jsonpath-python"]
-            run([*command(check["python"]), "-c", PY_CHECK, python,
-                 *([json.dumps(extra, sort_keys=True)] if extra else [])])
-        if "frontend" in check:
-            rows = [r for r in npm if r[0] in check.get("members", [p for p, _, _ in npm])]
-            run([*command("node"), "-e", NODE_CHECK, check["frontend"], json.dumps(rows)])
+        for program, args, _ in verification_probes(check, python, npm, automatic_python, locked_python):
+            run([*command(program), *args])
         if service in inactive:
             print(f"framework: {service} IMAGE_ONLY_VERIFIED {image_ids[service]}; runtime and mounted dependency acceptance pending, stage not started")
 
@@ -378,9 +433,8 @@ def stage_mappings(document):
     return result
 
 
-def execute_stages(document, load, python, npm, run, *, preflight=False,
-                   automatic_python=None, locked_python=None, inspect_image=None,
-                   guard_mounts=None):
+def prepare_stages(document, load, python, npm, *, preflight=False,
+                   locked_python=None, guard_mounts=None):
     stages = stage_mappings(document)
     prepared = []
     projects = set()
@@ -408,6 +462,14 @@ def execute_stages(document, load, python, npm, run, *, preflight=False,
         prepared.append((stage, mapping, config, running))
     require(not python or python_covered, "missing installed Python verification across development stages")
     require(set(npm) == npm_covered, "missing installed frontend verification across development stages")
+    return prepared
+
+
+def execute_stages(document, load, python, npm, run, *, preflight=False,
+                   automatic_python=None, locked_python=None, inspect_image=None,
+                   guard_mounts=None):
+    prepared = prepare_stages(document, load, python, npm, preflight=preflight,
+                              locked_python=locked_python, guard_mounts=guard_mounts)
     # All stage contracts are checked before the first build or stop.
     # Inactive-only verification first; a broken baked image must not
     # unnecessarily interrupt the active Story stage.
@@ -424,9 +486,117 @@ def execute_stages(document, load, python, npm, run, *, preflight=False,
                 locked_python=locked_python, inspect_image=inspect_image, guard_mounts=guard_mounts)
 
 
+def running_service_snapshot(mapping, config, service, read):
+    """Pin every selected running instance to its identity/start/image.
+
+    No config/env/log reads. A missing or transitioning instance means
+    unknown, not an inactive stage or permission to start a replacement.
+    """
+    ids = read([*mapping["compose"], "ps", "-q", "--status", "running", service]).split()
+    require(1 <= len(ids) <= 64 and len(set(ids)) == len(ids)
+            and all(re.fullmatch(r"[0-9a-f]{12,64}", ident) for ident in ids),
+            "running container identity unavailable")
+    fmt = ('{{json .Id}}\t{{json .Image}}\t{{json .State.Status}}\t'
+           '{{json .State.StartedAt}}\t{{json (index .Config.Labels "com.docker.compose.project")}}\t'
+           '{{json (index .Config.Labels "com.docker.compose.service")}}')
+    observed = read(["docker", "inspect", "--format", fmt, *ids]).splitlines()
+    require(len(observed) == len(ids), "incomplete container identity readback")
+    rows = []
+    for line in observed:
+        ident, image, state, started, project, label = map(json.loads, line.split("\t"))
+        require(isinstance(ident,str) and re.fullmatch(r"[0-9a-f]{64}",ident)
+                and sum(ident.startswith(v) for v in ids)==1
+                and IMAGE_ID.fullmatch(image) and state=="running"
+                and isinstance(started,str) and re.fullmatch(r"[0-9TZ:.+-]{10,40}",started)
+                and project==config["name"] and label==service,
+                "running container state or scope changed")
+        rows.append({"id":ident,"image":image,"started_at":started})
+    require(len({row["id"] for row in rows}) == len(ids), "duplicate running container identity")
+    return sorted(rows,key=lambda row:row["id"])
+
+
+def validated_probe(raw, expected):
+    """Accept only the exact requested result inventory and safe versions."""
+    require(len(raw) <= 128*1024, "oversized runtime verification output")
+    rows = json.loads(raw)
+    require(isinstance(rows,list) and len(rows)==len(expected), "incomplete runtime verification result")
+    unmatched = list(expected)
+    output = []
+    for row in rows:
+        require(isinstance(row,dict) and set(row) <= {"package","member","expected","actual","status"},
+                "invalid runtime verification result")
+        key = {k:row[k] for k in ("package","member","expected") if k in row}
+        require(key in unmatched and row.get("status") in ("MATCH","DRIFT","UNKNOWN"),
+                "unexpected runtime verification package")
+        actual = row.get("actual")
+        require(actual is None or isinstance(actual,str) and STABLE.fullmatch(actual),
+                "invalid runtime verification version")
+        require(row["status"]!="MATCH" or actual==key["expected"], "inconsistent runtime verification status")
+        unmatched.remove(key)
+        output.append({**key,"actual":actual,"status":row["status"]})
+    return output
+
+
+def check_running_stages(document, load, python, npm, read, *, automatic_python=None, locked_python=None):
+    """Read-only installed drift receipt. Never builds or starts a container.
+
+    Image-only mappings remain NOT_CHECKED; they do not contribute a
+    green runtime verdict. Reconcile stage/container state after probing.
+    """
+    automatic_python = automatic_python or {}
+    locked_python = locked_python or {}
+    prepared = prepare_stages(document,load,python,npm,locked_python=locked_python)
+    results=[]
+    for stage,mapping,config,running in prepared:
+        for check in mapping["verify"]:
+            service=check["service"]
+            row={"stage":stage,"project":config["name"],"service":service,
+                 "status":"NOT_CHECKED","containers":[]}
+            results.append(row)
+            if service in mapping.get("image_only",[]):
+                continue
+            try:
+                current,current_running=load(mapping)
+                require(current==config and set(current_running)==set(running), "stage selection changed")
+                before=running_service_snapshot(mapping,config,service,read)
+                for container in before:
+                    checks=[]
+                    for program,args,expected in verification_probes(check,python,npm,automatic_python,locked_python,report=True):
+                        raw=read(["docker","exec",container["id"],program,*args])
+                        checks.extend(validated_probe(raw,expected))
+                    require(checks,"no installed version checks")
+                    container["packages"]=checks
+                after=running_service_snapshot(mapping,config,service,read)
+                current,current_running=load(mapping)
+                require([{k:v for k,v in c.items() if k!="packages"} for c in before]==after
+                        and current==config and set(current_running)==set(running),"runtime changed during observation")
+                statuses={p["status"] for c in before for p in c["packages"]}
+                row.update(containers=before,status="UNKNOWN" if "UNKNOWN" in statuses else "DRIFT" if "DRIFT" in statuses else "MATCH")
+            except (OSError,subprocess.SubprocessError,ValueError,KeyError,TypeError):
+                row["status"]="UNKNOWN"
+    # Reconcile every service at the end of the complete observation,
+    # not only immediately after each individual interpreter probe.
+    for stage,mapping,config,running in prepared:
+        selected=[row for row in results if row["stage"]==stage]
+        try:
+            current,current_running=load(mapping)
+            require(current==config and set(current_running)==set(running),"stage selection changed")
+            for row in selected:
+                if row["status"] in ("MATCH","DRIFT"):
+                    snapshot=running_service_snapshot(mapping,config,row["service"],read)
+                    require([{k:v for k,v in c.items() if k!="packages"} for c in row["containers"]]==snapshot,
+                            "runtime changed during observation")
+        except (OSError,subprocess.SubprocessError,ValueError,KeyError,TypeError):
+            for row in selected:
+                row.update(status="UNKNOWN",containers=[])
+    states={r["status"] for r in results}
+    status="UNKNOWN" if "UNKNOWN" in states else "DRIFT" if "DRIFT" in states else "PARTIAL" if "NOT_CHECKED" in states else "MATCH"
+    return {"status":status,"runtime_only":True,"stage_acceptance":False,"mutation":False,"services":results}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("preflight", "update"))
+    parser.add_argument("action", choices=("preflight", "update", "check"))
     parser.add_argument("--config", required=True)
     parser.add_argument("--project", default=".")
     parser.add_argument("--py-dir", default=".")
@@ -435,15 +605,19 @@ def main():
     root = Path(args.project).resolve()
     try:
         if args.config == "none":
+            if args.action=="check":
+                print(json.dumps({"status":"NOT_APPLICABLE","stage_acceptance":False,"mutation":False,"services":[]}))
+                raise SystemExit(2)
             print("framework: Docker runtime SKIPPED (explicit non-Docker project)")
             return
         path = root / args.config
         require(path.is_file(), "configure the owned development runtime in " + args.config + " (see framework-updates.md)")
+        before = observation_inputs(root,path,args.py_dir,args.fe_dir) if args.action=="check" else None
         document = read_json(path)
         mappings = [mapping for _, mapping in stage_mappings(document)]
         # Never print the expanded config: it can contain environment secrets.
         def read(command):
-            return subprocess.check_output(command, cwd=root, text=True, stderr=subprocess.DEVNULL)
+            return subprocess.check_output(command, cwd=root, text=True, stderr=subprocess.DEVNULL, timeout=30)
         def run(command):
             subprocess.run(command, cwd=root, check=True)
         def load(mapping):
@@ -461,14 +635,25 @@ def main():
                         "selected service is not in a stable running/stopped state")
                 running.extend(unstable)
             return config, running
-        python, npm = expected_pins(root, args.py_dir, args.fe_dir, check_lock=args.action == "update")
-        automatic, locked = python_lock_checks(root, args.py_dir, mappings, check_lock=args.action == "update")
+        python, npm = expected_pins(root, args.py_dir, args.fe_dir, check_lock=args.action != "preflight")
+        automatic, locked = python_lock_checks(root, args.py_dir, mappings, check_lock=args.action != "preflight")
+        if args.action == "check":
+            result=check_running_stages(document,load,python,npm,read,automatic_python=automatic,locked_python=locked)
+            if observation_inputs(root,path,args.py_dir,args.fe_dir)!=before:
+                result.update(status="UNKNOWN",services=[])
+            result["input_sha256"]=before
+            result["observed_at"]=datetime.now(timezone.utc).isoformat(timespec="seconds")
+            print(json.dumps(result,indent=2,sort_keys=True))
+            raise SystemExit(0 if result["status"]=="MATCH" else 1 if result["status"]=="DRIFT" else 2)
         execute_stages(document, load, python, npm, run, preflight=args.action == "preflight",
                        automatic_python=automatic, locked_python=locked,
                        inspect_image=lambda image: read(["docker", "image", "inspect", "--format", "{{.Id}}", image]).strip(),
                        guard_mounts=lambda mapping, config, allow_selected: guard_dependency_consumers(
                            mapping, config, read, allow_selected=allow_selected))
     except (ValueError, OSError, subprocess.SubprocessError, KeyError, TypeError) as exc:
+        if args.action=="check":
+            print(json.dumps({"status":"UNKNOWN","stage_acceptance":False,"mutation":False,"services":[]}))
+            raise SystemExit(2)
         # Do not dump expanded Compose config or arbitrary command arguments.
         msg = str(exc) if isinstance(exc, ValueError) and not isinstance(exc, json.JSONDecodeError) else type(exc).__name__
         print("framework: runtime update failed: " + msg, file=sys.stderr)

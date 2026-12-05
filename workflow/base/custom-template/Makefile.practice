@@ -71,7 +71,7 @@ SKIP_EXIT = $(if $(PRACTICE_STRICT),1,0)
 PRACTICE_MOUNT = $(if $(PRACTICE_SRC),$(if $(wildcard $(PRACTICE_ROOT)),-v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro))
 NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm --pull=never -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) $(PRACTICE_MOUNT) -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
 
-.PHONY: lane-status lane-admit lane-doctor update update-locks update-images update-runtime-preflight practice-update practice-sync practice-status practice-check practice-githooks
+.PHONY: lane-status lane-admit lane-doctor update update-locks update-images update-runtime-preflight update-runtime-check practice-update practice-sync practice-status practice-check practice-githooks
 FRAMEWORK_ARGS = --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 FRAMEWORK = $(NODE) @workflow/base/framework.mjs $(FRAMEWORK_ARGS)
 practice-status:  ## read-only: practice and actual published framework versions
@@ -136,6 +136,9 @@ update-locks:  ## align only the declared framework packages with a verified reg
 
 update-runtime-preflight:  ## verify explicit development target before editing dependency locks
 	@$(UPDATE_PYTHON) @workflow/base/framework-images.py preflight --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
+
+update-runtime-check:  ## read-only installed dependency drift; no build/start/refresh
+	@$(UPDATE_PYTHON) @workflow/base/framework-images.py check --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 
 update-images:  ## rebuild selected dev images, refresh mounted dependencies and verify installed versions
 	@$(UPDATE_PYTHON) @workflow/base/framework-images.py update --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"

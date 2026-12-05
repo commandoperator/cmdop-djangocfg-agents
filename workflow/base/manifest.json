@@ -1,5 +1,5 @@
 {
-  "version": "3.4.77",
+  "version": "3.4.78",
   "django_cfg": "2.4.156",
   "framework_releases": [
     "npm-v0.1.70",
@@ -40,7 +40,7 @@
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
-    "base/custom-template/Makefile.practice": "1582aceddafd87da6ab17e827c37b67ba13e7d4d93e8fadd33ff5216c196f2c0",
+    "base/custom-template/Makefile.practice": "a98b0de53a891906ec71a08ca6997b872279f7f0163b7793f443324a6a8d2242",
     "base/custom-template/README.md": "b27bcf15edf34147c297ab374ba805632945d26a55f18efb7098ea8fb572eae1",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
     "base/custom-template/design/README.md": "18cdd59c308df13abea57bd9665368e00a31f7fe27ab6f82190170d3ad20b25d",
@@ -104,9 +104,9 @@
     "base/design/wireframes/frames.mjs": "a858c20e981648df42d2ac4db3af0aaff9f5411def1017468206b36e83681c5a",
     "base/design/wireframes/render.mjs": "5324fba696063fd21d5d6e6c6bc280c545f92484320cb54162f2047145a5d0b3",
     "base/external-service-usage-alerts.md": "4a0e20e3601d6919cece545f99a884729b512885fa1fda73894eb39836893883",
-    "base/framework-images.py": "49c58b29c1c2f2f1ecae2cc6d11b7f9abb3d5f5fac94951d00b471ad0f280fd4",
-    "base/framework-images.test.py": "1797a91f5f23c66de9ae4ce8a84699c3c8ffe325af486a9c767b3254e77d52d1",
-    "base/framework-updates.md": "29e7e36089231f15d13d0a74bd1a18d1684ae8c0be69095ad90e08b880984bf6",
+    "base/framework-images.py": "7f112239496a0f01048290a61cb12b3eb5d718b76724d6ee379a36923e59fd28",
+    "base/framework-images.test.py": "3280ebb0fcf13abe1c66163f6a213d59af2020782c4c7e32d5536532eb55eda6",
+    "base/framework-updates.md": "a953756cc86da2c9a3672013d567ed161c5bb492dd303f30b503bcf59ee3621d",
     "base/framework.mjs": "2c0d476c53446b1addb3dbca8906b6e462a8b768a6b60f4d4d27f977cd5def55",
     "base/framework.test.mjs": "e8f7723d56f9fdd7ae3e599cd55dceac3fccec65b0c35d467e415ddd1da0e817",
     "base/githooks/install.sh": "ff3f4b29eeb45ce3e6c2e215285ba1582ad5701b14c3eeaefadbb0e847c3d453",
