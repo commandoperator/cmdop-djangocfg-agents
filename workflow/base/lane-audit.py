@@ -176,7 +176,7 @@ def normalize_remote(value, checkout):
                 return None
             if parsed.scheme == "file" and parsed.netloc in ("", "localhost"):
                 path = Path(unquote(parsed.path))
-                return ("local", str(path.resolve())) if path.is_absolute() else None
+                return ("local", os.path.abspath(path)) if path.is_absolute() and _no_symlink_path(path) else None
             if parsed.scheme not in ("ssh", "http", "https", "git") or not parsed.hostname:
                 return None
             port = parsed.port
@@ -201,12 +201,13 @@ def normalize_remote(value, checkout):
                 return None
             return ("network", host.lower(), path)
     try:
-        return ("local", str((Path(checkout) / value).resolve()))
+        path = Path(checkout) / value
+        return ("local", os.path.abspath(path)) if _no_symlink_path(path) else None
     except (OSError, ValueError):
         return None
 
 
-def configured_identities(checkout):
+def configured_identities(checkout, *, strict_credentials=False):
     """Read fetch URL metadata only; do not log or return raw remote URLs."""
     identities = set()
     unknown = False
@@ -222,12 +223,162 @@ def configured_identities(checkout):
             unknown = True
             continue
         for value in urls:
+            if strict_credentials and "://" in value:
+                try:
+                    parsed = urlsplit(value)
+                    # SSH user names identify accounts, but passwords
+                    # and HTTP userinfo can contain access credentials.
+                    if parsed.password is not None or (
+                        parsed.scheme in ("http", "https") and parsed.username is not None
+                    ):
+                        unknown = True
+                        continue
+                except ValueError:
+                    unknown = True
+                    continue
             identity = normalize_remote(value, checkout)
             if identity is None:
                 unknown = True
             else:
                 identities.add(identity)
     return identities, unknown
+
+
+MAX_LOCAL_CHAIN_DEPTH = 8
+MAX_LOCAL_CHAIN_NODES = 32
+
+
+def _no_symlink_path(path):
+    """Do not resolve away a symlink on a local source-chain hop."""
+    return not any(item.is_symlink() for item in (path, *path.parents))
+
+
+def _chain_snapshot(path, trusted):
+    """Current local Git identity, not proof of remote backup/ownership."""
+    path = Path(path)
+    if path not in trusted or not _no_symlink_path(path) or not path.is_dir():
+        raise ValueError("unadmitted local source path")
+    dotgit = path / ".git"
+    if not dotgit.exists() or dotgit.is_symlink():
+        raise ValueError("unavailable local source metadata")
+    if Path(git(path, "rev-parse", "--show-toplevel").strip()) != path:
+        raise ValueError("not the declared Git root")
+    metadata = Path(git(path, "rev-parse", "--absolute-git-dir").strip())
+    store = common(path)
+    if not _no_symlink_path(metadata) or not any(
+        metadata.is_relative_to(root / ".git") and store.is_relative_to(root / ".git")
+        for root in trusted
+    ):
+        raise ValueError("unadmitted local source metadata")
+    head = git(path, "rev-parse", "--verify", "HEAD^{commit}").strip()
+    if not OID.fullmatch(head):
+        raise ValueError("unavailable local source revision")
+    ids, unknown = configured_identities(path, strict_credentials=True)
+    st = path.stat()
+    return store, head, frozenset(ids), unknown, (st.st_dev, st.st_ino)
+
+
+def _shared_local_history(left, left_head, right, right_head):
+    """Bounded object-only ancestry evidence across a clone hop.
+
+    Either store may be behind or have diverged. Never fetch missing
+    objects, compare file names or treat a configured URL as history.
+    """
+    for path in (left, right):
+        try:
+            base = git(path, "merge-base", left_head, right_head).strip()
+            if OID.fullmatch(base):
+                return True
+        except subprocess.CalledProcessError:
+            pass
+    # Diverged independent clones may not contain one another's current
+    # tips. Look at at most 16 recent reachable commits on each side.
+    left_refs = git(left, "rev-list", "--max-count=16", left_head).splitlines()
+    right_refs = git(right, "rev-list", "--max-count=16", right_head).splitlines()
+    if set(left_refs).intersection(right_refs):
+        return True
+    for source, tip, possible in ((left, left_head, right_refs), (right, right_head, left_refs)):
+        for oid in possible:
+            if OID.fullmatch(oid) and exit_code(source, "merge-base", "--is-ancestor", oid, tip) == 0:
+                return True
+    return False
+
+
+def local_chain_identities(checkout, trusted, accepted):
+    """Resolve a bounded local-origin chain only inside the declared census.
+
+    No network or config rewriting, no credential strings in results.
+    A failed hop, mixed/unknown identity, missing history, race or loop
+    remains unknown. The terminal source URL alone cannot prove a hop.
+    """
+    snapshots = {}
+    visited = [0]
+
+    def walk(path, active, depth):
+        if depth > MAX_LOCAL_CHAIN_DEPTH or visited[0] >= MAX_LOCAL_CHAIN_NODES or path in active:
+            raise ValueError("local source chain bound or cycle")
+        visited[0] += 1
+        snap = _chain_snapshot(path, trusted)
+        if path in snapshots and snapshots[path] != snap:
+            raise ValueError("local source changed during identity read")
+        snapshots[path] = snap
+        store, head, identities, unknown, _ = snap
+        if unknown:
+            raise ValueError("local source identity unknown")
+        if store in {value[0] for value in active.values()}:
+            raise ValueError("local source store cycle")
+        if not identities and ("local", str(path)) not in accepted:
+            raise ValueError("local source has no identity")
+        active = {**active, path: snap}
+        terminal = set()
+        for identity in sorted(identities):
+            if identity[0] != "local":
+                terminal.add(identity)
+                continue
+            target = Path(identity[1])
+            # A declared canonical bare remote is a terminal local
+            # identity, never an arbitrary unobserved checkout.
+            if identity in accepted and target not in trusted:
+                if not _no_symlink_path(target) or not target.is_dir():
+                    raise ValueError("accepted local endpoint unavailable")
+                if git(target, "rev-parse", "--is-bare-repository").strip() != "true":
+                    raise ValueError("unobserved local checkout")
+                target_head = git(target, "rev-parse", "--verify", "HEAD^{commit}").strip()
+                if not OID.fullmatch(target_head) or not _shared_local_history(path, head, target, target_head):
+                    raise ValueError("local endpoint history not established")
+                terminal.add(identity)
+                continue
+            target_snap = _chain_snapshot(target, trusted)
+            if target_snap[3] or not _shared_local_history(path, head, target, target_snap[1]):
+                raise ValueError("local source history or identity not established")
+            # Recurse even when the intermediate has a matching remote:
+            # an additional unknown origin or cycle must not disappear.
+            if target in snapshots and snapshots[target] != target_snap:
+                raise ValueError("local source changed during identity read")
+            snapshots[target] = target_snap
+            if identity in accepted and not target_snap[2]:
+                terminal.add(identity)  # exact declared canonical root
+            else:
+                terminal.update(walk(target, active, depth+1))
+                if identity in accepted:
+                    terminal.add(identity)
+        if not terminal:
+            raise ValueError("local source identity not established")
+        return terminal
+
+    try:
+        identities = walk(checkout, {}, 0)
+        # Only a complete observation with consistent terminal source
+        # identities is a match or foreign exclusion.
+        if any(identity in accepted for identity in identities) and any(
+            identity not in accepted for identity in identities
+        ):
+            return set(), True
+        if any(_chain_snapshot(path, trusted) != snap for path, snap in snapshots.items()):
+            return set(), True
+        return identities, False
+    except (OSError, subprocess.SubprocessError, ValueError, RuntimeError):
+        return set(), True
 
 
 def _absolute_path(value):
@@ -367,6 +518,8 @@ def inventory(project, copies=(), scan_roots=(), claims=None, detail=False, min_
     accepted.add(("local", str(project)))
     if declaration:
         accepted.update(declaration.get("remote_aliases", ()))
+    trusted = {Path(os.path.abspath(path)) for path in explicit | discovered | {project}}
+    trusted.update(Path(os.path.abspath(row["worktree"])) for row in raw)
     excluded_stores = set()
     unknown_stores = set()
     matched_stores = set()
@@ -391,6 +544,14 @@ def inventory(project, copies=(), scan_roots=(), claims=None, detail=False, min_
                 attested_stores.add(store)
             else:
                 identities, unresolved = configured_identities(copy)
+                # Local clone chains used to appear as foreign because
+                # the immediate origin is a different physical checkout.
+                # Follow only exact observed roots, not arbitrary paths.
+                if any(identity[0] == "local" and identity not in accepted for identity in identities):
+                    identities, chain_unknown = local_chain_identities(
+                        Path(os.path.abspath(copy)), trusted, accepted,
+                    )
+                    unresolved = unresolved or chain_unknown
                 if identities & accepted:
                     matched_stores.add(store)
                     if unresolved:

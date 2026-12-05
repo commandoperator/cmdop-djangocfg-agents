@@ -1,7 +1,7 @@
 ---
 title: Multi-agent worktree lifecycle
 status: current
-version: "1.5"
+version: "1.6"
 audience: agents, developers, maintainers
 last_reviewed: 2026-12-05
 ---
@@ -104,6 +104,24 @@ separately from an integrated lane. Merged by SHA, patch-equivalent,
 superseded, local-only, detached/broken, and active release/rollback lanes
 are distinct. A clean checkout is not proof that it has no unique work.
 
+**Continuous reduction is part of delivery.** During normal work and
+task closure, review the actual checkout, local/remote branch and
+Docker resource backlog in the existing owning plan. Keep the default
+three-checkout budget including primary, integrate small verified
+changes regularly, and advance safe retirement of redundant resources.
+If over budget, do not create another lane to work around it. Record
+before/after counts, independently verified preservation and retirement
+receipts, measured allocated bytes (not guessed reclaimable size), and
+the next owner/blocker. Use the existing periodic review for outstanding
+work; do not create a separate cleanup timer or defer all hygiene to
+the end of a project. Preserve active and rollback dependencies,
+unique history, child source and private evidence. An unobserved
+consumer or incomplete census is not authority to remove anything.
+Reproducible generated scratch/cache may be trimmed within the owning
+completed lab after preserving and verifying its artifact and receipts;
+this is not a license to delete unique data, branches or shared volumes.
+
+
 Before any retirement, inspect all local refs (not only HEAD), current
 remote reachability, staged/unstaged/untracked files, ignored data and
 build/signing/rollback receipts, processes/locks and the current owner.
@@ -189,6 +207,24 @@ remote query; remote reachability remains a separate gate. Never print
 raw remote URLs or credentials. Owner declarations must cover aliases
 and any other approved roots; a matching URL is a useful identity
 signal, not proof of ownership or permission.
+
+An independent clone may have a local-path fetch origin pointing to
+another checkout of the same source project. For an indirect local
+origin, Doctor follows only exact observed/owner-declared checkout
+paths, at most eight levels and 32 visited nodes. It verifies actual
+Git root/common-dir metadata, current HEAD and shared reachable
+history at each local hop, then compares terminal normalized source
+identity against the declared canonical source/aliases. It rechecks
+the observed checkout state before returning. Local path/name or
+file-content resemblance alone is insufficient. No network fetch
+or repair, symlink traversal, unsupported helper or credentialed
+HTTP origin is admitted along the chain. Missing/unlisted/replaced
+source, broken Gitfile, cycles, conflicting/unknown identities or
+unavailable history remain UNKNOWN/KEEP. An unlisted child source
+is not assumed foreign simply because its immediate origin is local.
+This is bounded local identity evidence, not proof of remote backup,
+complete off-host census or permission to retire a checkout.
+
 
 
 `--copy` and `--scan-root` remain additive observations; a shallow

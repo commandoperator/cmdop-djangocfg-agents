@@ -506,13 +506,114 @@ class LaneTests(unittest.TestCase):
             roots=[(self.root, [["untracked-module"], ["child"], ["child", "nested"]])],
         ))
         self.assertEqual(result["count"], 1)
-        self.assertEqual(result["identity_coverage"]["foreign_stores_excluded"], 3)
+        # The two child origins are local sources outside the owner
+        # census. Their topology is a separate Git project relation,
+        # but their source identity cannot be excluded as verified foreign.
+        self.assertEqual(result["identity_coverage"]["foreign_stores_excluded"], 1)
+        self.assertEqual(result["identity_coverage"]["unknown_stores"], 2)
+        self.assertTrue(result["inventory_incomplete"])
         result = audit.doctor(result, self.root, verify_remote=True)
         row = self.row(result, self.root)
         self.assertTrue(any(v["path"] == str(other) and v["scope"] == "foreign"
                             for v in row["nested_repository_boundaries"]))
         self.assertTrue(row["submodule_review_required"])
         self.assertFalse(row["deletion_authorized"])
+
+
+    def test_two_hop_local_clone_chain_and_foreign_history(self):
+        git(self.root, "remote", "add", "origin", "git@example.invalid:team/source.git")
+        root = self.root.parent / "chain"
+        root.mkdir()
+        middle = root / "middle"
+        leaf = root / "leaf"
+        git(root, "clone", "--no-hardlinks", str(self.root), str(middle))
+        git(middle, "remote", "set-url", "origin", "https://example.invalid/team/source.git")
+        git(root, "clone", "--no-hardlinks", str(middle), str(leaf))
+        foreign_source = root / "foreign-source"
+        foreign_source.mkdir()
+        git(foreign_source, "init", "--initial-branch=main")
+        git(foreign_source, "config", "user.name", "Fixture")
+        git(foreign_source, "config", "user.email", "fixture@example.invalid")
+        git(foreign_source, "commit", "--allow-empty", "-m", "unrelated root")
+        git(foreign_source, "remote", "add", "origin", "https://example.invalid/team/unrelated.git")
+        foreign_clone = root / "foreign-clone"
+        git(root, "clone", "--no-hardlinks", str(foreign_source), str(foreign_clone))
+        result = audit.inventory(self.root, declaration=self.declaration(roots=[(root, [["*"]])]))
+        self.assertEqual(result["count"], 3)
+        self.assertEqual(result["identity_coverage"]["remote_matched_stores"], 2)
+        self.assertEqual(result["identity_coverage"]["foreign_stores_excluded"], 2)
+        self.assertFalse(result["inventory_incomplete"])
+        self.assertFalse(result["admit_another"])
+        self.assertNotIn("example.invalid", json.dumps(result))
+
+    def test_chain_requires_declared_target_and_shared_history(self):
+        git(self.root, "remote", "add", "origin", "https://example.invalid/team/source.git")
+        root = self.root.parent / "chain"
+        root.mkdir()
+        source = self.root.parent / "unlisted"
+        git(root, "clone", "--no-hardlinks", str(self.root), str(source))
+        git(source, "remote", "set-url", "origin", "https://example.invalid/team/source.git")
+        leaf = root / "leaf"
+        git(root, "clone", "--no-hardlinks", str(source), str(leaf))
+        result = audit.inventory(self.root, declaration=self.declaration(roots=[(root, [["*"]])]))
+        self.assertEqual(result["identity_coverage"]["unknown_stores"], 1)
+        self.assertFalse(result["admit_another"])
+        # Replace the source with a different history that happens to
+        # name the same remote. This cannot establish the local hop.
+        old = self.root.parent / "previous-source"
+        source.rename(old)
+        source.mkdir()
+        git(source, "init", "--initial-branch=main")
+        git(source, "config", "user.name", "Fixture")
+        git(source, "config", "user.email", "fixture@example.invalid")
+        git(source, "commit", "--allow-empty", "-m", "different root")
+        git(source, "remote", "add", "origin", "https://example.invalid/team/source.git")
+        result = audit.inventory(self.root, declaration=self.declaration(
+            roots=[(root, [["*"]]), (self.root.parent, [["unlisted"]])],
+        ))
+        boundary = next(x for x in result["source_boundaries"] if x["path"] == str(leaf))
+        self.assertEqual(boundary["scope"], "unknown")
+        self.assertTrue(result["inventory_incomplete"])
+
+    def test_chain_cycles_missing_symlinks_and_credentialed_source_are_unknown(self):
+        git(self.root, "remote", "add", "origin", "https://example.invalid/team/source.git")
+        root = self.root.parent / "chain"
+        root.mkdir()
+        middle = root / "middle"
+        leaf = root / "leaf"
+        git(root, "clone", "--no-hardlinks", str(self.root), str(middle))
+        git(root, "clone", "--no-hardlinks", str(middle), str(leaf))
+        decl = self.declaration(roots=[(root, [["*"]])])
+        for url in (str(leaf), str(root/"missing"), "https://fixture:secret@example.invalid/team/source.git"):
+            with self.subTest(url=url.split(":")[0]):
+                git(middle, "remote", "set-url", "origin", url)
+                result = audit.inventory(self.root, declaration=decl)
+                self.assertEqual(next(x["scope"] for x in result["source_boundaries"] if x["path"] == str(leaf)), "unknown")
+                self.assertFalse(result["admit_another"])
+                self.assertNotIn("fixture:secret", json.dumps(result))
+        git(middle, "remote", "set-url", "origin", "https://example.invalid/team/source.git")
+        link = root / "alias"
+        link.symlink_to(middle, target_is_directory=True)
+        git(leaf, "remote", "set-url", "origin", str(link))
+        result = audit.inventory(self.root, declaration=decl)
+        self.assertEqual(next(x["scope"] for x in result["source_boundaries"] if x["path"] == str(leaf)), "unknown")
+        self.assertFalse(result["admit_another"])
+
+    def test_chain_broken_gitfile_keeps_both_candidates_unknown(self):
+        root = self.root.parent / "chain"
+        root.mkdir()
+        leaf = root / "leaf"
+        git(root, "clone", "--no-hardlinks", str(self.root), str(leaf))
+        broken = root / "broken"
+        broken.mkdir()
+        (broken/".git").write_text("gitdir: missing/worktrees/stale\n")
+        git(leaf, "remote", "set-url", "origin", str(broken))
+        result = audit.inventory(self.root, declaration=self.declaration(roots=[(root, [["*"]])]))
+        self.assertEqual(result["count"], 1)
+        self.assertEqual({x["scope"] for x in result["source_boundaries"]}, {"unknown"})
+        self.assertTrue(result["inventory_incomplete"])
+        self.assertFalse(result["admit_another"])
+        self.assertFalse(result["deletion_authorized"])
 
 
 if __name__ == "__main__":
