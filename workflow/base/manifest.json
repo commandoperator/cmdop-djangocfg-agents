@@ -1,6 +1,6 @@
 {
-  "version": "3.4.92",
-  "django_cfg": "2.4.161",
+  "version": "3.4.93",
+  "django_cfg": "2.4.162",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -36,13 +36,14 @@
     "pypi-v2.4.158",
     "pypi-v2.4.159",
     "pypi-v2.4.160",
-    "pypi-v2.4.161"
+    "pypi-v2.4.161",
+    "pypi-v2.4.162"
   ],
   "files": {
     "base/README.md": "107e8b08094e579f17d0b68ae15b6c323832be5e2108bde32ae33f9e52dda627",
     "base/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
-    "base/brief.md": "555d24344cc87cf30a644e0850b973f7dfb833e0b2a818c2f64ad02ef792d059",
-    "base/build-host.md": "000fc4c620515383738da22a446da919504ce7c87ead4f25cd9943363e1ab6fe",
+    "base/brief.md": "bf9083ece8ab2640c7ed5144e310b178377c6a032f5351f74b89ab96854cb6b3",
+    "base/build-host.md": "64dde32a1bd7ad6864395ea22308a2633a15a6351af30965c079f57bcb986840",
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
@@ -112,7 +113,7 @@
     "base/external-service-usage-alerts.md": "4a0e20e3601d6919cece545f99a884729b512885fa1fda73894eb39836893883",
     "base/framework-images.py": "7f112239496a0f01048290a61cb12b3eb5d718b76724d6ee379a36923e59fd28",
     "base/framework-images.test.py": "3280ebb0fcf13abe1c66163f6a213d59af2020782c4c7e32d5536532eb55eda6",
-    "base/framework-updates.md": "c1889872d262676c6afc353db207f11383bf1707fc1ca596956118847a42a8c8",
+    "base/framework-updates.md": "d0217c9a76fdbca2e3c52dbc3c60a39a89f73b537b34902082970aec4fa538e4",
     "base/framework.mjs": "44fc9f12a20274963982991b0c9d10f37aa3269d3256c9d8ed9a8119d61d21ea",
     "base/framework.test.mjs": "b3a79adcd2fda550d3ecfc27a6cf505c4ece748115376d9159820716989c1c08",
     "base/githooks/install.sh": "ff3f4b29eeb45ce3e6c2e215285ba1582ad5701b14c3eeaefadbb0e847c3d453",

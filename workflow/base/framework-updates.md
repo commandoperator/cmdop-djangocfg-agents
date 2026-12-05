@@ -1,7 +1,7 @@
 ---
 title: Framework updates and change requests
 status: current
-version: "1.3"
+version: "1.4"
 audience: django, frontend, agents, maintainers
 last_reviewed: 2026-12-05
 ---
@@ -107,6 +107,59 @@ Rules for combining them:
    change" below), not into custom.
 4. **On a conflict**, custom wins for the project's own facts. For process,
    the base wins unless an override says otherwise.
+
+## Continuous security and dependency maintenance (mandatory)
+
+Current supported stable releases, not a permanently frozen version number,
+are the target. Security maintenance is part of delivery, not a separate
+backlog. At session start/resume, check the last verified review in the
+existing owning maintenance plan; before an affected release and after a
+credible advisory, recheck the relevant dependencies and runtime.
+
+- **Daily:** review new official security advisories and fixed releases for
+  the stacks in use. An applicable security fix is priority work; do not
+  wait for the weekly pass or an unrelated feature release.
+- **At least every seven days:** verify supported release lines and EOL,
+  latest stable compatible versions, exact lock and installed versions,
+  direct and transitive dependency findings, yanked artifacts, base-image
+  digests, runtime interpreters and operating-system maintenance. Include
+  Python/Django/DRF, Node/Next.js/React and any other actual project stack,
+  not dependencies a project does not use. Use the existing owner review
+  and monitoring cycle; no duplicate scheduler, service or task board.
+- **Evidence:** use authoritative release notes, security advisories and
+  registry metadata, plus the project's established lock/installed
+  dependency and image audit tools (for example pip-audit, pnpm audit or
+  the appropriate language/image scanner). Read [Django supported releases](https://www.djangoproject.com/download/),
+  [Python version status](https://devguide.python.org/versions/),
+  [Next.js support policy](https://nextjs.org/support-policy) and upstream
+  release/security feeds. For a host, use its distribution/vendor security
+  notices and package manager. A current package tag, a static-code scan,
+  a lock alone or a successful timer does not prove an installed runtime
+  is patched. Keep private package names, credentials, and raw evidence
+  out of public reports and unapproved external scanners.
+- **Act:** prefer the newest non-yanked, supported stable compatible
+  release. Qualify the actual coupled dependency set; a minimum supported
+  framework version must not admit incompatible or vulnerable companions.
+  Fix applicable security issues first. Use small owned updates, exact
+  frozen locks, verified registry artifacts, builds/tests, and compatible
+  rollback. Never run blind mass upgrades, force-fix a dependency tree,
+  silently suppress findings or bypass existing admission/security gates.
+  Incompatible major upgrades or upstream constraints belong in a bounded
+  owning plan with evidence and a migration strategy.
+- **Record:** observed versions, sources and coverage, advisory IDs and
+  applicability, fixed target, actual installed/release/rollback proof,
+  owner, unresolved findings and last/next due dates in the existing
+  plan or checkpoint. A failed or unavailable check is UNKNOWN, not
+  green. Keep no-change results compact; do not create a second updates
+  directory or a report for every dependency. The canonical package
+  owner qualifies and publishes reusable fixes; consumer owners take
+  them in their existing stages.
+
+Host owners also follow [build-host maintenance](build-host.md#security-maintenance-on-the-host)
+and the existing [lane and resource lifecycle](multi-agent-lanes.md#lifecycle-and-retirement).
+Review resource hygiene at entry/exit, weekly and after large batches;
+over-budget worktrees or disk pressure must advance qualified retirement,
+never authorize deletion of unique data or rollback resources.
 
 ## Taking a release
 

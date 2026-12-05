@@ -144,6 +144,28 @@ A gate that finds neither node nor the image prints `SKIPPED ... not a pass`
 and exits 0, because nothing else runs it; `PRACTICE_STRICT=1` makes it fail
 (`custom-template/Makefile.practice`).
 
+## Security maintenance on the host
+
+Apply [continuous security and dependency maintenance](framework-updates.md#continuous-security-and-dependency-maintenance-mandatory)
+to the actual build and serving hosts. The host operator owns OS security
+updates, kernel and system library maintenance, container engine/runtime,
+reverse proxy, database/client packages and base-image refresh. Check
+vendor advisories daily; at least weekly compare installed versions,
+supported release lines, package-manager candidates, last successful update
+and the running versus installed kernel. A pending reboot or service restart
+is outstanding work, not a patched runtime.
+
+Use existing authorized update and maintenance mechanisms, including the
+distribution's existing security-update service where configured. No new
+privilege, app Docker socket, automatic broad restart or second timer.
+Apply qualified security patches promptly within the existing operational
+procedure; coordinate disruptive restarts/reboots with affected service
+owners, preserve recovery and verify actual services afterward. The latest
+version is not permission to perform an unrelated incompatible major
+migration. Record evidence and the next due action in the existing
+maintenance plan. Keep lane, Docker and disk retention checks in their
+existing lifecycle below; never use global prune to meet a capacity target.
+
 ## Disk on the host
 
 Use [multi-agent lanes](multi-agent-lanes.md) for the default three-worktree

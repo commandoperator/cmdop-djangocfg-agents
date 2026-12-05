@@ -26,6 +26,11 @@ agent knows where to look and what to change, whatever the product. The rules th
   @agents`.
 - **Current:** `make practice-status` at session start (a hook runs it); on `BEHIND`, `make practice-update`, review,
   commit on its own.
+- **Security and currency:** check due status at every session start/resume.
+  [Continuous security and dependency maintenance](framework-updates.md#continuous-security-and-dependency-maintenance-mandatory)
+  requires daily advisory triage, at least weekly complete dependency/runtime/image/host
+  review, and prompt qualified security fixes. Use the existing plan and monitoring
+  cycle; check the actual installed versions, not just locks.
 - **At every new or resumed session:** follow the [multi-agent entry/exit contract](multi-agent-lanes.md#every-agents-entry-and-exit-contract): read neighboring claims/messages, actual branch/worktree and Docker inventory, help reconcile abandoned work, and claim only a disjoint scope. At most three worktrees including primary; one environment per stage. Integrate tested work into main and retire qualified residue. External framework changes use [public Issues/PRs](contributing-upstream.md).
 - **Never edit the shared layer in place.** `make practice-check` fails on it. A general improvement goes upstream
   ([framework updates](framework-updates.md)); a project fact goes into the custom layer; a departure is written as an
