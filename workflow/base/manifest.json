@@ -1,5 +1,5 @@
 {
-  "version": "3.4.78",
+  "version": "3.4.79",
   "django_cfg": "2.4.156",
   "framework_releases": [
     "npm-v0.1.70",
@@ -33,14 +33,14 @@
     "pypi-v2.4.156"
   ],
   "files": {
-    "base/README.md": "088ba28788c60b396c6a9866d085bffb98d078b2353c98b7c214ac2a6f8b5858",
+    "base/README.md": "107e8b08094e579f17d0b68ae15b6c323832be5e2108bde32ae33f9e52dda627",
     "base/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/brief.md": "b0a78daf60f33600f0ea2a4babacb75348e63ae3d78db41b289ea143db90d113",
-    "base/build-host.md": "dfe24c6692cc3698b9da0dcf87c11d165905f2e389c5ba45f9c62706c8de696e",
+    "base/build-host.md": "da513657efe9c2acd62683cdb377acfd507158e4e577a0b5005f2b0b50f09242",
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
-    "base/custom-template/Makefile.practice": "a98b0de53a891906ec71a08ca6997b872279f7f0163b7793f443324a6a8d2242",
+    "base/custom-template/Makefile.practice": "e79ea8ffcbcc2145bbc370e71ec9d138979c49e4a30574c132635f8893fa7026",
     "base/custom-template/README.md": "b27bcf15edf34147c297ab374ba805632945d26a55f18efb7098ea8fb572eae1",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
     "base/custom-template/design/README.md": "18cdd59c308df13abea57bd9665368e00a31f7fe27ab6f82190170d3ad20b25d",
@@ -113,6 +113,8 @@
     "base/githooks/pre-commit": "788d500a45e76c2ca58c590217f7530feec2567047d49defdb06f941803d25e1",
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
     "base/hooks.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
+    "base/host-footprint.py": "42a920d3967b1fc6c9880a4f8ba664f4e16ff9304945f7e70255e04ca47bc1a1",
+    "base/host-footprint.test.py": "58c349104350b8bafcb7a7cabb20b8da86b9e3ff6531d08f0166f2f8264ee4b5",
     "base/lane-audit.py": "2c998361a1cb6877202f0f7877e809f9e4f522bd3674976cffa41d84c956e79e",
     "base/lane-audit.test.py": "700bfa0218c5e0d1949b4e7d20e1ffc784c22ae2268e2707f594671e3d1af2f5",
     "base/multi-agent-lanes.md": "5a6eb1d1bf92bdba3f6f117305726486467ccd515a0d00847961d3fb7db0947a",

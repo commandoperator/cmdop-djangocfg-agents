@@ -159,6 +159,51 @@ cap, admission checks, and read-only hourly/weekly evidence triage.
 - An agent never cleans another project's data, and never prunes Docker,
   volumes or temp folders wholesale.
 
+## Read-only host footprint and storage preflight
+
+The host operator can use the shared `host-footprint.py` companion to
+lane-audit. It observes local filesystem counters and optionally Docker
+metadata; it never authorizes removal, runs a build or grants a Docker
+socket. The project supplies the actual data and Docker storage paths,
+reviewed percentage floor and expected write reserve. Use the operator's
+declared local Docker endpoint, not an application's container.
+
+```bash
+make host-status
+python3 @workflow/base/host-footprint.py --root /data --root /var
+python3 @workflow/base/host-footprint.py --capacity-only \
+  --reserve /data 10.5 4294967296 --reserve /var 10.5 5368709120
+```
+
+The numbers above are illustrative (4 and 5 GiB transaction writes);
+they are not a new universal capacity policy. Use the project's
+existing floor, actual Docker storage filesystem and reviewed expected
+write demand. For an exact floor gate set `HOST_CAPACITY_ARGS` in the
+custom layer or invoke the command with explicit `--reserve` values;
+`make host-capacity` fails without them. Multiple declared roots on
+one filesystem share the same free space. The tool groups by device,
+uses the highest declared floor and sums distinct planned writes.
+It uses non-root available bytes, rounds the retained percentage floor
+up to whole bytes, and blocks observed inode exhaustion. Exit 0 for
+capacity_ok, 1 for blocked, 2 for unavailable/invalid requirements.
+A passing snapshot is not a reservation or build authorization:
+other processes can consume capacity immediately. Hold the existing
+build/stage admission and recheck just before writing.
+
+Host status reports container states, image rows versus unique image
+IDs and named volume count; it does not print full inspect data,
+environment, command lines or logs. Unavailable/invalid observations
+remain UNKNOWN. For an optional deeper review use `make host-audit`
+or explicitly request `--cache --builder <approved-builder>` and
+the desired roots. BuildKit logical reclaimable-record sums can
+double-count shared layers and are not measured physical savings.
+No docker system df on the routine path, no automatic prune, source
+attribution or eligibility claim. Use existing project/host monitors
+only; do not add a timer or another agent for this script. Keep
+`--output` receipts private (create-only, mode 0600); never publish
+private path or resource identity evidence. Non-Unix filesystems
+without statvfs are UNKNOWN, not a zero free-space guess.
+
 ## Docker during development: clean as you go
 
 Owner rule (2026-12-03), after a shared build host's Docker disk fell to 7 % free in one day: about 80 GB of unused
