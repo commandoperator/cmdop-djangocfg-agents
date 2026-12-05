@@ -81,7 +81,19 @@ Run `make install` when returning to PyPI is what you actually want.
   libraries. Call-site rules: `../general/logging-call-sites.md`. Policy for what
   to log and where it is read: `../general/observability-and-incidents.md`.
 
-## Django 6.1 (django-cfg 2.4)
+## Django 6.1.4 minimum
+
+- **MUST** use Django 6.1.4 or a later qualified patch in the 6.1 series.
+  The framework declares `django>=6.1.4,<6.2`; its consumer lock pins an
+  exact registry version. Earlier lines are no longer a target for new
+  development. Do not add new version fallbacks or keep a direct
+  Django<6.0 cap. If the project declares Django separately, reconcile
+  that requirement with the framework before solving.
+- Verify the actual installed `django.get_version()` in the existing
+  owned runtime, not only django-cfg's package version or lock metadata.
+  Use the ordinary dependency, migration, application, rollback and stage
+  gates. A framework release is not permission to replace a qualified
+  immutable production/RC image.
 
 - **MUST NOT** set `EMAIL_BACKEND` or any other `EMAIL_*` connection setting in
   a project, test settings included. On 6.1 `EmailConfig` emits `MAILERS`, and

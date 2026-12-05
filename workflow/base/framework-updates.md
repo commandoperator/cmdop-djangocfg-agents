@@ -128,6 +128,10 @@ Rules for combining them:
    registry rollback. `DJANGOCFG_NPM=keep` is a deliberate project decision.
 4. Rebuild and refresh the owned development runtime as described below.
    Verify installed versions inside the application containers against the locks.
+   For the Django runtime, verify the actual Django distribution/version as
+   well as django-cfg. The currently supported line is Django 6.1.4+ (<6.2);
+   reconcile a consumer's obsolete direct version cap before updating.
+   Do not maintain a competing version policy or create another environment.
    A running Storybook or Vite dev server keeps its dependency prebundle from
    before the update and goes on serving old package code, which looks like a
    bug in the new release. After replacing a dependency, restart the workbench
