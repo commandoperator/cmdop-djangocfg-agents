@@ -1,23 +1,22 @@
 ---
-title: "Editing @djangocfg/* and publishing it with the owner's OTP"
+title: "Editing and releasing @djangocfg/*"
 status: current
 version: "1.0"
 audience: frontend, agents
-last_reviewed: 2026-11-18
+last_reviewed: 2026-12-05
 ---
 
 # Editing `@djangocfg/*` and publishing it
 
 The packages are our own code, so an agent **may and should** fix them at the source
-when the fix belongs there (see [README](README.md)). Publishing needs the owner for one
-thing only: the npm one-time password (OTP). The agent does everything else.
+when the fix belongs there (see [README](README.md)). Ordinary package releases use the canonical build-host workflow and CI Trusted
+Publishing. No owner login or one-time code is needed.
 
 ## Edit
 
-1. Work in the django-cfg monorepo clone. Aliases:
-   `~/djangocfg-rules` is `projects/solution` (the frontend monorepo lives in its `frontend/`),
-   `~/djangocfg-ui` is `projects/solution/frontend/packages`, `~/djangocfg` is the Python package
-   (`projects/django-cfg`). Widgets are in `projects/solution/frontend/widgets/*`.
+1. Develop on the maintainer-designated build host in the canonical
+   Django-CFG checkout or an owned lane. Follow its current frontend and
+   Python workspace entrypoints. A consumer checkout is not a release host.
 2. Tests, docs and a `CHANGELOG` line go in the same commit as the code. A fix that touches
    shared state is looked at in a browser on one real site before the update reaches
    every project (the maintainers' release runbook lists the order).
@@ -38,7 +37,8 @@ bundle, so every request went to the page's own origin: 404 on `/cfg/accounts/pr
 
 *How:*
 
-1. `pnpm test:smoke` in `~/djangocfg-ui/api`; `make test-fast` in `~/djangocfg` runs it too,
+1. `pnpm test:smoke` in the canonical frontend workspace's `packages/api`;
+   `make test-fast` in the Python package workspace runs it too,
    through `django_generator/tests/integration/test_generated_client_smoke.py`. It imports a
    generated group with `fetch` stubbed and checks the absolute URL, `Accept-Language`,
    `X-Client-Id`, the Bearer token, the 401 refresh and a soft Zod miss, in the browser and on
@@ -55,45 +55,33 @@ It covers `django_generator/openapi` (the Orval step, the generated shim, the re
 mutator), `@djangocfg/api`'s `src/runtime`, and the QueryClient and realtime bridge in
 `@djangocfg/layouts`.
 
-## Publish (agent prepares and starts it; the owner signs in and types the OTP)
+## Publish
 
-An agent never signs in to npm and never types a password or one-time code (OTP): entering
-credentials is the owner's step, even when the owner sends the code in chat. The agent does
-everything around it.
+Use the canonical Django-CFG integrator on the build host, its release
+runbook and existing mirror lock. Prepare and integrate the tested source
+first. The normal npm command is `make npm-release BUMP=patch YES=1`
+under the mirror lock. Python uses the separate canonical `make release`
+procedure. Core package versions stay synchronized; widgets use reviewed,
+committed independent versions.
 
-Owner's steps, only these:
+The build host prepares the immutable public mirror tag; cloud CI publishes
+via Trusted Publishing. The publisher only uploads missing committed
+versions, always builds, and verifies exact registry identity and integrity.
+No local direct upload, token/OTP fallback, or version mutation during upload.
+Never store credentials or generate an owner's one-time code. One-time
+trust/access administration for a new package belongs to the owner.
 
-- `npm login` when `npm whoami` answers 401 (the saved token is dead). The agent can start the
-  command in the Terminal panel; the owner approves in the browser and types any code there.
-- Typing the OTP in the Terminal panel tab when the publisher asks for it.
-
-Agent's steps:
-
-1. `make plan BUMP=patch` in `~/djangocfg-rules/frontend` (what would be published) and
-   `make check-source`.
-2. Start the publish in the **Terminal panel** (a tab the owner can see and type in), not in a
-   background shell: the publisher asks for a code only on a real terminal.
-
-   ```bash
-   cd ~/djangocfg-rules/frontend && make publish-patch
-   ```
-
-   It builds for a few minutes, then plays a sound, shows a macOS notification and asks
-   `npm OTP`. The agent tells the owner in chat: "build done, type the code in the Terminal tab".
-3. If npm rejects the code, the publisher asks again and retries only the rejected packages.
-4. Verify on the registry, not from the exit code: `npm view @djangocfg/ui-core version`.
-   npm may take a few minutes to show a new version.
-
-Never pass a code with `--otp` on a command line, write it into a file, a commit, a doc or a plan.
+A submitted tag is not a completed release. Verify all exact registry
+versions and provenance, then finalize the practice release using the
+canonical procedure. If registry indexing is pending, resume verification
+for the same tag; never move it or upload already accepted versions.
 
 ## After publishing
 
-1. `make update` in each project's frontend, one at a time, in the order of the maintainers' release runbook.
-2. Python is separate: `make release-dry BUMP=patch`, then `make release BUMP=patch YES=1` in the
-   maintainers' integrator checkout on the build host (it tags the public mirror; the mirror's CI publishes
-   to PyPI with Trusted Publishing, no token), when the maintainers' policy lets an agent run it, and only after the
-   tests and docs for what ships are in and `make release-dry` is clean. Versions are `X.Y.1xx`
-   (2.4.100, 2.4.101 ...): never `BUMP=minor` / `major` or `DJANGOCFG_NEW_LINE=1` unless the owner
-   asks for a new line. `make release` refuses an empty CHANGELOG `[Unreleased]`. The npm part still needs the
-   owner's OTP in the Terminal panel (see above); the agent never types it.
-3. Record the release and the update sweep where the maintainers keep the release log.
+1. Communicate the exact published versions and release evidence.
+2. Adopt the current practice, then update the dependent projects in their
+   owning lanes in the documented order. Preserve their admission,
+   frozen-lock, no-cache rebuild, installed-version and acceptance gates.
+3. Record package publication, practice adoption and runtime deployment
+   separately. Regenerate and test affected generated clients, rather than
+   hand-editing generated code.

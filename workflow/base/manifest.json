@@ -1,5 +1,5 @@
 {
-  "version": "3.4.84",
+  "version": "3.4.85",
   "django_cfg": "2.4.157",
   "framework_releases": [
     "npm-v0.1.70",
@@ -173,7 +173,7 @@
     "rules/frontend/djangocfg/app-icons.md": "a65d0bcf156e9509d3b490f235895e06294865b372180c4ee3caa6372934dfd2",
     "rules/frontend/djangocfg/assistant.md": "5e0cd8cf722e352924cf60d60ac35bddcd4c0a4c3169d31cba0df9c7a245dbca",
     "rules/frontend/djangocfg/choosing.md": "300ee78796ea7de21bd6ec2f91f838be30b1ca2f8c42ce52006a849b82bf6352",
-    "rules/frontend/djangocfg/editing-and-publishing.md": "33f234c768f7913df938ada1e21d8e8b779aaa247035bbb256335db2c60b76ab",
+    "rules/frontend/djangocfg/editing-and-publishing.md": "d0282de2311b8f978dd0bcec2004fc2aba8c19ac7779d64d2a7223b12cbf5db9",
     "rules/frontend/djangocfg/layouts.md": "d78cd6819564953dd01dab5d5d4047181b684f85e2f84bc25ed77e995bf3c03d",
     "rules/frontend/djangocfg/localisation.md": "4bc9898b7bfdf7229ffdf2de20950b3eedc84c122c6abcabea2b6a6d5b474b14",
     "rules/frontend/djangocfg/nextjs.md": "4632cdf06de2c512a2adc85b2597fa47d0fc7c77a4eb4d9d7c32e9247771e275",
