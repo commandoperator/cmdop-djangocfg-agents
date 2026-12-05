@@ -1,7 +1,7 @@
 ---
 title: Framework updates and change requests
 status: current
-version: "1.0"
+version: "1.1"
 audience: django, frontend, agents, maintainers
 last_reviewed: 2026-12-01
 ---
@@ -10,8 +10,7 @@ last_reviewed: 2026-12-01
 
 Every project builds on one framework release and never edits the framework in
 place. Changes flow one way: **into the framework source by a change request,
-out to every project by a release.** No step needs a person's own computer:
-an agent on the build host can do all of it except the release itself.
+out to every project by a release.** An authorized maintainer works in the canonical source/build environment. Consumer agents take verified published releases in their existing claimed lanes; they never publish framework packages from a consumer.
 
 ## One source of truth per thing
 
@@ -56,7 +55,10 @@ pending verification, never a reason to publish the same version again:
 
   A frontend-only project has no Python comparison; independent widgets keep
   their own version line. A partially visible synchronized npm release is not
-  a valid update target. Offline/unavailable registry reads print `SKIPPED`,
+  a valid update target. An exact PyPI release can be visible before its
+  latest endpoint catches up. Publication remains pending if latest is
+  behind the submitted Python tag or a previously verified practice
+  receipt; no practice downgrade or duplicate package release. Offline/unavailable registry reads print `SKIPPED`,
   never a false pass or a dependency change. The agent takes the update in its
   own lane before new work. `practice-update` alone changes only the practice
   pointer, copied rules, index and lock; it never changes dependencies.
@@ -145,6 +147,41 @@ an implicit install, clears `node_modules` and hangs. Give the inner generator a
 time limit. Keep the generator's type-check and the frozen dependency and
 integrity checks; the flags only stop the implicit install.
 
+## Evidence of adoption, not a version claim
+
+Record one compact receipt in the existing owning plan, not a parallel
+spreadsheet or task board. Distinguish these independent states:
+
+| State | Minimum evidence |
+|---|---|
+| Published | Exact immutable tag, registry artifact identity and CI result |
+| Locks aligned | Reviewed source SHA, practice tag and frozen Python/npm lock hashes |
+| Image verified | Rebuilt immutable image ID, exact distribution/package readback |
+| Runtime verified | Actual selected running containers and mounted dependency tree agree with locks |
+| Stage accepted | Existing stage-specific tests, migrations/codegen where required, rollback and observed service behavior |
+
+A release, a lockfile and a baked image do not prove that a running
+container uses the same dependencies. In particular, do not advance
+the next consumer merely because its predecessor has an image-only
+receipt. If the first adopter is blocked, record the exact gate and
+retain the rollout hold; do not silently broaden scope or create a
+second Integration environment. An optional feature may remain disabled
+after the dependency upgrade. For example, database knowledge needs
+actual pgvector support, native actor/collection checks and migrations;
+a released provider SDK does not authorize spending or importing
+customer data. Projects without Django-CFG dependency pins take practice
+only, not an irrelevant Docker rebuild.
+
+Check the actual package family's declared and installed versions before
+starting new work. An offline read is UNKNOWN/SKIPPED, never green.
+If the project has independently approved release-age holds, preserve
+the held package family and record it explicitly. Do not override a
+company registry or substitute a different index merely to make a
+solver pass; a stale index/cache can be refreshed through the existing
+approved registry/toolchain. An incompatible dependency is a blocker,
+not permission to loosen pins. Run the no-cache rebuild and frozen
+install once per actual update, not repeatedly on every status check.
+
 ## Explicit development runtime mapping
 
 A project declares the development target in its custom layer, not in the
@@ -205,9 +242,86 @@ remove the database, media, application state, or dependency volumes. On a
 failed installation it stops rather than starting apps with a partial update.
 The actual Python distribution and resolved `node_modules` package versions
 are printed from inside the restarted containers; stale or locally linked
-versions fail. Rebuilding the image alone is not an upgrade when old volumes
+versions fail. For django-cfg 2.4.156+ selected unconditional uv root
+`ai` / `full` dependencies, the verifier also reads the locked native
+`openrouter` version (and its locked JSONPath dependency when present).
+It checks distribution metadata and rejects a shadowed/missing OpenRouter
+module. Do not require optional AI packages for a base-only consumer.
+If the installed extra is chosen by an optional group or workspace-specific
+installer, explicitly list the additional locked distributions in that
+service's `python_packages` verification field. The lock, not a hardcoded
+SDK version or a floating latest, determines the expected version. Rebuilding the image alone is not an upgrade when old volumes
 mask its dependencies. `FRAMEWORK_RUNTIME=none` is an explicit opt-out for a
 non-Docker project only and prints `SKIPPED`, not a container verification.
+
+## Active and intentionally stopped development stages
+
+The single-stage map above is still supported. A selected `restart`
+service must already be running; do not use an ordinary dependency
+update to start an unadmitted or intentionally stopped stage. For separate
+Story and Integration projects, supply one explicit map per existing
+stage, with the same field contract and an `image_only` service list.
+For example (replace service/image/member paths with reviewed project
+facts):
+
+```json
+{
+  "stages": [
+    {
+      "stage": "story",
+      "compose": ["docker", "compose", "-p", "example-story", "-f", "compose.story.yaml"],
+      "build": ["storybook"],
+      "restart": ["storybook"],
+      "refresh": [{"service": "frontend-deps"}],
+      "verify": [{"service": "storybook", "frontend": "/workspace/frontend"}]
+    },
+    {
+      "stage": "integration",
+      "compose": ["docker", "compose", "-p", "example-integration", "-f", "compose.integration.yaml"],
+      "build": ["django", "web"],
+      "restart": [],
+      "image_only": ["django", "web"],
+      "refresh": [],
+      "verify": [
+        {"service": "django", "python": "/opt/venv/bin/python"},
+        {"service": "web", "frontend": "/workspace/frontend"}
+      ]
+    }
+  ]
+}
+```
+
+All mappings and their combined Python/frontend coverage are checked
+before mutation. Stopped targets require an explicit image name and
+cannot be running, paused or transitioning. The tool rebuilds the
+image with no-cache/pull, resolves its immutable local image ID and
+runs only the version-check entrypoint in a disposable no-network,
+read-only container without Compose mounts. It never starts the
+stopped app or refreshes its dependency volumes. The result is
+`IMAGE_ONLY_VERIFIED`, not mounted-runtime or Integration acceptance.
+A failed baked-image check stops before interrupting the active Story
+stage. When a stopped stage is eventually admitted, refresh its
+actual dependency mounts and perform its normal runtime gate before
+claiming adoption. A missing baked dependency is a failed image
+check, not permission to silently start the stage.
+
+Keep one explicitly selected Compose project per map; shared image
+tags spanning separate stage builds are refused. Shared image and
+volume ownership stays with the deployment manifest/owner, not the
+stage name. The updater checks selected named dependency volumes
+against actual running host container consumers before mutation
+and again after stopping the claimed services; an external or
+unlisted consumer blocks refresh. Refresh services cannot mount
+unrelated named data volumes, or a named dependency volume reserved
+by an image-only service. Bind-mounted dependency trees need their
+existing explicit project path/consumer ownership review as well;
+the named-volume check is not proof of exclusive bind ownership.
+Hold the existing stage/update lock and retain prior immutable
+image IDs and recoverable dependency/rollback evidence. The tool
+does not promise atomic rollback across stages, create a new stage
+or grant production authority. A partial failure must be recorded
+and reconciled by the existing owner, not followed by a global
+restart or prune.
 
 ## Framework release completion (maintainers)
 
@@ -222,7 +336,12 @@ submitted tag, `make framework-release-finish FRAMEWORK_RELEASE=<tag> YES=1`
 resumes completion. It reads the tag's
 committed manifests and registry, never uploads an already accepted package.
 If indexing is pending, resume that command after the exact tagged versions
-are visible; do not bump again, re-publish, or move the tag. The practice
+are visible and the PyPI latest observation is at least the submitted
+Python release and every previous verified manifest/receipt. The direct
+practice publisher independently rechecks this lower bound, including
+npm or practice-only releases. If a registry response regresses, fail
+closed without changing a tag, manifest or announcement. Do not bump
+again, re-publish, move the tag or invent the latest version from source. The practice
 manifest keeps completed framework tag receipts so retrying the same completion
 does not create duplicate practice releases. Publication stays in Trusted
 Publishing; the public CI job does not acquire private repository credentials.

@@ -1,5 +1,5 @@
 {
-  "version": "3.4.75",
+  "version": "3.4.76",
   "django_cfg": "2.4.156",
   "framework_releases": [
     "npm-v0.1.70",
@@ -104,9 +104,9 @@
     "base/design/wireframes/frames.mjs": "a858c20e981648df42d2ac4db3af0aaff9f5411def1017468206b36e83681c5a",
     "base/design/wireframes/render.mjs": "5324fba696063fd21d5d6e6c6bc280c545f92484320cb54162f2047145a5d0b3",
     "base/external-service-usage-alerts.md": "4a0e20e3601d6919cece545f99a884729b512885fa1fda73894eb39836893883",
-    "base/framework-images.py": "07495a8cdd4f45ef7036ea8581904692b10f5ef76c89fddd649f952f1f2dcba3",
-    "base/framework-images.test.py": "0f546f7c4c66113accb5292fca22dad1510282e4a947a1c365f6b8b6118823da",
-    "base/framework-updates.md": "5a7707b44b27bf388c7e2472a0edfbce4b600cb541312eddde26d3140e91688b",
+    "base/framework-images.py": "49c58b29c1c2f2f1ecae2cc6d11b7f9abb3d5f5fac94951d00b471ad0f280fd4",
+    "base/framework-images.test.py": "1797a91f5f23c66de9ae4ce8a84699c3c8ffe325af486a9c767b3254e77d52d1",
+    "base/framework-updates.md": "29e7e36089231f15d13d0a74bd1a18d1684ae8c0be69095ad90e08b880984bf6",
     "base/framework.mjs": "2c0d476c53446b1addb3dbca8906b6e462a8b768a6b60f4d4d27f977cd5def55",
     "base/framework.test.mjs": "e8f7723d56f9fdd7ae3e599cd55dceac3fccec65b0c35d467e415ddd1da0e817",
     "base/githooks/install.sh": "ff3f4b29eeb45ce3e6c2e215285ba1582ad5701b14c3eeaefadbb0e847c3d453",
