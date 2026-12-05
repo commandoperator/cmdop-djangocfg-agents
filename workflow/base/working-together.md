@@ -24,6 +24,18 @@ process works").
 | Releases, deploys, exposing ports, tokens, one-time codes, money | the owner, or a maintainer the owner named | waits for the release; never works around it |
 | A decision the owner made | the owner | follows it; a better idea goes back to the owner, not around them |
 
+## Work together inside one project
+
+Follow the [entry and exit contract](multi-agent-lanes.md#every-agents-entry-and-exit-contract)
+on every session. Read the actual neighboring plans, claims, branches and
+runtime state before writing. Offer a bounded review or handoff of abandoned
+work rather than start a competing branch or Docker environment. A handoff
+changes the owner only when accepted or recovered under the existing claim
+rules. Integrate verified slices into main, and close eligible lanes and
+resources with evidence. Use the existing Board/MCP coordination when
+admitted, otherwise the authorized private message surface; no duplicate
+task registry.
+
 ## How work crosses between projects
 
 1. **A gap in the framework** (a bug, a missing primitive, a rule that is wrong):

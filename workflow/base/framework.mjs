@@ -93,6 +93,100 @@ export async function targets(pins, {read=readRegistry, keepNpm=false}={}) {
   return selected;
 }
 
+// Only our reviewed first-party package families use this short floor.
+// Do not modify a project's third-party package-manager age policy.
+export const FIRST_PARTY_PUBLICATION_AGE_MS = 10 * 60 * 1000;
+
+function publishedTime(value, now) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value)) {
+    throw new Error('missing exact publication time');
+  }
+  const time=Date.parse(value);
+  if (!Number.isFinite(time) || time>now) throw new Error('invalid or future publication time');
+  if (now-time<FIRST_PARTY_PUBLICATION_AGE_MS) throw new Error('first-party publication age hold until '+new Date(time+FIRST_PARTY_PUBLICATION_AGE_MS).toISOString());
+  return time;
+}
+
+function artifactUrl(value, host) {
+  const u=new URL(value);
+  if (u.protocol!=='https:' || u.hostname!==host || u.port || u.username || u.password || u.hash || u.search) {
+    throw new Error('unexpected registry artifact URL');
+  }
+  return u.href;
+}
+
+function npmArtifact(doc, name, version) {
+  if (doc?.name!==name || doc?.version!==version ||
+      typeof doc.dist?.integrity!=='string' || !/^sha512-[A-Za-z0-9+/]{86}==$/.test(doc.dist.integrity)) {
+    throw new Error('invalid exact npm artifact identity: '+name);
+  }
+  return {integrity:doc.dist.integrity,url:artifactUrl(doc.dist.tarball,'registry.npmjs.org')};
+}
+
+export async function artifactReachable(url, {fetchImpl=fetch}={}) {
+  const r=await fetchImpl(url,{method:'HEAD',redirect:'error',headers:{'cache-control':'no-cache'},signal:AbortSignal.timeout(10_000)});
+  const size=r.headers.get('content-length');
+  const type=r.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  // npm serves exact tarballs over HTTP/2 without Content-Length.
+  // HEAD proves reachability only; frozen install verifies actual bytes.
+  if (r.status!==200 || !['application/octet-stream','binary/octet-stream','application/gzip','application/x-gzip','application/x-tar','application/zip'].includes(type)
+      || (size!==null && (!/^\d+$/.test(size) || !Number.isSafeInteger(Number(size)) || Number(size)<=0))) {
+    throw new Error('registry artifact unavailable');
+  }
+}
+
+// Read-only admission of an exact changed first-party graph. Full packument
+// supplies npm's per-version publication timestamp; the exact version endpoint
+// must agree with its digest and tarball. Already aligned families do not
+// acquire a new artificial age hold on every status/update check.
+export async function admitPublication(pins, selected, {read=readRegistry,reachable=artifactReachable,now=Date.now(),keepNpm=false}={}) {
+  validatePlan(pins,selected);
+  const pythonChanged=Boolean(pins.python && selected['django-cfg']!==pins.python);
+  const npmChanged=!keepNpm && pins.declarations.some(d=>selected[d.name]!==d.version);
+  const jobs=[];
+  if (pythonChanged) jobs.push(async()=>{
+    const version=stable(selected['django-cfg']);
+    const d=await read('https://pypi.org/pypi/django-cfg/'+version+'/json');
+    if (d.info?.name?.toLowerCase().replaceAll('_','-')!=='django-cfg' || d.info.version!==version ||
+        !Array.isArray(d.urls) || d.urls.length!==2) throw new Error('invalid exact Python release');
+    const kinds=new Set(),files=[];
+    for(const file of d.urls) {
+      if (file.yanked!==false || !['bdist_wheel','sdist'].includes(file.packagetype) ||
+          kinds.has(file.packagetype) || !/^[a-f0-9]{64}$/.test(file.digests?.sha256??'') ||
+          (file.packagetype==='bdist_wheel' && file.filename!=='django_cfg-'+version+'-py3-none-any.whl') ||
+          (file.packagetype==='sdist' && file.filename!=='django_cfg-'+version+'.tar.gz')) throw new Error('invalid Python artifact');
+      kinds.add(file.packagetype);
+      const published=publishedTime(file.upload_time_iso_8601,now);
+      const url=artifactUrl(file.url,'files.pythonhosted.org');
+      await reachable(url);
+      files.push({filename:file.filename,sha256:file.digests.sha256,published,url});
+    }
+    return {name:'django-cfg',version,files};
+  });
+  if(npmChanged) {
+    const names=new Set(pins.declarations.map(d=>d.name));
+    if([...names].some(n=>CORE.has(n))) for(const n of CORE) names.add(n);
+    const coreVersions=new Set([...names].filter(n=>CORE.has(n)).map(n=>stable(selected[n])));
+    if(coreVersions.size>1) throw new Error('mixed synchronized npm core');
+    for(const name of [...names].sort()) jobs.push(async()=>{
+      if (!/^@djangocfg\/[a-z0-9-]+$/.test(name)) throw new Error('invalid framework package name');
+      const version=stable(selected[name]),url='https://registry.npmjs.org/'+encodeURIComponent(name);
+      const [packument,exact]=await Promise.all([read(url),read(url+'/'+version)]);
+      if(packument.name!==name) throw new Error('registry identity mismatch');
+      const a=npmArtifact(packument.versions?.[version],name,version),b=npmArtifact(exact,name,version);
+      if(a.integrity!==b.integrity||a.url!==b.url) throw new Error('changed npm artifact: '+name);
+      const published=publishedTime(packument.time?.[version],now);
+      await reachable(a.url);
+      return {name,version,published,...a};
+    });
+  }
+  // At most four full packuments in flight; no persistent cache or retry
+  // storm. A missing/unknown artifact stops the update.
+  const evidence=[];
+  for(let i=0;i<jobs.length;i+=4) evidence.push(...await Promise.all(jobs.slice(i,i+4).map(job=>job())));
+  return evidence;
+}
+
 export function statusLine(pins, selected) {
   const behind=[];
   if (pins.python && compare(pins.python,selected['django-cfg'])<0) behind.push('django-cfg '+pins.python+'→'+selected['django-cfg']);
@@ -173,7 +267,10 @@ async function main() {
     if (cmd==='plan') {
       if (pins.py && !existsSync(join(pins.py,'uv.lock'))) throw new Error('configured Python lock is missing; use a full checkout or set PY_DIR empty');
       if (pins.fe && !existsSync(join(pins.fe,'package.json'))) throw new Error('configured frontend manifest is missing; use a full checkout or set FE_DIR empty');
-      const selected=await targets(pins,{keepNpm:values['keep-npm']});validatePlan(pins,selected);console.log(JSON.stringify(selected));return; }
+      const selected=await targets(pins,{keepNpm:values['keep-npm']});validatePlan(pins,selected);
+      const evidence=await admitPublication(pins,selected,{keepNpm:values['keep-npm']});
+      if(evidence.length) console.error('framework: first-party publication eligible '+JSON.stringify(evidence));
+      console.log(JSON.stringify(selected));return; }
     if (cmd==='check-pnpm-version') { checkPnpmVersion(pins,values['tool-version']??''); return; }
     const selected=JSON.parse(values.plan??'{}');
     if (cmd==='align-npm') alignNpm(pins,selected);

@@ -1,7 +1,7 @@
 ---
 title: Multi-agent worktree lifecycle
 status: current
-version: "1.8"
+version: "1.9"
 audience: agents, developers, maintainers
 last_reviewed: 2026-12-05
 ---
@@ -10,6 +10,56 @@ last_reviewed: 2026-12-05
 
 One outcome, one owning plan, one writer claim. Use the canonical repository's
 Git object database; a new agent session does not need a new full clone.
+
+## Every agent's entry and exit contract
+
+Parallel agents are teammates of the same project, not owners of competing
+copies of it. The following is required on every new or resumed work session,
+including a session taking over an earlier agent's work:
+
+1. **Read the shared state before writing.** Read the current owning plans,
+   active claims and unread scoped messages. Compare the actual repository,
+   worktree inventory and relevant branch tips with fresh integration main.
+   Inspect the existing stage/runtime inventory, including stopped and
+   owner-unknown containers, images, volumes, labs and rollback pins.
+   Reuse existing read-only audit receipts when their observed identities
+   remain current; do not run a full expensive audit for every tiny change.
+2. **Reconcile neighbors.** Identify the adjacent agents' current write
+   scopes, dependencies and blockers. Offer a concrete review, evidence,
+   integration or handoff for a blocked or abandoned item before starting a
+   competing implementation. Work on a disjoint admitted item while waiting
+   for a conflicting claim to be resolved. Silence, old commits, a stopped
+   container or a vanished chat do not transfer ownership.
+3. **Claim the smallest complete outcome.** Record one existing plan, one
+   write scope and owner, and reuse its existing eligible lane and stage.
+   Do not create a new branch, worktree, full clone, Compose project,
+   dependency store or persistent environment merely because another agent
+   joins. Different agents can perform read-only review and disjoint
+   lightweight work without a new checkout or service. Never write the
+   same files, refs or mutable runtime concurrently; coordinate narrow
+   shared-resource changes explicitly.
+4. **Deliver and converge.** Commit and push the verified slice, integrate
+   it into the one authoritative main, read back the resulting remote SHA,
+   and report the actual gates. Help resolve neighboring merge blockers
+   without taking their write claim. Work is not finished just because a
+   task branch was pushed. Park a genuinely blocked or experimental
+   change only with a named owner, reason, preservation evidence and
+   explicit next review/expiry.
+5. **Leave less residue, not more.** At closure and during the existing
+   periodic review, advance qualified retirement of integrated branches,
+   redundant checkouts, superseded build images, finished containers and
+   disposable caches. Verify current/rollback and all-state consumers.
+   Preserve unique work and data; transfer unresolved ownership rather
+   than delete an unknown resource. Use the established retention rules
+   below, not a new cleanup daemon or broad prune.
+
+Coordinate directly through the admitted project-scoped CMDOP Board/MCP
+tools, or the existing authorized private mailbox while Board is not
+available. Record claims and outcomes in the repository plan. A new chat,
+tool session or agent does not create a new task authority. No agent may
+clear another live claim, cancel another job, or remove its runtime to
+manufacture available capacity. Follow the existing claim recovery and
+handoff procedure before taking over abandoned work.
 
 ## Admission and budget
 
@@ -57,6 +107,13 @@ branch name (for example lane/owner-task), not a branch per agent
 session or command. Reuse existing eligible worktree paths. Keep
 historical locations in the census until reviewed retirement; never
 bulk-migrate them merely to conform to the layout.
+
+Treat branch count as a delivery backlog, not parallelism capacity.
+Review local and remote task heads together; resolve integrated/superseded
+refs, explicitly parked changes and abandoned claims with their owners.
+Do not let a successful merge leave a permanent development branch and
+worktree behind. The three-checkout cap is not a license to accumulate
+unlimited unmerged branches.
 
 Default to one protected integration trunk (normally main). A temporary
 migration/integration or release-support branch needs an explicit
@@ -452,6 +509,15 @@ all owners and actual runtime/rollback dependencies are reconciled.
 No per-project global prune or app-container Docker socket.
 
 ## Coordination
+
+At session entry read the current project's own active claims and unread
+messages, acknowledge new requests, and reconcile settled handoffs.
+Neighbors can ask each other to review, unblock, integrate or take over
+an exact task. A transfer names the source, target owner, write scope,
+current Git/runtime state, effects already committed, outstanding gates
+and next action. Obtain explicit acceptance or qualified claim recovery
+before mutation. No cross-project writes or resource removal merely
+because a peer needs help.
 
 The repository's `@dev` plan owns task state, claims and evidence.
 Git commits and registry/runtime receipts prove delivery. Board or mailbox

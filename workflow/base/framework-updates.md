@@ -1,9 +1,9 @@
 ---
 title: Framework updates and change requests
 status: current
-version: "1.2"
+version: "1.3"
 audience: django, frontend, agents, maintainers
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-05
 ---
 
 # Framework updates and change requests
@@ -147,6 +147,35 @@ an implicit install, clears `node_modules` and hangs. Give the inner generator a
 time limit. Keep the generator's type-check and the frozen dependency and
 integrity checks; the flags only stop the implicit install.
 
+## First-party package publication admission
+
+For the independently published Django-CFG PyPI and synchronized
+`@djangocfg/*` npm release families, allow a frozen Integration update
+when the **last required exact registry artifact has been published for
+at least 10 minutes** and the complete selected family is independently
+verified. This replaces an arbitrary 24-hour wait for these first-party
+packages; it is not permission to shorten a third-party supply-chain
+quarantine or an independently required incident/security hold.
+
+The existing updater checks the exact selected version, publication time,
+non-yanked Python wheel and source archive SHA-256, every synchronized
+core package and selected independent widget's SHA-512 integrity and
+artifact reachability before lock mutation. Unknown, missing, future,
+changed or partially visible metadata holds; a timestamp alone never
+qualifies a release. No source-only version or latest tag alone is enough.
+Keep the exact immutable release and registry evidence in the owning plan,
+and preserve package-manager integrity/frozen-lock checks on installation.
+The published-package gate, first-consumer runtime acceptance and product
+deployment approval are three different gates.
+
+An existing package-manager minimum-release-age policy for unrelated
+dependencies stays intact. When necessary, an exact first-party
+name/version exception to that policy requires the above qualified
+registry receipt and reviewed frozen graph, never a wildcard, disabling
+integrity, changing registry, or globally lowering age protection.
+Source-only work may proceed before eligibility; no dependency activation
+or production admission follows from time alone.
+
 ## Evidence of adoption, not a version claim
 
 Record one compact receipt in the existing owning plan, not a parallel
@@ -174,8 +203,7 @@ only, not an irrelevant Docker rebuild.
 
 Check the actual package family's declared and installed versions before
 starting new work. An offline read is UNKNOWN/SKIPPED, never green.
-If the project has independently approved release-age holds, preserve
-the held package family and record it explicitly. Do not override a
+If the project has an independently approved incident or security hold beyond the normal first-party publication admission, preserve the held package family and record the reason explicitly. Do not override a
 company registry or substitute a different index merely to make a
 solver pass; a stale index/cache can be refreshed through the existing
 approved registry/toolchain. An incompatible dependency is a blocker,

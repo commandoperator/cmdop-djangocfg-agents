@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { alignNpm, checkPnpmVersion, compare, pythonPin, readPins, statusLine, targets, validatePlan, verifyLocks } from './framework.mjs';
+import { admitPublication, artifactReachable, FIRST_PARTY_PUBLICATION_AGE_MS, alignNpm, checkPnpmVersion, compare, pythonPin, readPins, statusLine, targets, validatePlan, verifyLocks } from './framework.mjs';
 
 const core='@djangocfg/ui-core', api='@djangocfg/api', widget='@djangocfg/widget-data';
 function fixture(t, python='2.4.138', frontend='2.1.671') {
@@ -122,4 +122,54 @@ test('pnpm 12 package-manager document does not hide workspace pins or stale cop
   assert.throws(()=>verifyLocks(f.pins(),selected),/pnpm lock/);
   writeFileSync(path,manager+lock.replace("'@djangocfg/ui-core@2.1.678':","'@djangocfg/ui-core@2.1.671':"));
   assert.throws(()=>verifyLocks(f.pins(),selected),/pnpm lock/);
+});
+
+
+test('first-party graph age admission uses last exact artifact and refuses incomplete or changed identity',async t=>{
+  const f=fixture(t),pins=f.pins(),selected=await targets(pins,{read:registry});
+  const now=Date.parse('2026-12-05T12:00:00Z');
+  const time=new Date(now-FIRST_PARTY_PUBLICATION_AGE_MS).toISOString();
+  const integrity='sha512-'+Buffer.alloc(64,1).toString('base64');
+  const reads=[],heads=[];
+  const doc=(name,version)=>({name,version,dist:{integrity,tarball:'https://registry.npmjs.org/'+encodeURIComponent(name)+'/-/artifact.tgz'}});
+  const read=async url=>{
+    reads.push(url);
+    if(url.includes('pypi.org')) return {info:{name:'django-cfg',version:selected['django-cfg']},urls:[
+      {filename:'django_cfg-'+selected['django-cfg']+'-py3-none-any.whl',packagetype:'bdist_wheel',yanked:false,digests:{sha256:'a'.repeat(64)},upload_time_iso_8601:time,url:'https://files.pythonhosted.org/wheel.whl'},
+      {filename:'django_cfg-'+selected['django-cfg']+'.tar.gz',packagetype:'sdist',yanked:false,digests:{sha256:'b'.repeat(64)},upload_time_iso_8601:time,url:'https://files.pythonhosted.org/source.tar.gz'},
+    ]};
+    const [name,version]=url.slice('https://registry.npmjs.org/'.length).split('/').map(decodeURIComponent);
+    if(version) return doc(name,version);
+    const v=selected[name];
+    return {name,time:{[v]:time},versions:{[v]:doc(name,v)}};
+  };
+  const reachable=async url=>heads.push(url);
+  const evidence=await admitPublication(pins,selected,{read,reachable,now});
+  assert.equal(evidence.length,13); // Python + 11 core + one widget
+  assert.equal(heads.length,14);
+  await assert.rejects(admitPublication(pins,selected,{read,reachable,now:now-60_000}),/publication age hold/);
+  await assert.rejects(admitPublication(pins,selected,{read:async u=>{
+    const d=await read(u);
+    if(u.endsWith('/2.1.678')&&d.name===api)d.dist.integrity='sha512-'+Buffer.alloc(64,2).toString('base64');
+    return d;
+  },reachable,now}),/changed npm artifact/);
+  await assert.rejects(admitPublication(pins,selected,{read:async u=>{
+    const d=await read(u);if(u.endsWith(encodeURIComponent(api)))delete d.time;return d;
+  },reachable,now}),/publication time/);
+  await assert.rejects(admitPublication(pins,selected,{read,reachable:async()=>{throw Error('offline artifact')},now}),/offline artifact/);
+  const held=await targets(pins,{read:registry,keepNpm:true});
+  assert.equal((await admitPublication(pins,held,{read,reachable,now,keepNpm:true})).length,1);
+});
+
+
+test('exact artifact HEAD permits npm binary responses without length, not missing or empty artifacts',async()=>{
+  const url='https://registry.npmjs.org/@djangocfg/api/-/fixture.tgz';
+  const response=(status,headers)=>async (actual,opts)=>{
+    assert.equal(actual,url); assert.equal(opts.method,'HEAD'); assert.equal(opts.redirect,'error');
+    return new Response(null,{status,headers});
+  };
+  await artifactReachable(url,{fetchImpl:response(200,{'Content-Type':'application/octet-stream'})});
+  await assert.rejects(artifactReachable(url,{fetchImpl:response(404,{'Content-Type':'application/octet-stream'})}),/unavailable/);
+  await assert.rejects(artifactReachable(url,{fetchImpl:response(200,{'Content-Type':'application/octet-stream','Content-Length':'0'})}),/unavailable/);
+  await assert.rejects(artifactReachable(url,{fetchImpl:response(200,{'Content-Type':'text/html'})}),/unavailable/);
 });
