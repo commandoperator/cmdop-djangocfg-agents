@@ -130,8 +130,13 @@ database consoles, the API schema and docs of a closed API, and any side service
   through the workspace ([previews](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/build-host.md#reviewing-a-private-preview-not-a-port)).
   A guest gets a time-limited share link to that one surface. Adding the label on a production machine is the
   machine owner's decision, like any exposure.
-- **The tunnel is a second lock, not the only one.** The surface keeps its own sign-in (the admin keeps its
-  staff sign-in and OTP); the tunnel decides who may knock.
+- **Authenticated private transport plus ordinary application authorization.** The tunnel decides who may reach
+  the operator surface and enforces workspace identity, scoped access and revocation. Django retains its normal
+  staff sign-in, permissions and CSRF checks. For a verified tunnel-only deployment, an additional application-level
+  OTP/TOTP challenge is optional, not a mandatory release gate. Do not require enrollment, a package upgrade or
+  duplicate login infrastructure merely to add that challenge. This does not permit a public Admin route or replace
+  the tunnel with BasicAuth. Preserve existing protections until the private path and external/direct-origin denial
+  are actually verified.
 - **Django refuses the admin on public hosts** even if a router appears by mistake: `admin_access.allowed_networks`
   can restrict the caller network. Set `operator_access.hosts` for shared staff routes and
   `admin_access.hosts` if the admin uses a different private host. Guarded routes answer 404 on public hosts.
