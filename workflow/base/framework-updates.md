@@ -378,6 +378,16 @@ manifest keeps completed framework tag receipts so retrying the same completion
 does not create duplicate practice releases. Publication stays in Trusted
 Publishing; the public CI job does not acquire private repository credentials.
 
+### Independent package and feature admission
+
+Publish a qualified backward-compatible package slice when its own release gates pass.
+Do not hold unrelated Python/npm releases for an unfinished, default-off feature's product
+activation. Keep unqualified behavior out of defaults and do not advertise it as a deployed
+or accepted consumer contract. Record the exact feature hold in its owning plan. Consumer
+adoption still requires the frozen installed artifact and the relevant Integration/RC
+security, data and rollback gates. Never substitute a successful package upload for a
+product deployment or bypass an applicable safety check to shorten a release.
+
 ## Proposing a change
 
 When the framework is the right owner (a bug, a missing prop, a rule, a

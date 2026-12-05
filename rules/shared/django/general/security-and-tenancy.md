@@ -97,6 +97,16 @@ server).
   (static export, realtime, large uploads) the gateway routes only the listed paths. A blanket `/api/*` rewrite or
   path prefix to Django is the public API again. Page reads go through server rendering, not the browser. The
   mechanics: [Browser calls when the API is closed](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/frontend/djangocfg/api-and-others.md#browser-calls-when-the-api-is-closed).
+- **Authorize the observed canonical operation, not URL spelling.** A trusted ingress may normalize a request
+  before the browser handler sees it. Check the actual method, reviewed operation, typed path and complete query;
+  forward exactly that admitted target to the fixed internal origin. Django applies that operation's own auth,
+  tenant/object scope and limits. Do not claim to recover discarded original bytes or trust browser original-URI
+  headers; an operation whose signature really binds raw bytes needs a separately proved earlier boundary.
+  Keep ingress sanitation and default-deny for unknown/ambiguous operations, unsupported methods and parameters.
+- **One server-issued visitor envelope.** Reuse the signed visitor receiver in the common edge layer for optional
+  visitor IP and public origin attribution. Explicit trusted socket peers and a server secret are required.
+  Neither a signed visitor nor an attributed origin grants account, tenant, entitlement, bot exemption or CSRF
+  authority. Preserve the actual connecting peer and ordinary authorization checks.
 - **Admin and operator tools are reached privately** (a CMDOP private preview), never through a public path, secret
   or not: [Operator surfaces are private](#operator-surfaces-are-private).
 - **What must be public goes through one gateway host with an explicit allow-list**, path by path: a paid API by key,

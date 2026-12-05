@@ -172,6 +172,23 @@ Use `createApiProxyRoute` from `@djangocfg/nextjs/api-proxy`. Generate its metho
 with the TypeScript target's `browser_tags` or the schema's `x-cfg-browser: true`. Run
 `pnpm exec djangocfg-check-static-origin` after building the frontend.
 
+For a reviewed typed policy, use the same handler and opt in to the Python generator's
+`browser_reviewed` output. Review the generated application operations and the explicitly selected
+framework operations, and pin their semantic digest separately. One owner-approved list, not a second
+proxy or a hand-written copy of generated schemas. Unsupported parameter serialization remains a
+generation/adoption error; do not expand a whole namespace to make an unsupported caller pass.
+
+The canonical request the trusted handler actually receives is the operation authority. Forward its
+admitted method/path/query to the fixed internal origin, with no later reinterpretation. Duplicate
+singleton queries, ambiguous typed values and unknown operations deny. Next's internal URL hostname
+is not the public origin: configure the exact deployment origin on the server; do not trust browser
+forwarding headers. Reuse the shared signed visitor envelope and Python verifier for metadata.
+Export explicit local HEAD/OPTIONS handlers; keep auth, Origin, body, quota and no-store independent.
+Test the real built runtime behind the project's existing gateway, comparing the selected operation
+and forwarded target, not just status codes. If an ingress has already discarded a raw spelling, do
+not claim that it can be reconstructed or refused after the fact. Exact raw-byte signatures and
+uploads, streams or static-export gateways keep their separately reviewed transports.
+
 **The generated store is the only auth engine.** Do not build a second session
 layer beside it: it already refreshes before an expired token is sent and on a
 401, keeps tabs in step (a `storage` signal, focus, an expiry timer), lets one
