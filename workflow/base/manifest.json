@@ -1,5 +1,5 @@
 {
-  "version": "3.4.80",
+  "version": "3.4.81",
   "django_cfg": "2.4.156",
   "framework_releases": [
     "npm-v0.1.70",
@@ -36,7 +36,7 @@
     "base/README.md": "107e8b08094e579f17d0b68ae15b6c323832be5e2108bde32ae33f9e52dda627",
     "base/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/brief.md": "b0a78daf60f33600f0ea2a4babacb75348e63ae3d78db41b289ea143db90d113",
-    "base/build-host.md": "c1e19430dfcf3ab77113fb3202ba8340d707cb307f66de591d6e5cc0e7d25d00",
+    "base/build-host.md": "bd8eb6098380211e322b5f18fe6f4c5fba778b6f9759d7d734e09627ddc60154",
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
@@ -115,9 +115,9 @@
     "base/hooks.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
     "base/host-footprint.py": "42a920d3967b1fc6c9880a4f8ba664f4e16ff9304945f7e70255e04ca47bc1a1",
     "base/host-footprint.test.py": "58c349104350b8bafcb7a7cabb20b8da86b9e3ff6531d08f0166f2f8264ee4b5",
-    "base/lane-audit.py": "bc4076cd71b0c09a77db4aa41faa6355d385a7333dcea85bfc6b538aabb2a0b1",
-    "base/lane-audit.test.py": "c8bbef980a8220fda2177b08076e0936b9c8b5e9139d2256ea805ca8ec50ead4",
-    "base/multi-agent-lanes.md": "3f9cb1c053c065b23423be3490362cc89e98939cb8878e8e1b95ce4a43fdd282",
+    "base/lane-audit.py": "63fc2056675a821b63a6902431a283e94b8c8911b994e89034a8f62966ca35a4",
+    "base/lane-audit.test.py": "75842b758686a2bfac355e545b6f13153d9f7d1dd0fb677ef05be9cc67774ca9",
+    "base/multi-agent-lanes.md": "400e83667faed57b0eacd7a0d9714abf307b5453e71dda36517073f5e17f032f",
     "base/new-project.md": "eadb33f2da11002fe39d25b138cdd0686e95640fb1a4665e077ee99ef41e43cb",
     "base/notion.md": "124ed279c02c7da41c5c94ba874d3c236b1d8228fa4b512e8fbcfd3d1d7456fe",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",

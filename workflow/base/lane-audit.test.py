@@ -2,6 +2,9 @@
 from pathlib import Path
 import importlib.util
 import json
+import hashlib
+import os
+import tarfile
 import subprocess
 import tempfile
 import unittest
@@ -445,6 +448,171 @@ class LaneTests(unittest.TestCase):
         self.assertEqual(result["identity_coverage"]["owner_attested_stores"], 1)
         self.assertEqual(result["identity_coverage"]["unknown_stores"], 0)
         self.assertFalse(result["inventory_incomplete"])
+
+    def test_native_remove_gate_detects_deinitialized_metadata_in_one_census(self):
+        module = self.root.parent / "native-gate-child"
+        module.mkdir()
+        git(module, "init", "--initial-branch=main")
+        git(module, "config", "user.name", "Fixture")
+        git(module, "config", "user.email", "fixture@example.invalid")
+        git(module, "commit", "--allow-empty", "-m", "child")
+        git(self.root, "-c", "protocol.file.allow=always", "submodule", "add", str(module), "child")
+        git(self.root, "commit", "-m", "gitlink")
+        self.head = git(self.root, "rev-parse", "HEAD")
+        active = self.lane("populated")
+        vacant = self.lane("never-initialized")
+        git(active, "-c", "protocol.file.allow=always", "submodule", "update", "--init")
+        before = audit.inventory(self.root, declaration=self.declaration())
+        self.assertEqual(self.row(before, active)["native_remove_gate"], "per_worktree_modules_metadata")
+        self.assertEqual(self.row(before, vacant)["native_remove_gate"], "no_submodule_blocker_observed")
+        git(active, "submodule", "deinit", "--", "child")
+        admin = Path(git(active, "rev-parse", "--absolute-git-dir"))
+        self.assertTrue((admin / "modules").is_dir())
+        refused = subprocess.run(["git", "-C", str(self.root), "worktree", "remove", str(active)],
+                                 capture_output=True, text=True)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("submodules", refused.stderr)
+        after = audit.inventory(self.root, declaration=self.declaration())
+        self.assertEqual(self.row(after, active)["native_remove_gate"], "per_worktree_modules_metadata")
+        self.assertEqual(after["native_remove_gate_counts"]["per_worktree_modules_metadata"], 1)
+        self.assertFalse(self.row(after, active)["deletion_authorized"])
+        self.assertTrue(active.exists())
+
+    def test_native_single_force_is_recoverable_only_in_disposable_fixture(self):
+        # This is deliberately NOT a retirement command or permission for real
+        # checkouts. All repositories here were created inside TemporaryDirectory.
+        module = self.root.parent / "archive-child"
+        module.mkdir()
+        git(module, "init", "--initial-branch=main")
+        git(module, "config", "user.name", "Fixture")
+        git(module, "config", "user.email", "fixture@example.invalid")
+        git(module, "commit", "--allow-empty", "-m", "child")
+        git(self.root, "-c", "protocol.file.allow=always", "submodule", "add", str(module), "child")
+        git(self.root, "commit", "-m", "gitlink")
+        self.head = git(self.root, "rev-parse", "HEAD")
+        target, keep = self.lane("retire"), self.lane("keep")
+        for checkout in (target, keep):
+            git(checkout, "-c", "protocol.file.allow=always", "submodule", "update", "--init")
+        child = target / "child"
+        pin = git(child, "rev-parse", "HEAD")
+        git(child, "config", "user.name", "Fixture")
+        git(child, "config", "user.email", "fixture@example.invalid")
+        git(child, "switch", "-c", "private")
+        git(child, "commit", "--allow-empty", "-m", "reflog-only child commit")
+        unique = git(child, "rev-parse", "HEAD")
+        git(child, "switch", "--detach", pin)
+        git(child, "branch", "-D", "private")
+        blob = subprocess.check_output(["git", "-C", str(child), "hash-object", "-w", "--stdin"],
+                                       input=b"synthetic unreachable blob").decode().strip()
+        admin = Path(git(target, "rev-parse", "--absolute-git-dir"))
+        child_admin = Path(git(child, "rev-parse", "--absolute-git-dir"))
+        (child_admin / "info").mkdir(exist_ok=True)
+        (child_admin / "info/exclude").write_text("private.bin\n")
+        (child / "private.bin").write_bytes(b"synthetic private receipt")
+        self.assertEqual(git(target, "status", "--porcelain", "--ignore-submodules=none"), "")
+        self.assertEqual(git(child, "status", "--porcelain"), "")
+        common = self.root / ".git"
+        self.assertEqual(admin, common / "worktrees/retire")
+        self.assertEqual(child_admin, admin / "modules/child")
+
+        def snapshot(path):
+            result = {}
+            for item in path.rglob("*"):
+                key = str(item.relative_to(path))
+                mode = item.lstat().st_mode
+                if item.is_symlink():
+                    result[key] = (mode, os.readlink(item))
+                elif item.is_file():
+                    result[key] = (mode, hashlib.sha256(item.read_bytes()).hexdigest())
+                else:
+                    self.assertTrue(item.is_dir())
+                    result[key] = (mode, None)
+            return result
+
+        archive = self.root.parent / "fixture.tar.gz"
+        before = (snapshot(common), snapshot(target))
+        with tarfile.open(archive, "w:gz") as stream:
+            stream.add(common, arcname="primary/.git")
+            stream.add(target, arcname="retire")
+        archive.chmod(0o600)
+        restored = self.root.parent / "restored"
+        restored.mkdir()
+        with tarfile.open(archive) as stream:
+            for member in stream.getmembers():
+                path = Path(member.name)
+                self.assertFalse(path.is_absolute() or ".." in path.parts)
+                self.assertIn(path.parts[0], ("primary", "retire"))
+                self.assertTrue(member.isdir() or member.isfile() or member.islnk())
+                if member.islnk():
+                    link = Path(member.linkname)
+                    self.assertFalse(link.is_absolute() or ".." in link.parts)
+                    self.assertIn(link.parts[0], ("primary", "retire"))
+            # Only the exact self-generated fixture is extracted. Preserve Git
+            # object modes; the data filter changes read-only objects to 0644.
+            stream.extractall(restored, filter="fully_trusted")
+        restored_common = restored / "primary/.git"
+        restored_target = restored / "retire"
+        self.assertEqual((snapshot(restored_common), snapshot(restored_target)), before)
+        restored_admin = restored_common / "worktrees/retire"
+        (restored_target / ".git").write_text(f"gitdir: {restored_admin}\n")
+        (restored_admin / "gitdir").write_text(str(restored_target / ".git") + "\n")
+        restored_child = restored_target / "child"
+        self.assertEqual(Path(git(restored_target, "rev-parse", "--absolute-git-dir")), restored_admin)
+        self.assertEqual(Path(git(restored_child, "rev-parse", "--absolute-git-dir")),
+                         restored_admin / "modules/child")
+        self.assertEqual(Path(git(restored_child, "rev-parse", "--show-toplevel")), restored_child)
+        self.assertEqual(git(restored_target, "rev-parse", "HEAD"), self.head)
+        self.assertEqual(git(restored_target, "status", "--porcelain", "--ignore-submodules=none"), "")
+        for args in (("rev-parse", "HEAD"), ("for-each-ref", "--format=%(refname) %(objectname)"),
+                     ("reflog", "show", "--all", "--format=%H")):
+            self.assertEqual(git(restored_child, *args), git(child, *args))
+        self.assertEqual(git(restored_child, "cat-file", "-t", unique), "commit")
+        self.assertEqual(git(restored_child, "cat-file", "-t", blob), "blob")
+        self.assertEqual(sorted(git(restored_child, "fsck", "--full", "--no-reflogs", "--unreachable").splitlines()),
+                         sorted(git(child, "fsck", "--full", "--no-reflogs", "--unreachable").splitlines()))
+        self.assertEqual((restored_child / "private.bin").read_bytes(), (child / "private.bin").read_bytes())
+
+        keep_admin = Path(git(keep, "rev-parse", "--absolute-git-dir"))
+        def protected():
+            return ((common / "config").read_bytes(), git(self.root, "for-each-ref", "--format=%(refname) %(objectname)"),
+                    snapshot(keep), snapshot(keep_admin), git(self.root, "rev-parse", "HEAD"))
+        pinned = protected()
+        refusal = subprocess.run(["git", "-C", str(self.root), "worktree", "remove", str(target)],
+                                 text=True, capture_output=True)
+        self.assertNotEqual(refusal.returncode, 0)
+        self.assertIn("submodules", refusal.stderr)
+        self.assertFalse((admin / "locked").exists())
+        self.assertEqual(git(target, "status", "--porcelain", "--ignore-submodules=none"), "")
+        git(self.root, "worktree", "remove", "--force", str(target))
+        self.assertFalse(target.exists())
+        self.assertFalse(admin.exists())
+        self.assertEqual(protected(), pinned)
+        self.assertEqual(git(restored_child, "cat-file", "-t", unique), "commit")
+
+    def test_directory_only_ignore_after_generated_retirement(self):
+        target = self.root / "receipt"
+        target.mkdir()
+        (target / "index.html").write_text("generated")
+        self.assertEqual(git(self.root, "check-ignore", "receipt"), "receipt")
+        self.assertEqual(git(self.root, "ls-files", "--", "receipt"), "")
+        (target / "index.html").unlink()
+        target.rmdir()
+        self.assertFalse(target.exists())
+        self.assertEqual(git(self.root, "check-ignore", "--no-index", "receipt/index.html"), "receipt/index.html")
+        self.assertEqual(git(self.root, "status", "--porcelain"), "")
+
+    def test_native_gate_is_not_a_cleanliness_or_removal_grant(self):
+        lane = self.lane("dirty")
+        (lane / "source.txt").write_text("changed")
+        result = audit.inventory(self.root, declaration=self.declaration(), detail=True)
+        row = self.row(result, lane)
+        self.assertEqual(row["native_remove_gate"], "no_submodule_blocker_observed")
+        self.assertGreater(row["dirty_or_untracked"], 0)
+        self.assertFalse(row["deletion_authorized"])
+        git(self.root, "worktree", "lock", str(lane))
+        result = audit.inventory(self.root, declaration=self.declaration())
+        self.assertTrue(self.row(result, lane)["locked"])
+        self.assertFalse(self.row(result, lane)["deletion_authorized"])
 
     def test_git_submodule_and_shared_container_are_separate_project_scopes(self):
         parent_remote = self.remote()

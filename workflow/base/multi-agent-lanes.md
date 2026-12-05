@@ -1,7 +1,7 @@
 ---
 title: Multi-agent worktree lifecycle
 status: current
-version: "1.7"
+version: "1.8"
 audience: agents, developers, maintainers
 last_reviewed: 2026-12-05
 ---
@@ -151,13 +151,70 @@ Preserve unique commits in verified reachable refs or verified backups;
 hash and preserve private ignored receipts separately. A missing proof
 means KEEP. Check the backup can be read before retirement. Follow
 [data safety](data-safety.md) and [build host retention](build-host.md).
-A linked tree is removed only with the ordinary `git worktree remove`
-after review and authorization; never use force. If populated submodules
-prevent ordinary removal, retain the checkout until the owner has
-verified recoverable submodule refs and private evidence, then use the
-approved source-preserving submodule reconciliation/deinitialization
-procedure and ordinary removal. Do not bypass the refusal or alter shared submodule registration
-for other linked worktrees. Independent-clone retirement is a separate
+A linked tree is removed with ordinary `git worktree remove` after review
+and authorization. Never use force for ordinary retirement, dirty, locked,
+active, unknown, primary or independent checkouts. Git's native removal
+guard for initialized submodules also considers per-worktree `modules/`
+metadata; deinit alone can leave the refusal in place. The
+`native_remove_gate_counts` field in the read-only lane census separates
+this known blocker from other dispositions. Absence of the blocker is not
+deletion admission. Do not retry the same refused operation per checkout
+or change shared submodule registration to bypass it.
+
+**Exceptional linked Gitlink cohort.** Git documents one native
+`git worktree remove --force` for a worktree containing submodules. It
+also skips the normal dirty-worktree safety check. It is therefore not an
+automatic remedy and is not permitted by a normal hygiene claim. Use it
+only for the specific, recoverably archived, clean, unlocked linked
+checkouts in an explicitly owner-approved cohort receipt, after all the
+following gates:
+
+1. Freeze the exact store, cohort paths/admin identities, HEADs, branches,
+   current remote refs, parent and child pins, active claims and all
+   consumer/rollback/publisher dependencies. Reject unknown, nested
+   independent or shared child stores, shallow/incomplete object stores,
+   foreign admin paths, symlinks into other stores, Git locks/operations,
+   unmerged indexes, and any dirty tracked or untracked source. Prove
+   complete authorized process/open-file and all-state mount coverage.
+   Neither age nor an empty status alone grants retirement.
+2. Preserve the original common object/ref/reflog store once per cohort;
+   preserve each complete original per-worktree admin directory (including
+   initialized **and orphan/deinitialized** child object stores) and all
+   tracked/ignored/unique evidence. Proven regenerable dependency caches
+   may be trimmed separately. Never discard child objects because their
+   Gitlink is pinned or their refs appear upstream. Private archive mode
+   0600; record content, file types/modes/symlinks, object/ref/reflog
+   inventory and archive SHA-256. Reserve capacity for archive and restore.
+3. Actually extract and compare the complete retained source and admin
+   payload in isolated scratch. Validate archive paths and link destinations
+   before extraction; preserve original modes (some archive safety filters
+   normalize Git's read-only object modes). Reconnect only the restored
+   copy's Gitfiles/back-references, verify no pointer or alternate escapes
+   the restore, then check parent/child HEADs, pins, refs, reflogs, all
+   originally unreachable objects and ignored evidence. Record successful
+   recovery of every affected checkout; one common-store restore can
+   serve multiple target restores. A hash without recovery is insufficient.
+4. Obtain one explicit owner approval of that exact verified cohort and
+   its receipt hash. Immediately before each removal, under the existing
+   lifecycle lock, revalidate identity, clean/unlocked state, child stores,
+   preserved archive and consumer proof. Confirm ordinary removal refuses
+   specifically because of submodules; only that exact target may use one
+   documented `--force`. Never double-force, run `rm -rf` on Git metadata,
+   alter shared registration, or delete refs as part of this exception.
+   If anything changes, hold that item; continue only disjoint admitted
+   items. Retain progress after each native removal.
+5. Verify exact absence of the retired tree/admin, unchanged common
+   config/refs, other worktrees and protected runtime identities; retain
+   the private restore receipt and measure exclusive bytes and elapsed
+   phases. Restoration proof and the exact owner approval are separate
+   gates. No unattended force mode, no timer and no blanket approval.
+
+The disposable fixture in `lane-audit.test.py` exercises the native
+submodule guard and keeps the audit read-only. The published procedure
+does not itself grant permission to retire any real checkout. See the
+[Git worktree manual](https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt-remove).
+
+Independent-clone retirement is a separate
 reviewed operation: keep nested Git sources denied by default. A dedicated,
 explicitly owner-authorized exact-source procedure may qualify an independent
 clone with Gitlinks only by restoring its original complete parent and

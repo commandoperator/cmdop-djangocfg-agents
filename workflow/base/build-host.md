@@ -284,3 +284,15 @@ For projects that rely on metered providers, use the optional
 [quota and cost-warning practice](external-service-usage-alerts.md) in
 the existing operator review. Provider alerts are distinct from Git,
 disk and Docker capacity; do not launch a separate per-app monitor.
+
+### Generated directory aftercare
+
+For an already admitted generated directory, verify exact absence after
+native removal. A directory-only ignore rule may no longer match the
+absent directory itself. Check the preserved ignore rule against an exact
+former child path with `git check-ignore --no-index`; independently verify
+no tracked paths were removed and the source/index/lock and retained
+evidence are unchanged. `--no-index` is not proof of untracked status.
+Reuse the immutable before receipt rather than rerunning a preflight
+that requires the retired directory to exist. Full doctor requirements
+remain unchanged until incremental aftercare is independently qualified.

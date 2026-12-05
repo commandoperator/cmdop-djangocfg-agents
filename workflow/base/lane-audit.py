@@ -70,6 +70,50 @@ def utc_value(value):
     return None
 
 
+def native_removal_gate(path, metadata, store):
+    """Classify the native Git submodule removal restriction, never authorize.
+
+    A deinitialized child may leave an empty modules directory. Git can
+    refuse ordinary worktree removal for that directory alone. A missing
+    directory does not establish cleanliness or a complete consumer census.
+    """
+    path, metadata, store = map(Path, (path, metadata, store))
+    if metadata == store:
+        return "primary_or_independent"
+    if metadata.parent != store / "worktrees" or metadata.is_symlink():
+        return "unknown_metadata"
+    modules = metadata / "modules"
+    if modules.is_symlink():
+        return "unknown_metadata"
+    try:
+        modules.stat()
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return "unknown_metadata"
+    else:
+        return "per_worktree_modules_metadata" if modules.is_dir() else "unknown_metadata"
+    for item in git(path, "ls-files", "--stage", "-z").split("\x00"):
+        if not item.startswith("160000 "):
+            continue
+        meta, sep, name = item.partition("\t")
+        rel = Path(name)
+        if not sep or not name or rel.is_absolute() or ".." in rel.parts or meta.split()[-1] != "0":
+            return "unknown_gitlink"
+        child = path / rel
+        if any(path.joinpath(*rel.parts[:i]).is_symlink() for i in range(1, len(rel.parts)+1)):
+            return "unknown_gitlink"
+        # lstat detects broken metadata symlinks as well.
+        try:
+            marker = (child / ".git").lstat()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return "unknown_gitlink"
+        return "initialized_gitlink"
+    return "no_submodule_blocker_observed"
+
+
 def describe(raw, kind, claim, primary, detail, now):
     path = Path(raw["worktree"]).resolve()
     result = {
@@ -78,6 +122,7 @@ def describe(raw, kind, claim, primary, detail, now):
         "prunable": "prunable" in raw, "bare": "bare" in raw,
         "claim": "primary" if path == primary else "missing",
         "freshness": "unknown", "disposition": "review_required",
+        "native_remove_gate": "unknown_metadata",
     }
     if path != primary and isinstance(claim, dict):
         dates = {k: utc_value(claim.get(k)) for k in FIELDS[3:6]}
@@ -98,6 +143,7 @@ def describe(raw, kind, claim, primary, detail, now):
             return result
         metadata = Path(git(path, "rev-parse", "--absolute-git-dir").strip())
         result["common_dir"] = str(common(path))
+        result["native_remove_gate"] = native_removal_gate(path, metadata, Path(result["common_dir"]))
         result["device"] = path.stat().st_dev
         result["free_bytes"] = shutil.disk_usage(path).free
         mtimes = [p.stat().st_mtime for p in (metadata / "HEAD", metadata / "index", metadata / "logs/HEAD") if p.is_file()]
@@ -602,11 +648,13 @@ def inventory(project, copies=(), scan_roots=(), claims=None, detail=False, min_
         "local_capacity_candidate": local_candidate,
         "admit_another": False, "inventory_incomplete": incomplete,
         "remote_status": "not_verified",
+        "native_remove_gate_is_not_retirement_admission": True,
         "claim_gaps": claim_gaps, "free_bytes": free, "issues": issues,
         "detail": detail, "remote_tracking_refs_are_not_live_proof": True,
         "deletion_authorized": False,
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "discovery": "local worktrees and explicitly declared copies only",
+        "native_remove_gate_counts": dict(sorted(Counter(item["native_remove_gate"] for item in items).items())),
         "worktrees": items,
     }
 
@@ -969,6 +1017,7 @@ def doctor(result, canonical, *, remote="origin", branch="main", verify_remote=F
             row["submodule_review_required"] = bool(
                 row["submodules"]["gitlinks"] or row["submodules"]["superproject_checkout"]
                 or row["submodules"]["coverage_incomplete"] or row["nested_repository_boundaries"]
+                or row["native_remove_gate"] not in ("primary_or_independent", "no_submodule_blocker_observed")
             )
             if not snapshot["main"]:
                 continue  # local topology still reported; source proof unavailable
