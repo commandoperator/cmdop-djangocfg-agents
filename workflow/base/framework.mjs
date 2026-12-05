@@ -105,7 +105,7 @@ export async function targets(pins, {read=readRegistry, keepNpm=false, keepPytho
 
 // Only our reviewed first-party package families use this short floor.
 // Do not modify a project's third-party package-manager age policy.
-export const FIRST_PARTY_PUBLICATION_AGE_MS = 10 * 60 * 1000;
+export const FIRST_PARTY_PUBLICATION_AGE_MS = 5 * 60 * 1000;
 
 function publishedTime(value, now) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value)) {

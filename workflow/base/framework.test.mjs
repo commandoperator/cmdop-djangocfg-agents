@@ -128,7 +128,8 @@ test('pnpm 12 package-manager document does not hide workspace pins or stale cop
 test('first-party graph age admission uses last exact artifact and refuses incomplete or changed identity',async t=>{
   const f=fixture(t),pins=f.pins(),selected=await targets(pins,{read:registry});
   const now=Date.parse('2026-12-05T12:00:00Z');
-  const time=new Date(now-FIRST_PARTY_PUBLICATION_AGE_MS).toISOString();
+  assert.equal(FIRST_PARTY_PUBLICATION_AGE_MS,300_000);
+  const time=new Date(now-300_000).toISOString();
   const integrity='sha512-'+Buffer.alloc(64,1).toString('base64');
   const reads=[],heads=[];
   const doc=(name,version)=>({name,version,dist:{integrity,tarball:'https://registry.npmjs.org/'+encodeURIComponent(name)+'/-/artifact.tgz'}});
@@ -147,7 +148,29 @@ test('first-party graph age admission uses last exact artifact and refuses incom
   const evidence=await admitPublication(pins,selected,{read,reachable,now});
   assert.equal(evidence.length,13); // Python + 11 core + one widget
   assert.equal(heads.length,14);
-  await assert.rejects(admitPublication(pins,selected,{read,reachable,now:now-60_000}),/publication age hold/);
+  // Explicit boundary rather than deriving the expected value from the constant.
+  const holdUntil=new Date(now).toISOString();
+  await assert.rejects(admitPublication(pins,selected,{read,reachable,now:now-1}),new RegExp(holdUntil));
+  const young=new Date(now-299_999).toISOString();
+  const recentPython=async u=>{
+    const d=await read(u);
+    if(u.includes('pypi.org')) d.urls.find(f=>f.packagetype==='sdist').upload_time_iso_8601=young;
+    return d;
+  };
+  await assert.rejects(admitPublication(pins,selected,{read:recentPython,reachable,now}),/publication age hold/);
+  const recentNpm=name=>async u=>{
+    const d=await read(u);
+    if(u.endsWith(encodeURIComponent(name))) d.time[selected[name]]=young;
+    return d;
+  };
+  // Even an undeclared core member or the independent widget may be the last upload.
+  for(const name of ['@djangocfg/nextjs',widget]) {
+    await assert.rejects(admitPublication(pins,selected,{read:recentNpm(name),reachable,now}),/publication age hold/);
+  }
+  // The complete graph becomes eligible exactly five minutes after its last artifact.
+  assert.equal((await admitPublication(pins,selected,{read:recentPython,reachable,now:now+1})).length,13);
+  assert.equal((await admitPublication(pins,selected,{read:recentNpm(widget),reachable,now:now+1})).length,13);
+  assert.equal((await admitPublication(fixture(t,'2.4.140','2.1.678').pins(),{...selected,[widget]:'0.1.30'},{read:async()=>{throw Error('unexpected registry read')},reachable,now})).length,0);
   await assert.rejects(admitPublication(pins,selected,{read:async u=>{
     const d=await read(u);
     if(u.endsWith('/2.1.678')&&d.name===api)d.dist.integrity='sha512-'+Buffer.alloc(64,2).toString('base64');

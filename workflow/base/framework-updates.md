@@ -1,7 +1,7 @@
 ---
 title: Framework updates and change requests
 status: current
-version: "1.4"
+version: "1.5"
 audience: django, frontend, agents, maintainers
 last_reviewed: 2026-12-05
 ---
@@ -230,9 +230,13 @@ versions, including the intentionally held family.
 For the independently published Django-CFG PyPI and synchronized
 `@djangocfg/*` npm release families, allow a frozen Integration update
 when the **last required exact registry artifact has been published for
-at least 10 minutes** and the complete selected family is independently
-verified. This replaces an arbitrary 24-hour wait for these first-party
-packages; it is not permission to shorten a third-party supply-chain
+at least 5 minutes** and the complete selected family is independently
+verified. Check the actual registry timestamps; do not start a new five-minute
+timer when an agent sees the release notice. At eligibility, proceed with the
+normal update immediately. If indexing or an artifact check is still pending,
+record that actual blocker and recheck the existing release, not another
+arbitrary sleep. This replaces the earlier ten-minute first-party floor;
+it is not permission to shorten a third-party supply-chain
 quarantine or an independently required incident/security hold.
 
 The existing updater checks the exact selected version, publication time,
