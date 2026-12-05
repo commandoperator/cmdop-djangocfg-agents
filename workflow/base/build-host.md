@@ -245,6 +245,37 @@ ownership immediately before each native removal; serialize conflicting
 operations under existing host/owner admission. Do not run parallel heavy
 scans or create new builds merely to benchmark cleanup.
 
+### Classify before retiring: no archive for disposable generated waste
+
+- **Regenerable/disposable:** completed QA/test/pilot image tags, generated
+  dependency/build directories or volumes, registry caches and qualified
+  BuildKit records. Bind the exact resource to its owner, completed task,
+  retained source commit, recipe and frozen dependency identity (or retained
+  accepted output), prove it has no unique data or evidence and no active
+  or stopped consumer, build/process/mount or publisher dependency. Keep
+  the current image and one required rollback per component. Then remove
+  the exact obsolete resource with the native non-force operation. **No
+  archive, Docker save, tar, full restore exercise or duplicate rebuild is
+  required for a proven disposable generated resource.** Rebuilding from
+  retained inputs is sufficient; do not archive garbage by default.
+  Retain only the compact identity, proof and measured before/after receipt.
+- **Protected or unique:** current/required rollback, immutable published
+  asset, last evidence copy, uncommitted or unmerged source, database,
+  media, secrets, unproven input or unknown consumer: keep by default.
+  Archive/restore only for an explicitly authorized unique-data
+  disposition. An archive does not convert unknown ownership into
+  retirement authority. Do not retroactively purge existing backups.
+- **Git source:** use the separate lane lifecycle and its stricter
+  exceptional Gitlink cohort. A disposable dependency inside a checkout
+  is not permission to remove the checkout or its Git admin store.
+
+The read-only `host-footprint.py` retention classifier can express a
+completed evidence review; it does not discover or grant deletion
+authority. Unknown facts remain a hold. One bounded cohort inventory,
+immediate exact identity rechecks, and one final source/runtime review
+are enough for qualified generated resources; do not repeat full restore
+rituals per candidate.
+
 - Generated dependency/build trees: require the exact frozen source/lock,
   retained artifacts and private receipts, and no current consumer or
   unresolved mount. For allocated bytes, walk metadata once per cohort,
@@ -263,7 +294,7 @@ scans or create new builds merely to benchmark cleanup.
   Multiple IDs in one filter are not assumed supported. Shared/ambiguous
   records stay protected. A zero-byte/no-op removal is not success.
 - Report actual work in one compact private receipt: inventory, candidates
-  and holds, exact before/after identities, preservation/recovery proof,
+  and holds, exact before/after identities, preservation/rebuild references (actual recovery proof only when required),
   monotonic phase durations, retired counts, exclusive allocated bytes,
   retained archives, tool-reported cache bytes and separately observed
   filesystem deltas. Compare like-for-like full passes before claiming

@@ -1,5 +1,5 @@
 {
-  "version": "3.4.81",
+  "version": "3.4.82",
   "django_cfg": "2.4.156",
   "framework_releases": [
     "npm-v0.1.70",
@@ -36,7 +36,7 @@
     "base/README.md": "107e8b08094e579f17d0b68ae15b6c323832be5e2108bde32ae33f9e52dda627",
     "base/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/brief.md": "b0a78daf60f33600f0ea2a4babacb75348e63ae3d78db41b289ea143db90d113",
-    "base/build-host.md": "bd8eb6098380211e322b5f18fe6f4c5fba778b6f9759d7d734e09627ddc60154",
+    "base/build-host.md": "000fc4c620515383738da22a446da919504ce7c87ead4f25cd9943363e1ab6fe",
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
@@ -113,8 +113,8 @@
     "base/githooks/pre-commit": "788d500a45e76c2ca58c590217f7530feec2567047d49defdb06f941803d25e1",
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
     "base/hooks.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
-    "base/host-footprint.py": "42a920d3967b1fc6c9880a4f8ba664f4e16ff9304945f7e70255e04ca47bc1a1",
-    "base/host-footprint.test.py": "58c349104350b8bafcb7a7cabb20b8da86b9e3ff6531d08f0166f2f8264ee4b5",
+    "base/host-footprint.py": "a0b1f722f6d74b21d2d2c7faccc3665a233633204e6f6092991038dd826e1004",
+    "base/host-footprint.test.py": "3f6beb4287759e73d7983ebe0d79ae9200d6267a3d3b0dccbe57f1bac1784136",
     "base/lane-audit.py": "63fc2056675a821b63a6902431a283e94b8c8911b994e89034a8f62966ca35a4",
     "base/lane-audit.test.py": "75842b758686a2bfac355e545b6f13153d9f7d1dd0fb677ef05be9cc67774ca9",
     "base/multi-agent-lanes.md": "400e83667faed57b0eacd7a0d9714abf307b5453e71dda36517073f5e17f032f",

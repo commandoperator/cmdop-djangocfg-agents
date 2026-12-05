@@ -18,6 +18,34 @@ def ok_json(rows):
 
 
 class FootprintTests(unittest.TestCase):
+    def test_retention_classification_never_requires_archive_for_disposable_waste(self):
+        facts = dict(owner_bound=True, source_and_rebuild_bound=True, completed=True,
+                     consumer_coverage_complete=True, consumers_clear=True,
+                     retained_evidence_verified=True, protected_identities_verified=True,
+                     protected=False, unique=False)
+        for kind in ("image", "dependency_volume", "generated_path", "build_cache"):
+            result = h.retention_classification(kind, facts)
+            self.assertEqual(result["classification"], "regenerable_disposable")
+            self.assertIs(result["archive_required"], False)
+            self.assertIs(result["deletion_authorized"], False)
+
+    def test_retention_holds_stopped_consumer_rollback_unknown_and_unique(self):
+        facts = dict(owner_bound=True, source_and_rebuild_bound=True, completed=True,
+                     consumer_coverage_complete=True, consumers_clear=True,
+                     retained_evidence_verified=True, protected_identities_verified=True,
+                     protected=False, unique=False)
+        for key, value in (("consumers_clear", False), ("protected", True),
+                           ("source_and_rebuild_bound", None), ("unique", True),
+                           ("consumer_coverage_complete", False), ("retained_evidence_verified", False)):
+            result = h.retention_classification("image", {**facts, key: value})
+            self.assertEqual(result["classification"], "hold")
+            self.assertIsNone(result["archive_required"])
+            self.assertFalse(result["deletion_authorized"])
+        self.assertEqual(h.retention_classification("git_source", facts)["classification"],
+                         "git_source_lifecycle")
+        self.assertEqual(h.retention_classification("database", facts)["classification"], "hold")
+        self.assertEqual(h.retention_classification("generated_path", {})["classification"], "hold")
+
     def test_size_units_are_decimal_or_binary_not_guesswork(self):
         self.assertEqual(h.size_bytes("2.416GB"), 2_416_000_000)
         self.assertEqual(h.size_bytes("512MiB"), 536_870_912)

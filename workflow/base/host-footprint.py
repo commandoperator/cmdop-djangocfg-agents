@@ -35,6 +35,31 @@ MULTIPLIER = {"B": 1, "KB": 1000, "MB": 10**6, "GB": 10**9,
               "GIB": 1024**3, "TIB": 1024**4}
 
 
+def retention_classification(kind: str, facts: dict) -> dict:
+    """Describe reviewed retention evidence, never infer facts or grant deletion.
+
+    The caller supplies independently verified facts for one exact resource.
+    This is not a Docker inspector, mutation command or replacement for the
+    current owner/consumer/rollback gates.
+    """
+    result = {"classification": "hold", "archive_required": None,
+              "deletion_authorized": False}
+    if kind == "git_source":
+        return {**result, "classification": "git_source_lifecycle"}
+    if kind not in {"image", "dependency_volume", "generated_path", "build_cache"}:
+        return result
+    # Only explicit booleans count. Unknown or omitted facts cannot pass.
+    if facts.get("protected") is not False or facts.get("unique") is not False:
+        return result
+    required = ("owner_bound", "source_and_rebuild_bound", "completed",
+                "consumer_coverage_complete", "consumers_clear",
+                "retained_evidence_verified", "protected_identities_verified")
+    if any(facts.get(name) is not True for name in required):
+        return result
+    return {**result, "classification": "regenerable_disposable",
+            "archive_required": False}
+
+
 def command(argv: list[str], *, timeout: float = DEFAULT_TIMEOUT) -> dict:
     """Only called for explicitly read-only CLI arguments."""
     start = time.monotonic()
