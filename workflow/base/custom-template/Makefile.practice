@@ -100,6 +100,8 @@ practice-update-local:  # internal: copy from a maintainer source
 	$(NODE) $(call practice_quote,$(PRACTICE_BASE)/practice.mjs) sync --kind "$(PRACTICE_KIND)" --project . --require-root-link
 	$(NODE) $(call practice_quote,$(PRACTICE_BASE)/practice.mjs) check --project .
 
+# Starting with v3.4.100 the selected release can write and restore its own transaction.
+# Earlier releases use the invoking transactional writer and their own installed check.
 practice-update-linked:  # internal: one host Git transaction around the Node projection
 	@[ -n "$(NODE_AVAILABLE)" ] || { echo "practice: SKIPPED (no node and no DEV_IMAGE): not a pass"; exit 1; }
 	@set -eu; \
@@ -157,12 +159,16 @@ practice-update-linked:  # internal: one host Git transaction around the Node pr
 		set -- "$$@" --previous-manifest "$$state/previous-manifest.json"; \
 	fi; \
 	$(NODE) "$$state/updater.mjs" "$$@" --preflight --base "$$state/release/workflow/base"; \
+	test -f "$$state/release/workflow/base/practice.mjs"; \
+	if printf '%s\n' "$${tag#v}" | awk -F. '{ exit !($$1 > 3 || ($$1 == 3 && ($$2 > 4 || ($$2 == 4 && $$3 >= 100)))) }'; then \
+		ln -sf release/workflow/base/practice.mjs "$$state/updater.mjs"; \
+	fi; \
 	git ls-files -z -- .claude/skills .agents/skills > "$$state/tracked-skills"; \
 	switched=1; \
 	git -C $(PRACTICE_DIR) -c advice.detachedHead=false checkout -q --no-overwrite-ignore --detach "$$revision"; \
 	$(NODE) "$$state/updater.mjs" "$$@" --base $(call practice_quote,$(PRACTICE_BASE)) --transaction "$$state/projection" \
 		--stage-list "$$state/stage" --tracked "$$state/tracked-skills"; \
-	$(NODE) "$$state/updater.mjs" check --project .; \
+	$(NODE) @workflow/base/practice.mjs check --project .; \
 	$(PRACTICE_TAG_CHECK); \
 	printf '%s\0' "$(PRACTICE_DIR)" >> "$$state/stage"; \
 	git --literal-pathspecs add -A -f --pathspec-from-file="$$state/stage" --pathspec-file-nul; \

@@ -43,8 +43,9 @@ const PRACTICE = '@agents';
 const LINK = join('..', '@agents', 'workflow', 'base');
 // Where each agent family looks for project skills.
 const SKILL_DIRS = { claude: join('.claude', 'skills'), agents: join('.agents', 'skills') };
-/** The generated entry page: what an agent reads, in which order, and how the layers combine. */
-function indexText(version, kinds, linked = false) {
+// Frozen baseline for installations predating the INDEX digest. Evolve the
+// current format in indexText() so genuine old release output stays recognizable.
+function releasedIndexText(version, kinds, linked) {
   const rules = Object.entries(kinds).map(([k, rel]) => `- \`${rel}/\` — shared ${k} rules (read-only)`).join('\n');
   // Each kind's own rules sit beside its shared folder (frontend/@rules/custom next to frontend/@rules/shared).
   const custom = Object.entries(kinds).map(([k, rel]) => `- \`${join(dirname(rel), 'custom')}/\` — this project's own ${k} rules`).join('\n');
@@ -89,21 +90,37 @@ ${custom}
 takes it; \`make practice-check\` proves the shared layer is untouched and this index is current.
 `;
 }
-// Releases before the index digest regenerated different link lists. Match
-// the exact historical output before replacing a legacy installed index.
+/** Current entry page for releases with a transaction-aware installer. */
+function indexText(version, kinds, linked) {
+  return releasedIndexText(version, kinds, linked);
+}
+// Older releases must still render their own format, whether we verify an
+// existing INDEX without a digest or explicitly install one of those versions.
 function legacyIndexText(version, kinds, linked) {
   const [major, minor, patch] = version.split('.').map(Number);
   const before = (floorMinor, floorPatch) => major < 3 ||
     (major === 3 && (minor < floorMinor || (minor === floorMinor && patch < floorPatch)));
   const links = [];
   if (before(4, 69)) links.push('base/multi-agent-lanes.md', 'base/contributing-upstream.md');
-  if (before(4, 17)) links.push('base/concurrency.md', 'base/publishing-packages.md');
+  if (before(4, 12)) links.push('base/concurrency.md');
+  if (before(4, 14)) links.push('base/publishing-packages.md');
   if (before(4, 0)) links.push('base/skills/README.md');
-  let text = indexText(version, kinds, linked).split('\n')
+  let text = releasedIndexText(version, kinds, linked).split('\n')
     .filter(line => !links.some(link => line.startsWith('- [' + link + ']')))
     .join('\n');
+  if (!before(4, 14) && before(4, 17)) {
+    text = text.replace(/^- \[base\/publishing-packages\.md\].*$/m,
+      "- [base/npm-packages.md](base/npm-packages.md) — publishing a project's own npm packages: Trusted Publishing from CI, a release is a tag, no OTP");
+  }
   if (before(4, 19)) text = text.replace('newer practice and framework versions are out', 'a newer practice is out');
   return text;
+}
+function projectionIndexText(version, kinds, linked) {
+  const [major, minor, patch] = version.split('.').map(Number);
+  if (major === 3 && (minor < 4 || (minor === 4 && patch < 100))) {
+    return legacyIndexText(version, kinds, linked);
+  }
+  return indexText(version, kinds, linked);
 }
 const cmd = positionals[0];
 
@@ -274,7 +291,7 @@ function syncPlan(project, base, rules, kinds, linked, skillTargets) {
   }
   const previous = oldLock && installedManifest(project, basePath, oldLock);
   const oldKinds = oldLock?.kinds ?? (oldLock?.kind ? { [oldLock.kind]: DEFAULT_RULES } : {});
-  const index = indexText(version, kinds, linked);
+  const index = projectionIndexText(version, kinds, linked);
   if (hasIndex) {
     const text = readFileSync(indexPath, 'utf8');
     const unchanged = oldLock?.index ?
@@ -647,7 +664,7 @@ if (cmd === 'manifest') {
     }
   }
   const indexFile = join(project, INDEX);
-  if (!existsSync(indexFile) || readFileSync(indexFile, 'utf8') !== indexText(manifest.version, kinds, linked) ||
+  if (!existsSync(indexFile) || readFileSync(indexFile, 'utf8') !== projectionIndexText(manifest.version, kinds, linked) ||
       (lock.index && sha(indexFile) !== lock.index)) problems.push(`${INDEX} is missing or edited: run sync`);
   if (!ROOT_DOCS.some((f) => existsSync(join(project, f)) && readFileSync(join(project, f), 'utf8').includes('@workflow/INDEX.md'))) problems.push(`neither ${ROOT_DOCS.join(' nor ')} links @workflow/INDEX.md`);
   // The session-start hook is opt-in, so its absence is a note, not a problem. A project below the git root may carry

@@ -66,7 +66,20 @@ Commit or preserve any local changes to the shared rules, base, or generated
 index before updating. The linked update validates the installed projection
 and the selected release before switching tags. It stages the submodule pin,
 the shared rules, the index and lock, and the Practice-managed skill links.
-A project skill with the same name remains in place.
+A project skill with the same name remains in place. For targets from
+v3.4.100 onward, the selected release generates the INDEX and writes its
+transaction journal. The newly installed release checks the result before
+Git stages it. When receiving an older release, the invoking updater retains
+the journal and the installed release still checks the result.
+
+Earlier transactional Makefiles, including v3.4.115, used the previous
+renderer for the whole update. When crossing a change to the INDEX format for the first time,
+run a separate `make practice-check PRACTICE_STRICT=1` before committing.
+If it reports a stale generated INDEX, repeat `make practice-update` with
+the same explicit target and run the installed check again. Preserve any
+local edits reported by the updater. To apply a target containing the fix
+in a single transaction from an older transactional Makefile, use the
+bootstrap below with that target tag in both the archive and the Make command.
 
 For an installation still running the updater from v3.4.99 or earlier, use the
 v3.4.100 updater for the first update. Read it from the release tag without
