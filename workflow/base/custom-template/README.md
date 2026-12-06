@@ -52,6 +52,44 @@ file too.
    (commit the links); the project's own skills sit beside them
    ([skills](../skills/README.md)).
 
+## Updating Practice
+
+Commit or preserve any local changes to the shared rules, base, or generated
+index before updating. The linked update validates the installed projection
+and the selected release before switching tags. It stages the submodule pin,
+the shared rules, the index and lock, and the Practice-managed skill links.
+A project skill with the same name remains in place.
+
+For an installation still running the updater from v3.4.99 or earlier, use the
+v3.4.100 updater for the first update. Read it from the release tag without
+switching the installed submodule:
+
+```sh
+(
+    set -eu
+    git -C @agents fetch --tags origin
+    updater=$(mktemp -d .practice-bootstrap.XXXXXX)
+    trap 'rm -rf -- "$updater"' EXIT
+    git -C @agents archive -o "$PWD/$updater/release.tar" v3.4.100 \
+        workflow/base/practice.mjs workflow/base/custom-template/Makefile.practice
+    tar -xf "$updater/release.tar" -C "$updater"
+    make -f Makefile -f "$updater/workflow/base/custom-template/Makefile.practice" \
+        practice-update PRACTICE_REF=v3.4.100
+)
+```
+
+After the update, use the project's normal make targets. If an ordinary
+update fails after switching tags, the updater restores the previous files and
+checkout. A forcibly interrupted update can leave a `.practice-update` directory
+with the previous and target commits, the projection journal, and backups.
+Keep this directory and inspect the staged paths and submodule before
+recovering. If staging completed, verify the new installation with
+`make practice-check`. If staging did not complete, use the saved updater's
+`restore-projection` command with `--project .` and
+`--transaction .practice-update/projection`, then check out the commit in
+`.practice-update/previous-head` and verify the old installation. Remove the
+recovery directory only after verifying the selected installation.
+
 ## Growing this layer
 
 - A fact about this project (a host, a port, a gate command, the brand): write

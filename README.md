@@ -12,13 +12,15 @@ every practice release. Agents start at [AGENTS.md](AGENTS.md).
 
 ## Use it in a project
 
-1. Once: `git submodule add https://github.com/commandoperator/cmdop-djangocfg-agents.git @agents`, then
+1. Link `@workflow/INDEX.md` from the project's `CLAUDE.md` or `AGENTS.md`.
+2. Once: `git submodule add https://github.com/commandoperator/cmdop-djangocfg-agents.git @agents`, then
    `make -f @agents/workflow/base/custom-template/Makefile.practice practice-update PRACTICE_KIND=<kinds>`
    (for example `frontend=frontend/@rules/shared,django=django/@rules/shared`).
-2. In the project's Makefile: set `PRACTICE_KIND`, then `-include @workflow/base/custom-template/Makefile.practice`.
-3. `make practice-update` moves the submodule to the newest release tag, links `@workflow/base` into it, copies each
+3. In the project's Makefile: set `PRACTICE_KIND`, then `-include @workflow/base/custom-template/Makefile.practice`.
+4. `make practice-update` moves the submodule to the newest release tag, links `@workflow/base` into it, copies each
    kind's shared rules, and writes `@workflow/practice.lock` and the generated `@workflow/INDEX.md`.
-4. Link `@workflow/INDEX.md` from the project's `CLAUDE.md` or `AGENTS.md`; `make practice-check` is the gate.
+   Verify the installation with `make practice-check`. For existing installations using an older updater, follow
+   the [one-time upgrade procedure](workflow/base/custom-template/README.md#updating-practice).
 5. Keep the project's own workflow in `@workflow/custom/` and rules in `<kind>/@rules/custom/`.
 
 A fresh clone needs `git submodule update --init @agents` (the custom template's session-start hook runs it,

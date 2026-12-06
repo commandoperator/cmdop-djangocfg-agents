@@ -19,7 +19,7 @@
 // Only Markdown is vendored from the rules. Node >= 22, no dependencies.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -27,7 +27,11 @@ import { parseArgs } from 'node:util';
 const KINDS = ['django', 'frontend'];
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { base: { type: 'string' }, rules: { type: 'string' }, version: { type: 'string' }, kind: { type: 'string' }, project: { type: 'string', default: '.' }, latest: { type: 'string' }, 'latest-version': { type: 'string' }, 'django-cfg': { type: 'string' }, link: { type: 'boolean' }, skills: { type: 'string' } },
+  options: { base: { type: 'string' }, rules: { type: 'string' }, version: { type: 'string' }, kind: { type: 'string' }, project: { type: 'string', default: '.' }, latest: { type: 'string' }, 'latest-version': { type: 'string' }, 'django-cfg': { type: 'string' }, link: { type: 'boolean' }, skills: { type: 'string' },
+    preflight: { type: 'boolean' }, 'require-root-link': { type: 'boolean' },
+    'previous-manifest': { type: 'string' }, 'expected-version': { type: 'string' },
+    transaction: { type: 'string' }, 'stage-list': { type: 'string' }, tracked: { type: 'string' },
+  },
 });
 // The latest practice release: the manifest on the practice repository's main branch.
 const LATEST = 'https://raw.githubusercontent.com/commandoperator/cmdop-djangocfg-agents/main/workflow/base/manifest.json';
@@ -38,7 +42,6 @@ const PRACTICE = '@agents';
 const LINK = join('..', '@agents', 'workflow', 'base');
 // Where each agent family looks for project skills.
 const SKILL_DIRS = { claude: join('.claude', 'skills'), agents: join('.agents', 'skills') };
-const SKILLS_IN = `${PRACTICE}/workflow/base/skills/`;
 /** The generated entry page: what an agent reads, in which order, and how the layers combine. */
 function indexText(version, kinds, linked = false) {
   const rules = Object.entries(kinds).map(([k, rel]) => `- \`${rel}/\` — shared ${k} rules (read-only)`).join('\n');
@@ -85,6 +88,22 @@ ${custom}
 takes it; \`make practice-check\` proves the shared layer is untouched and this index is current.
 `;
 }
+// Releases before the index digest regenerated different link lists. Match
+// the exact historical output before replacing a legacy installed index.
+function legacyIndexText(version, kinds, linked) {
+  const [major, minor, patch] = version.split('.').map(Number);
+  const before = (floorMinor, floorPatch) => major < 3 ||
+    (major === 3 && (minor < floorMinor || (minor === floorMinor && patch < floorPatch)));
+  const links = [];
+  if (before(4, 69)) links.push('base/multi-agent-lanes.md', 'base/contributing-upstream.md');
+  if (before(4, 17)) links.push('base/concurrency.md', 'base/publishing-packages.md');
+  if (before(4, 0)) links.push('base/skills/README.md');
+  let text = indexText(version, kinds, linked).split('\n')
+    .filter(line => !links.some(link => line.startsWith('- [' + link + ']')))
+    .join('\n');
+  if (before(4, 19)) text = text.replace('newer practice and framework versions are out', 'a newer practice is out');
+  return text;
+}
 const cmd = positionals[0];
 
 const sha = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
@@ -105,8 +124,8 @@ const DEFAULT_RULES = join('@rules', 'shared');
 function parseKinds(spec) {
   const kinds = {};
   for (const part of spec.split(',')) {
-    const [kind, dir] = part.split('=');
-    if (!KINDS.includes(kind) || kinds[kind]) fail(`--kind takes ${KINDS.join(' or ')}, optionally =<dir>, each once`);
+    const [kind, dir, ...extra] = part.split('=');
+    if (!KINDS.includes(kind) || kinds[kind] || extra.length || dir === '') fail(`--kind takes ${KINDS.join(' or ')}, optionally =<dir>, each once`);
     kinds[kind] = dir ?? DEFAULT_RULES;
   }
   if (new Set(Object.values(kinds)).size !== Object.keys(kinds).length) fail('each kind needs its own rules folder');
@@ -131,73 +150,320 @@ function build(base, rules) {
   return files;
 }
 
+function entry(path) {
+  return lstatSync(path, { throwIfNoEntry: false });
+}
+
+function directory(path) {
+  const info = entry(path);
+  if (info && !info.isDirectory()) throw new Error('unsafe directory: ' + path);
+  return info;
+}
+
+function plainFile(path) {
+  const info = entry(path);
+  if (info && !info.isFile()) throw new Error('unsafe file: ' + path);
+  return info;
+}
+
+function tree(path) {
+  if (!directory(path)) return [];
+  const entries = readdirSync(path, { withFileTypes: true, recursive: true });
+  for (const item of entries) {
+    if (!item.isDirectory() && !item.isFile()) {
+      throw new Error('unexpected symlink or special file: ' + join(item.parentPath, item.name));
+    }
+  }
+  return entries;
+}
+
+function validateDestinations(project, paths, reserved) {
+  const overlaps = (a, b) => a === b || a.startsWith(b + sep) || b.startsWith(a + sep);
+  for (const [i, path] of paths.entries()) {
+    const rel = relative(project, path);
+    if (!rel || rel === '..' || rel.startsWith('..' + sep) ||
+        paths.slice(i + 1).some(other => overlaps(path, other)) ||
+        reserved.some(other => overlaps(path, other))) {
+      throw new Error('overlapping or unsafe sync destination: ' + path);
+    }
+    for (let parent = dirname(path); parent !== project; parent = dirname(parent)) directory(parent);
+  }
+}
+
+function skillNames(manifest) {
+  return Object.keys(manifest?.files ?? {}).flatMap(key => {
+    const match = /^base\/skills\/([^/]+)\/SKILL\.md$/.exec(key);
+    return match ? [match[1]] : [];
+  });
+}
+
+function installedManifest(project, base, lock) {
+  if (!/^\d+\.\d+\.\d+$/.test(lock.version ?? '')) throw new Error('invalid installed release version');
+  const installed = join(base, 'manifest.json');
+  let raw;
+  if (values['previous-manifest']) {
+    plainFile(values['previous-manifest']);
+    raw = readFileSync(values['previous-manifest']);
+  } else if (lock.source === 'submodule') {
+    if (plainFile(installed) && sha(installed) === lock.manifest) raw = readFileSync(installed);
+    else raw = execFileSync('git', ['-C', join(project, PRACTICE), 'show', 'v' + lock.version + ':workflow/base/manifest.json']);
+  } else {
+    plainFile(installed);
+    raw = readFileSync(installed);
+  }
+  if (createHash('sha256').update(raw).digest('hex') !== lock.manifest) {
+    throw new Error('previous manifest differs from lock');
+  }
+  const manifest = JSON.parse(raw);
+  if (manifest.version !== lock.version) throw new Error('previous manifest version differs from lock');
+  return manifest;
+}
+
+function syncPlan(project, base, rules, kinds, linked, skillTargets) {
+  const basePath = join(project, '@workflow', 'base');
+  const lockPath = join(project, '@workflow', 'practice.lock');
+  const indexPath = join(project, INDEX);
+  const rulePaths = Object.values(kinds).map(rel => resolve(project, rel));
+  const skillDirs = Object.values(SKILL_DIRS).map(rel => join(project, rel));
+  const linkedSource = join(project, PRACTICE, 'workflow', 'base');
+  if (linked && base !== linkedSource && !values.preflight) {
+    throw new Error('--link syncs from ' + PRACTICE + '/workflow/base');
+  }
+  validateDestinations(project, [basePath, lockPath, indexPath, ...rulePaths, ...skillDirs], [
+    base, rules, join(project, PRACTICE), join(project, '.git'), join(project, '.practice-update'),
+  ]);
+  const baseInfo = entry(basePath);
+  if (baseInfo?.isSymbolicLink()) {
+    if (readlinkSync(basePath) !== LINK) throw new Error('unexpected base symlink');
+  } else {
+    directory(basePath);
+  }
+  skillDirs.forEach(directory);
+  const hasLock = plainFile(lockPath);
+  const hasIndex = plainFile(indexPath);
+  const rootLinked = ROOT_DOCS.some(f => existsSync(join(project, f)) &&
+    readFileSync(join(project, f), 'utf8').includes('@workflow/INDEX.md'));
+  if (values['require-root-link'] && !rootLinked) {
+    throw new Error('link @workflow/INDEX.md from ' + ROOT_DOCS.join(' or ') + ' before updating');
+  }
+
+  // Reject special files even if the manifest walker would have ignored them.
+  const manifestPath = join(base, 'manifest.json');
+  if (linked && base === linkedSource) directory(join(project, PRACTICE));
+  directory(dirname(base));
+  directory(rules);
+  tree(base);
+  KINDS.forEach(kind => tree(join(rules, kind)));
+  plainFile(manifestPath);
+  const incoming = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const { version, django_cfg } = incoming;
+  if (!/^\d+\.\d+\.\d+$/.test(version ?? '') ||
+      (values['expected-version'] && values['expected-version'] !== version)) {
+    throw new Error('invalid source manifest version or release tag mismatch');
+  }
+  const actual = build(base, rules);
+  if (!incoming.files || Object.keys(actual).length !== Object.keys(incoming.files).length ||
+      Object.entries(actual).some(([key, hash]) => incoming.files[key] !== hash)) {
+    throw new Error('source manifest does not match source files');
+  }
+
+  const oldLock = hasLock ? JSON.parse(readFileSync(lockPath, 'utf8')) : null;
+  if (oldLock && Boolean(oldLock.source === 'submodule') !== Boolean(baseInfo?.isSymbolicLink())) {
+    throw new Error('installed base does not match the lock source');
+  }
+  const previous = oldLock && installedManifest(project, basePath, oldLock);
+  const oldKinds = oldLock?.kinds ?? (oldLock?.kind ? { [oldLock.kind]: DEFAULT_RULES } : {});
+  const index = indexText(version, kinds, linked);
+  if (hasIndex) {
+    const text = readFileSync(indexPath, 'utf8');
+    const unchanged = oldLock?.index ?
+      sha(indexPath) === oldLock.index :
+      text === (oldLock ? legacyIndexText(oldLock.version, oldKinds, oldLock.source === 'submodule') : index);
+    if (!unchanged) throw new Error('local or unrecognized ' + INDEX + '; preserve it before sync');
+  }
+
+  for (const [kind, rel] of Object.entries(kinds)) {
+    const dest = resolve(project, rel);
+    for (const item of tree(dest).filter(item => item.isFile())) {
+      const abs = join(item.parentPath, item.name);
+      const file = posix(relative(dest, abs));
+      const key = 'rules/' + kind + '/' + file;
+      const expected = oldKinds[kind] !== undefined && resolve(project, oldKinds[kind]) === dest && previous ?
+        previous.files[key] : incoming.files[key];
+      if (sha(abs) !== expected) throw new Error('local or unrecognized file ' + join(rel, file) + '; preserve it before sync');
+    }
+  }
+  const manifestHash = sha(manifestPath);
+  if (baseInfo?.isDirectory()) {
+    for (const item of tree(basePath).filter(item => item.isFile())) {
+      const abs = join(item.parentPath, item.name);
+      const file = posix(relative(basePath, abs));
+      const expected = file === 'manifest.json' ? oldLock?.manifest ?? manifestHash :
+        (previous ?? incoming).files['base/' + file];
+      if (sha(abs) !== expected) throw new Error('local or unrecognized base file ' + file + '; preserve it before sync');
+    }
+  }
+
+  const changes = [];
+  const add = (dest, write, { skill = false } = {}) => changes.push({ dest, write, skill });
+  add(basePath, linked ? path => symlinkSync(LINK, path, 'dir') :
+    path => cpSync(base, path, { recursive: true, filter: src => src.split(sep).at(-1) !== '.DS_Store' }));
+  for (const [kind, rel] of Object.entries(kinds)) {
+    add(resolve(project, rel), path => {
+      mkdirSync(path);
+      for (const file of Object.keys(actual).filter(key => key.startsWith('rules/' + kind + '/'))) {
+        const source = file.slice('rules/'.length);
+        const dest = join(path, source.slice(kind.length + 1));
+        mkdirSync(dirname(dest), { recursive: true });
+        cpSync(join(rules, source), dest);
+      }
+    });
+  }
+  for (const [target, rel] of Object.entries(SKILL_DIRS)) {
+    const dir = join(project, rel);
+    const oldNames = (oldLock?.skills ?? []).includes(target) ? skillNames(previous) : [];
+    const newNames = skillTargets.includes(target) ? skillNames(incoming) : [];
+    for (const name of new Set([...oldNames, ...newNames])) {
+      const path = join(dir, name);
+      const current = entry(path);
+      const link = relative(dir, join(linkedSource, 'skills', name));
+      const managed = current?.isSymbolicLink() && readlinkSync(path) === link;
+      if (current && !managed) {
+        if (newNames.includes(name)) console.log('skills: ' + join(rel, name) + ' is the project’s own: left as it is');
+        continue;
+      }
+      if (newNames.includes(name)) add(path, staged => symlinkSync(link, staged, 'dir'), { skill: true });
+      else if (managed) add(path, null, { skill: true });
+    }
+  }
+  const lock = {
+    version, ...(django_cfg ? { django_cfg } : {}), ...(linked ? { source: 'submodule' } : {}),
+    kinds, ...(skillTargets.length ? { skills: skillTargets } : {}), manifest: manifestHash,
+    index: createHash('sha256').update(index).digest('hex'),
+  };
+  add(indexPath, path => writeFileSync(path, index));
+  add(lockPath, path => writeFileSync(path, JSON.stringify(lock, null, 2) + '\n'));
+  return { changes, rootLinked, version };
+}
+
+function transactionPath(project, path) {
+  const expected = join(project, '.practice-update', 'projection');
+  if (resolve(path) !== expected || !directory(dirname(expected))) throw new Error('invalid practice recovery path');
+  return expected;
+}
+
+function restoreProjection(project, work) {
+  const journalPath = join(work, 'journal.json');
+  if (!plainFile(journalPath)) return;
+  const { moves, parents } = JSON.parse(readFileSync(journalPath, 'utf8'));
+  const paths = moves.map(move => resolve(project, move.path));
+  validateDestinations(project, paths, [join(project, '.git'), join(project, PRACTICE), dirname(work)]);
+  for (const [i, move] of Array.from(moves.entries()).reverse()) {
+    const dest = paths[i];
+    const backup = join(work, 'before', String(i));
+    const staged = join(work, 'after', String(i));
+    if (entry(backup) || (move.write && !move.existed && !entry(staged))) {
+      if (entry(dest)) {
+        if (entry(staged)) throw new Error('destination changed during rollback: ' + dest);
+        renameSync(dest, staged);
+      }
+      if (entry(backup)) renameSync(backup, dest);
+    }
+  }
+  for (const parent of parents) {
+    const dir = resolve(project, parent);
+    if (dir === project || !paths.some(path => path.startsWith(dir + sep) && dir.startsWith(project + sep))) {
+      throw new Error('invalid recovery parent: ' + dir);
+    }
+    if (directory(dir) && readdirSync(dir).length === 0) rmdirSync(dir);
+  }
+  rmSync(journalPath);
+}
+
+function applyProjection(project, changes) {
+  mkdirSync(project, { recursive: true });
+  const recovery = values.transaction && transactionPath(project, values.transaction);
+  const work = recovery ?? mkdtempSync(join(project, '.practice-projection-'));
+  let created = !recovery;
+  let preserve = false;
+  try {
+    if (recovery) {
+      mkdirSync(work);
+      created = true;
+    }
+    mkdirSync(join(work, 'after'));
+    mkdirSync(join(work, 'before'));
+    const parents = new Set();
+    const moves = changes.map(({ dest, write }, i) => {
+      if (write) write(join(work, 'after', String(i)));
+      for (let parent = dirname(dest); parent !== project && !entry(parent); parent = dirname(parent)) {
+        parents.add(relative(project, parent));
+      }
+      return { path: relative(project, dest), existed: Boolean(entry(dest)), write: Boolean(write) };
+    });
+    if (values['stage-list']) {
+      const tracked = new Set(readFileSync(values.tracked, 'utf8').split('\0'));
+      const paths = moves.filter((move, i) => move.write || !changes[i].skill || tracked.has(move.path)).map(move => move.path);
+      writeFileSync(values['stage-list'], paths.map(path => path + '\0').join(''));
+    }
+    const journal = join(work, 'journal.json');
+    writeFileSync(journal + '.tmp', JSON.stringify({
+      moves, parents: [...parents].sort((a, b) => b.split(sep).length - a.split(sep).length),
+    }));
+    renameSync(journal + '.tmp', journal);
+    for (const [i, { dest, write }] of changes.entries()) {
+      mkdirSync(dirname(dest), { recursive: true });
+      if (moves[i].existed) renameSync(dest, join(work, 'before', String(i)));
+      if (write) renameSync(join(work, 'after', String(i)), dest);
+    }
+  } catch (error) {
+    if (created) {
+      try {
+        restoreProjection(project, work);
+      } catch (rollback) {
+        preserve = true;
+        throw new Error(error.message + '; recovery files kept at ' + work + ': ' + rollback.message);
+      }
+    }
+    if (recovery && created) rmSync(work, { recursive: true });
+    throw error;
+  } finally {
+    if (!recovery && !preserve) rmSync(work, { recursive: true });
+  }
+}
+
 if (cmd === 'manifest') {
   const base = baseDir(), rules = rulesDir();
   const manifest = { version: need(values.version, 'version'), ...(values['django-cfg'] ? { django_cfg: values['django-cfg'] } : {}), files: build(base, rules) };
-  writeFileSync(join(base, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-  console.log(`manifest ${manifest.version}: ${Object.keys(manifest.files).length} files`);
+  writeFileSync(join(base, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  console.log('manifest ' + manifest.version + ': ' + Object.keys(manifest.files).length + ' files');
 } else if (cmd === 'sync') {
   const base = baseDir(), rules = rulesDir();
   const kinds = parseKinds(need(values.kind, 'kind'));
   const project = resolve(values.project);
-  const manifestFile = join(base, 'manifest.json');
-  if (!existsSync(manifestFile)) fail(`${manifestFile} is missing: sync from a release, or run manifest first`);
-  // A rules folder is replaced wholesale, so refuse one that is not a rules-only folder inside the project
-  // (a mistyped `frontend=<app dir>` once emptied a whole app).
-  for (const rel of Object.values(kinds)) {
-    const dest = resolve(project, rel);
-    const inside = relative(project, dest);
-    if (!inside || inside.startsWith('..') || resolve(dest) === resolve(dest, '/')) fail(`--kind folder ${rel} must be a subfolder of the project`);
-    // A symlink is only unlinked, its target is untouched.
-    const other = lstatSync(dest, { throwIfNoEntry: false })?.isSymbolicLink() ? [] : walk(dest, (f) => !isMd(f));
-    if (other.length) fail(`--kind folder ${rel} holds non-Markdown files (${other.slice(0, 3).join(', ')}): not a rules folder, nothing changed`);
-  }
-  const destBase = join(project, '@workflow', 'base');
   const linked = Boolean(values.link);
-  if (linked && base !== resolve(project, PRACTICE, 'workflow', 'base')) fail(`--link syncs from ${PRACTICE}/workflow/base, not ${base}`);
-  rmSync(destBase, { recursive: true, force: true });
-  if (linked) {
-    mkdirSync(dirname(destBase), { recursive: true });
-    symlinkSync(LINK, destBase, 'dir');
+  const skillTargets = [...new Set((values.skills ?? '').split(',').map(s => s.trim()).filter(Boolean))];
+  for (const target of skillTargets) {
+    if (!Object.hasOwn(SKILL_DIRS, target)) fail('--skills takes ' + Object.keys(SKILL_DIRS).join(',') + ', not ' + target);
   }
-  else {
-    mkdirSync(destBase, { recursive: true });
-    cpSync(base, destBase, { recursive: true, filter: (src) => !src.endsWith('.DS_Store') });
-  }
-  for (const [kind, rel] of Object.entries(kinds)) {
-    const destRules = join(project, rel);
-    if (lstatSync(destRules, { throwIfNoEntry: false })) rmSync(destRules, { recursive: true, force: true });
-    for (const f of walk(join(rules, kind), isMd)) {
-      mkdirSync(join(destRules, f, '..'), { recursive: true });
-      cpSync(join(rules, kind, f), join(destRules, f));
-    }
-  }
-  // Skills: relative links into the practice, refreshed on every sync; the project's own skills are left as they are.
-  const skillTargets = values.skills ? values.skills.split(',').map((s) => s.trim()).filter(Boolean) : [];
-  for (const t of skillTargets) if (!SKILL_DIRS[t]) fail(`--skills takes ${Object.keys(SKILL_DIRS).join(',')}, not ${t}`);
   if (skillTargets.length && !linked) fail('--skills needs --link: skills are linked from the practice submodule');
-  const skillRoot = join(base, 'skills');
-  const skillNames = existsSync(skillRoot) ? readdirSync(skillRoot, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(skillRoot, d.name, 'SKILL.md'))).map((d) => d.name) : [];
-  for (const [t, rel] of Object.entries(SKILL_DIRS)) {
-    const dir = join(project, rel);
-    for (const e of existsSync(dir) ? readdirSync(dir) : []) {
-      const p = join(dir, e);
-      if (lstatSync(p).isSymbolicLink() && readlinkSync(p).split(sep).join('/').includes(SKILLS_IN)) rmSync(p);
+  try {
+    const { changes, rootLinked, version } = syncPlan(project, base, rules, kinds, linked, skillTargets);
+    if (!values.preflight) {
+      applyProjection(project, changes);
+      console.log('synced ' + version + ' (' + Object.keys(kinds).join(', ') + ') into ' + project + '; review the diff, then commit');
+      if (!rootLinked) console.log('next: link @workflow/INDEX.md from ' + ROOT_DOCS.join(' or ') + ' (check fails until it does)');
     }
-    if (!skillTargets.includes(t)) continue;
-    mkdirSync(dir, { recursive: true });
-    for (const n of skillNames) {
-      const p = join(dir, n);
-      if (lstatSync(p, { throwIfNoEntry: false })) { console.log(`skills: ${join(rel, n)} is the project's own: left as it is`); continue; }
-      symlinkSync(relative(dir, join(project, PRACTICE, 'workflow', 'base', 'skills', n)), p, 'dir');
-    }
+  } catch (error) {
+    fail(error.message);
   }
-  const { version, django_cfg } = JSON.parse(readFileSync(manifestFile, 'utf8'));
-  writeFileSync(join(project, '@workflow', 'practice.lock'), `${JSON.stringify({ version, ...(django_cfg ? { django_cfg } : {}), ...(linked ? { source: 'submodule' } : {}), kinds, ...(skillTargets.length ? { skills: skillTargets } : {}), manifest: sha(manifestFile) }, null, 2)}\n`);
-  writeFileSync(join(project, INDEX), indexText(version, kinds, linked));
-  const rootLinked = ROOT_DOCS.some((f) => existsSync(join(project, f)) && readFileSync(join(project, f), "utf8").includes(INDEX.split(sep).join("/")));
-  console.log(`synced ${version} (${Object.keys(kinds).join(', ')}) into ${project}; review the diff, then commit`);
-  if (!rootLinked) console.log(`next: link @workflow/INDEX.md from ${ROOT_DOCS.join(' or ')} (check fails until it does)`);
+} else if (cmd === 'restore-projection') {
+  try {
+    const project = resolve(values.project);
+    restoreProjection(project, transactionPath(project, need(values.transaction, 'transaction')));
+  } catch (error) {
+    fail(error.message);
+  }
 } else if (cmd === 'status') {
   const lockFile = join(resolve(values.project), '@workflow', 'practice.lock');
   const lockData = existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, 'utf8')) : {};
@@ -225,6 +491,15 @@ if (cmd === 'manifest') {
     process.exit(0);
   }
   const a = num(have), b = num(latest);
+  if (!b) fail('latest practice version is invalid');
+  if (a) {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const delta = (a[i] ?? 0) - (b[i] ?? 0);
+      if (delta > 0) fail('latest practice version is older than installed version');
+      if (delta < 0) break;
+    }
+  }
+
   let behind = !a;
   if (a && b) for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) { behind = (a[i] ?? 0) < (b[i] ?? 0); break; }
   console.log(behind ? `practice: BEHIND: have ${have ?? 'none'}, latest ${latest}: run \`make practice-update\`` : `practice: current (${have}; latest ${latest})`);
@@ -280,7 +555,8 @@ if (cmd === 'manifest') {
     }
   }
   const indexFile = join(project, INDEX);
-  if (!existsSync(indexFile) || readFileSync(indexFile, 'utf8') !== indexText(manifest.version, kinds, linked)) problems.push(`${INDEX} is missing or edited: run sync`);
+  if (!existsSync(indexFile) || readFileSync(indexFile, 'utf8') !== indexText(manifest.version, kinds, linked) ||
+      (lock.index && sha(indexFile) !== lock.index)) problems.push(`${INDEX} is missing or edited: run sync`);
   if (!ROOT_DOCS.some((f) => existsSync(join(project, f)) && readFileSync(join(project, f), 'utf8').includes('@workflow/INDEX.md'))) problems.push(`neither ${ROOT_DOCS.join(' nor ')} links @workflow/INDEX.md`);
   // The session-start hook is opt-in, so its absence is a note, not a problem. A project below the git root may carry
   // it at the root, so look upward.

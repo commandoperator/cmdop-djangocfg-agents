@@ -63,17 +63,16 @@ PRACTICE_TAG_CHECK = if [ -z "$(PRACTICE_SRC)" ] && $(PRACTICE_REGISTERED); then
 # mounted for the dev image; the submodule is inside the checkout already.
 # realpath: a local source reached through a symlink mounts its target, not the link's parent.
 PRACTICE_BASE = $(if $(PRACTICE_SRC),$(realpath $(PRACTICE_SRC)),$(CURDIR)/$(PRACTICE_DIR)/workflow/base)
-PRACTICE_LINK = $(if $(PRACTICE_SRC),,--link)
+PRACTICE_UPDATER := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../practice.mjs)
 PRACTICE_ROOT = $(if $(PRACTICE_BASE),$(abspath $(PRACTICE_BASE)/../..))
 SKIP_EXIT = $(if $(PRACTICE_STRICT),1,0)
 
 # node, else the dev image, else SKIPPED (never a pass). A local source is mounted only once it exists: docker would
-# create a missing mount point as root. Make expands a whole recipe before running it, so practice-update moves the
-# submodule first and syncs in a second make run.
+# create a missing mount point as root. The candidate and recovery files live inside the mounted project.
 PRACTICE_MOUNT = $(if $(PRACTICE_SRC),$(if $(wildcard $(PRACTICE_ROOT)),-v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro))
 NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm --pull=never -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) $(PRACTICE_MOUNT) -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
 
-.PHONY: lane-status lane-admit lane-doctor host-status host-audit host-capacity update update-locks update-images update-runtime-preflight update-runtime-check practice-update practice-sync practice-status practice-check practice-githooks
+.PHONY: lane-status lane-admit lane-doctor host-status host-audit host-capacity update update-locks update-images update-runtime-preflight update-runtime-check practice-update practice-update-local practice-update-linked practice-sync practice-status practice-check practice-githooks
 FRAMEWORK_ARGS = --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 FRAMEWORK = $(NODE) @workflow/base/framework.mjs $(FRAMEWORK_ARGS)
 practice-status:  ## read-only: practice and actual published framework versions
@@ -84,34 +83,79 @@ practice-status:  ## read-only: practice and actual published framework versions
 	$(NODE) @workflow/base/practice.mjs status --project . $${L:+--latest-version $$L}; \
 	$(FRAMEWORK) status 2>/dev/null || echo "framework: SKIPPED"
 
-practice-update:  ## take the latest practice only (workflow, design flow, shared rules), then the gate
-	@[ -n "$(NODE)" ] || { echo "practice: SKIPPED (no node and no DEV_IMAGE): not a pass"; exit 1; }
-	@if [ -n "$(PRACTICE_SRC)" ]; then \
-		[ -n "$(PRACTICE_BASE)" ] || { echo "practice: PRACTICE_SRC $(PRACTICE_SRC) does not exist"; exit 1; }; \
-	else \
-		if $(PRACTICE_REGISTERED); then git submodule update --init -q $(PRACTICE_DIR) || exit 1; \
-		else git submodule add -q "$(PRACTICE_REPO)" $(PRACTICE_DIR) || exit 1; fi; \
-		git -C $(PRACTICE_DIR) fetch -q --tags origin || exit 1; \
-		T="$(PRACTICE_REF)"; [ "$$T" = main ] && T=$$(git -C $(PRACTICE_DIR) tag -l 'v*' --sort=-v:refname | head -1); \
-		[ -n "$$T" ] || { echo "practice: no release tag in $(PRACTICE_REPO)"; exit 1; }; \
-		git -C $(PRACTICE_DIR) -c advice.detachedHead=false checkout -q "$$T" || exit 1; \
-		echo "practice: $(PRACTICE_DIR) at $$T"; \
-	fi
-	@# The same makefile as this run: on the first run (`make -f @agents/...`) the project's include does not
-	@# resolve yet.
-	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) practice-sync
+practice-update: $(if $(PRACTICE_SRC),practice-update-local,practice-update-linked)  ## take the latest practice only
+	@if [ -n "$(PRACTICE_GITHOOKS)" ]; then $(MAKE) --no-print-directory -f "$(firstword $(MAKEFILE_LIST))" practice-githooks; fi
+	@echo "review the practice diff, then commit it on its own"
 
-practice-sync:  # internal: sync from the fetched release (its own make run, so the mount sees the folder)
-	$(NODE) $(PRACTICE_BASE)/practice.mjs sync --kind $(PRACTICE_KIND) --project . $(PRACTICE_LINK) $(if $(and $(PRACTICE_SKILLS),$(PRACTICE_LINK)),--skills $(PRACTICE_SKILLS))
-	$(NODE) @workflow/base/practice.mjs check --project .
-	@$(PRACTICE_TAG_CHECK)
-	@if [ -z "$(PRACTICE_SRC)" ]; then git add -A -- $(GITMODULES) $(PRACTICE_DIR) @workflow/base @workflow/INDEX.md @workflow/practice.lock; fi
-	@# The vendored shared rules belong to the release too: the folders the lock names under "kinds".
-	@if [ -z "$(PRACTICE_SRC)" ]; then K=$$(tr -d '\n' < @workflow/practice.lock | sed -n 's/.*"kinds": *{\([^}]*\)}.*/\1/p' | tr ',' '\n' | sed -n 's/.*: *"\([^"]*\)".*/\1/p'); [ -z "$$K" ] || git add -A -- $$K; fi
-	@# The skill links are ours to commit even where .claude/ is ignored (only settings.json is kept), hence -f.
-	@if [ -z "$(PRACTICE_SRC)" ] && [ -n "$$(ls -d .claude/skills .agents/skills 2>/dev/null)" ]; then git add -A -f -- $$(ls -d .claude/skills .agents/skills 2>/dev/null); fi
-	@if [ -n "$(PRACTICE_GITHOOKS)" ]; then $(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) practice-githooks; fi
-	@echo "review the diff (submodule pointer, shared rules, @workflow/INDEX.md and the lock only), commit it on its own"
+practice-update-local:  # internal: copy from a maintainer source
+	@[ -n "$(NODE)" ] && [ -n "$(PRACTICE_BASE)" ] || { echo "practice: node or PRACTICE_SRC is unavailable"; exit 1; }
+	$(NODE) "$(PRACTICE_BASE)/practice.mjs" sync --kind "$(PRACTICE_KIND)" --project . --require-root-link
+	$(NODE) "$(PRACTICE_BASE)/practice.mjs" check --project .
+
+practice-update-linked:  # internal: one host Git transaction around the Node projection
+	@[ -n "$(NODE)" ] || { echo "practice: SKIPPED (no node and no DEV_IMAGE): not a pass"; exit 1; }
+	@set -eu; \
+	state="$(CURDIR)/.practice-update"; \
+	(umask 077 && mkdir "$$state") || { echo "practice: update already running or recovery pending at $$state"; exit 1; }; \
+	old=""; branch=""; switched=0; done=0; \
+	recover() { \
+		status=$$?; trap - 0 1 2 15; \
+		if [ "$$done" = 0 ] && [ "$$switched" = 1 ]; then \
+			if ! $(NODE) "$$state/updater.mjs" restore-projection --project . --transaction "$$state/projection" || \
+			   ! git -C $(PRACTICE_DIR) -c advice.detachedHead=false checkout -q --no-overwrite-ignore "$${branch:-$$old}"; then \
+				echo "practice: recovery files kept at $$state"; exit 1; \
+			fi; \
+		fi; \
+		rm -rf -- "$$state"; exit "$$status"; \
+	}; \
+	trap recover 0; trap 'exit 1' 1 2 15; \
+	cp "$(PRACTICE_UPDATER)" "$$state/updater.mjs"; \
+	[ ! -L $(PRACTICE_DIR) ] || { echo "practice: $(PRACTICE_DIR) is a symlink"; exit 1; }; \
+	if $(PRACTICE_REGISTERED); then \
+		if [ ! -e $(PRACTICE_DIR)/.git ]; then git submodule update --init -q -- $(PRACTICE_DIR); fi; \
+	else \
+		git diff --quiet -- "$(GITMODULES)" && git diff --cached --quiet -- "$(GITMODULES)" || \
+			{ echo "practice: commit .gitmodules before registering a submodule"; exit 1; }; \
+		git submodule add -q -- "$(PRACTICE_REPO)" $(PRACTICE_DIR); \
+	fi; \
+	[ -e $(PRACTICE_DIR)/.git ] && [ ! -L $(PRACTICE_DIR)/.git ]; \
+	dirty=$$(git -C $(PRACTICE_DIR) status --porcelain --untracked-files=all); \
+	[ -z "$$dirty" ] || \
+		{ echo "practice: $(PRACTICE_DIR) has local changes"; exit 1; }; \
+	old=$$(git -C $(PRACTICE_DIR) rev-parse --verify HEAD); \
+	branch=$$(git -C $(PRACTICE_DIR) symbolic-ref --short -q HEAD || true); \
+	printf '%s\n%s\n' "$$old" "$$branch" > "$$state/previous-head"; \
+	git -C $(PRACTICE_DIR) fetch -q --tags origin; \
+	tag="$(PRACTICE_REF)"; \
+	if [ "$$tag" = main ]; then \
+		tag=$$(git -C $(PRACTICE_DIR) tag --list 'v*' --sort=-version:refname | grep -m 1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$$' || true); \
+	fi; \
+	printf '%s\n' "$$tag" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$$' || \
+		{ echo "practice: expected a release tag, got $$tag"; exit 1; }; \
+	revision=$$(git -C $(PRACTICE_DIR) rev-parse --verify "refs/tags/$$tag^{commit}"); \
+	printf '%s\n' "$$revision" > "$$state/target-head"; \
+	git -C $(PRACTICE_DIR) archive --output="$$state/release.tar" "$$revision" workflow/base rules/shared; \
+	mkdir "$$state/release"; tar -xf "$$state/release.tar" -C "$$state/release"; \
+	set -- sync --kind "$(PRACTICE_KIND)" --project . --link --require-root-link --expected-version "$${tag#v}"; \
+	if [ -n "$(PRACTICE_SKILLS)" ]; then set -- "$$@" --skills "$(PRACTICE_SKILLS)"; fi; \
+	if [ -L @workflow/base ] && [ -f @workflow/practice.lock ]; then \
+		git -C $(PRACTICE_DIR) show "$$old:workflow/base/manifest.json" > "$$state/previous-manifest.json"; \
+		set -- "$$@" --previous-manifest "$$state/previous-manifest.json"; \
+	fi; \
+	$(NODE) "$$state/updater.mjs" "$$@" --preflight --base "$$state/release/workflow/base"; \
+	git ls-files -z -- .claude/skills .agents/skills > "$$state/tracked-skills"; \
+	switched=1; \
+	git -C $(PRACTICE_DIR) -c advice.detachedHead=false checkout -q --no-overwrite-ignore --detach "$$revision"; \
+	$(NODE) "$$state/updater.mjs" "$$@" --base "$(PRACTICE_BASE)" --transaction "$$state/projection" \
+		--stage-list "$$state/stage" --tracked "$$state/tracked-skills"; \
+	$(NODE) "$$state/updater.mjs" check --project .; \
+	$(PRACTICE_TAG_CHECK); \
+	printf '%s\0' "$(PRACTICE_DIR)" >> "$$state/stage"; \
+	git --literal-pathspecs add -A -f --pathspec-from-file="$$state/stage" --pathspec-file-nul; \
+	done=1
+
+# Legacy callers may still recurse into practice-sync. Use the same preflight and staging transaction.
+practice-sync: practice-update
 
 update: practice-update  ## take practice, published framework locks, rebuild and verify the owned dev runtime
 	@# Re-read the included template after practice-update; old make recipes are not a release boundary.

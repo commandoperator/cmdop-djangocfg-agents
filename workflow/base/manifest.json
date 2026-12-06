@@ -1,5 +1,5 @@
 {
-  "version": "3.4.99",
+  "version": "3.4.100",
   "django_cfg": "2.4.166",
   "framework_releases": [
     "npm-v0.1.70",
@@ -51,8 +51,8 @@
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
-    "base/custom-template/Makefile.practice": "3f9ac4a52fb37e8f36b92cb5539b75765b6bd15c0c67e9199f2adfe06663a46e",
-    "base/custom-template/README.md": "b27bcf15edf34147c297ab374ba805632945d26a55f18efb7098ea8fb572eae1",
+    "base/custom-template/Makefile.practice": "ae4b92cc2390ec9158fceec65a1394cb9f3f64c43798c3ba64dcdc03c0b2e5dc",
+    "base/custom-template/README.md": "eafca8db9f727d9b66a0610b0e7cbf36311242d63de4be03fbb51cafc7f5efae",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
     "base/custom-template/design/README.md": "18cdd59c308df13abea57bd9665368e00a31f7fe27ab6f82190170d3ad20b25d",
     "base/custom-template/design/ROADMAP.md": "318c5b75a4a6690e6ed77f9c8ede162a40b5214afa24cdcda5210043cc90d4fd",
@@ -133,7 +133,7 @@
     "base/notion.md": "124ed279c02c7da41c5c94ba874d3c236b1d8228fa4b512e8fbcfd3d1d7456fe",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",
     "base/plans-and-journal.md": "3cf703131ba72169ee00ecfc56a89dca6a4d207a667a68b7ccd33984c7dc1442",
-    "base/practice.mjs": "3c37fe4a41791139f498bed2b070de1aca48c63c62785970cbf7c31e7bad59b9",
+    "base/practice.mjs": "843cf1ecd1fd8ecd53b6f9e2fc35bee791a3d4acbf1c3c163fd8a321fbb916c9",
     "base/publishing-packages.md": "f10d54ca67fc671c4da58f3b62c50dcad0ba289a7efe46301c488724106e2253",
     "base/seo.md": "6a59d9faff0996df0d1156e497de361c028e9c5155543e184ceda87222458635",
     "base/session-start.sh": "947b32d0cc55cd9db6ebcd14ed9d55039b0c4dcf553014a3e271568c456e439b",
