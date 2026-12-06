@@ -30,7 +30,7 @@ const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: { base: { type: 'string' }, rules: { type: 'string' }, version: { type: 'string' }, kind: { type: 'string' }, project: { type: 'string', default: '.' }, latest: { type: 'string' }, 'latest-version': { type: 'string' }, 'django-cfg': { type: 'string' }, link: { type: 'boolean' }, skills: { type: 'string' },
     design: { type: 'boolean' }, preflight: { type: 'boolean' }, 'require-root-link': { type: 'boolean' },
-    'previous-manifest': { type: 'string' }, 'expected-version': { type: 'string' },
+    'staged-deletions': { type: 'string' }, 'previous-manifest': { type: 'string' }, 'expected-version': { type: 'string' },
     transaction: { type: 'string' }, 'stage-list': { type: 'string' }, tracked: { type: 'string' },
   },
 });
@@ -294,6 +294,11 @@ function syncPlan(project, base, rules, kinds, linked, skillTargets) {
   }
   const previous = oldLock && installedManifest(project, basePath, oldLock);
   const oldKinds = oldLock?.kinds ?? (oldLock?.kind ? { [oldLock.kind]: DEFAULT_RULES } : {});
+  const removed = values['staged-deletions'] && new Set(readFileSync(values['staged-deletions'], 'utf8').split('\0'));
+  const keepStagedDeletion = path => {
+    if (removed?.has(relative(project, path))) throw new Error('staged deletion of an installed path: ' + relative(project, path));
+  };
+  if (oldLock) [basePath, indexPath, lockPath].forEach(keepStagedDeletion);
   const index = projectionIndexText(version, kinds, linked);
   if (hasIndex) {
     const text = readFileSync(indexPath, 'utf8');
@@ -305,6 +310,12 @@ function syncPlan(project, base, rules, kinds, linked, skillTargets) {
 
   for (const [kind, rel] of Object.entries(kinds)) {
     const dest = resolve(project, rel);
+    if (removed?.size && previous && oldKinds[kind] === rel) {
+      const prefix = 'rules/' + kind + '/';
+      for (const key of Object.keys(previous.files)) {
+        if (key.startsWith(prefix)) keepStagedDeletion(join(dest, key.slice(prefix.length)));
+      }
+    }
     for (const item of tree(dest).filter(item => item.isFile())) {
       const abs = join(item.parentPath, item.name);
       const file = posix(relative(dest, abs));
@@ -346,6 +357,7 @@ function syncPlan(project, base, rules, kinds, linked, skillTargets) {
     const newNames = skillTargets.includes(target) ? skillNames(incoming) : [];
     for (const name of new Set([...oldNames, ...newNames])) {
       const path = join(dir, name);
+      if (oldNames.includes(name) && newNames.includes(name)) keepStagedDeletion(path);
       const current = entry(path);
       const link = relative(dir, join(linkedSource, 'skills', name));
       const managed = current?.isSymbolicLink() && readlinkSync(path) === link;
@@ -401,6 +413,15 @@ function restoreProjection(project, work) {
   rmSync(journalPath);
 }
 
+function writeStageList(project, changes) {
+  const tracked = new Set(readFileSync(values.tracked, 'utf8').split('\0'));
+  const paths = changes.flatMap(({ dest, write, skill }) => {
+    const path = relative(project, dest);
+    return write || !skill || tracked.has(path) ? [path] : [];
+  });
+  writeFileSync(values['stage-list'], paths.map(path => path + '\0').join(''));
+}
+
 function applyProjection(project, changes) {
   mkdirSync(project, { recursive: true });
   const recovery = values.transaction && transactionPath(project, values.transaction);
@@ -422,11 +443,6 @@ function applyProjection(project, changes) {
       }
       return { path: relative(project, dest), existed: Boolean(entry(dest)), write: Boolean(write) };
     });
-    if (values['stage-list']) {
-      const tracked = new Set(readFileSync(values.tracked, 'utf8').split('\0'));
-      const paths = moves.filter((move, i) => move.write || !changes[i].skill || tracked.has(move.path)).map(move => move.path);
-      writeFileSync(values['stage-list'], paths.map(path => path + '\0').join(''));
-    }
     const journal = join(work, 'journal.json');
     writeFileSync(journal + '.tmp', JSON.stringify({
       moves, parents: [...parents].sort((a, b) => b.split(sep).length - a.split(sep).length),
@@ -555,6 +571,7 @@ if (cmd === 'manifest') {
   if (skillTargets.length && !linked) fail('--skills needs --link: skills are linked from the practice submodule');
   try {
     const { changes, rootLinked, version } = syncPlan(project, base, rules, kinds, linked, skillTargets);
+    if (values['stage-list']) writeStageList(project, changes);
     if (!values.preflight) {
       applyProjection(project, changes);
       console.log('synced ' + version + ' (' + Object.keys(kinds).join(', ') + ') into ' + project + '; review the diff, then commit');
@@ -566,6 +583,26 @@ if (cmd === 'manifest') {
 } else if (cmd === 'materialize') {
   try {
     materialize(resolve(values.project), values.design);
+  } catch (error) {
+    fail(error.message);
+  }
+} else if (cmd === 'legacy-version') {
+  // Authenticate the old projection before the Make transaction can restore its gitlink.
+  try {
+    const project = resolve(values.project);
+    const lockPath = join(project, '@workflow', 'practice.lock');
+    if (!plainFile(lockPath) || readlinkSync(join(project, '@workflow', 'base')) !== LINK) {
+      throw new Error('expected an installed linked Practice');
+    }
+    need(values['previous-manifest'], 'previous-manifest');
+    const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
+    if (lock.source !== 'submodule') throw new Error('expected a submodule lock');
+    const { version } = installedManifest(project, join(project, '@workflow', 'base'), lock);
+    const [major, minor, patch] = version.split('.').map(Number);
+    if (major > 3 || (major === 3 && (minor > 4 || (minor === 4 && patch >= 100)))) {
+      throw new Error('installed release already uses the transactional updater');
+    }
+    console.log(version);
   } catch (error) {
     fail(error.message);
   }

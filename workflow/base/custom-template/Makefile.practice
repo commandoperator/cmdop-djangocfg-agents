@@ -111,6 +111,9 @@ practice-update-linked:  # internal: one host Git transaction around the Node pr
 	recover() { \
 		status=$$?; trap - 0 1 2 15; \
 		if [ "$$done" = 0 ] && [ "$$switched" = 1 ]; then \
+			if [ -n "$$branch" ] && [ "$$(git -C $(PRACTICE_DIR) rev-parse --verify -q "refs/heads/$$branch^{commit}")" != "$$old" ]; then \
+				echo "practice: previous branch moved; restoring its verified commit detached" >&2; branch=; \
+			fi; \
 			if ! $(NODE) "$$state/updater.mjs" restore-projection --project . --transaction "$$state/projection" || \
 			   ! git -C $(PRACTICE_DIR) -c advice.detachedHead=false checkout -q --no-overwrite-ignore "$${branch:-$$old}"; then \
 				echo "practice: recovery files kept at $$state"; exit 1; \
@@ -121,6 +124,11 @@ practice-update-linked:  # internal: one host Git transaction around the Node pr
 	trap recover 0; trap 'exit 1' 1 2 15; \
 	cp "$(PRACTICE_UPDATER)" "$$state/updater.mjs"; \
 	[ ! -L $(PRACTICE_DIR) ] || { echo "practice: $(PRACTICE_DIR) is a symlink"; exit 1; }; \
+	indexed=; \
+	if [ -n "$(and $(filter practice-sync,$(MAKECMDGOALS)),$(filter-out 0,$(MAKELEVEL)))" ]; then \
+		indexed=$$(git ls-files --stage -- $(PRACTICE_DIR) | awk 'END { if (NR != 1 || $$1 != "160000" || $$3 != "0") exit 1; print $$2 }') || \
+			{ echo "practice: legacy update requires one indexed submodule commit"; exit 1; }; \
+	fi; \
 	if $(PRACTICE_REGISTERED); then \
 		if [ ! -e $(PRACTICE_DIR)/.git ]; then git submodule update --init -q -- $(PRACTICE_DIR); fi; \
 	else \
@@ -134,13 +142,38 @@ practice-update-linked:  # internal: one host Git transaction around the Node pr
 		{ echo "practice: $(PRACTICE_DIR) has local changes"; exit 1; }; \
 	old=$$(git -C $(PRACTICE_DIR) rev-parse --verify HEAD); \
 	branch=$$(git -C $(PRACTICE_DIR) symbolic-ref --short -q HEAD || true); \
+	if [ -z "$$indexed" ] && ! git diff --cached --quiet --ignore-submodules=dirty -- $(PRACTICE_DIR) && \
+		! git diff --quiet --ignore-submodules=dirty -- $(PRACTICE_DIR); then \
+		echo "practice: staged submodule differs from the working checkout"; exit 1; \
+	fi; \
+	tag="$(PRACTICE_REF)"; advertised=; preselected=; \
+	if [ -n "$$indexed" ] && [ "$$indexed" != "$$old" ]; then \
+		selected="$$tag"; \
+		if [ "$$selected" = main ]; then selected=$$(git -C $(PRACTICE_DIR) tag -l 'v*' --sort=-v:refname | head -1); fi; \
+		printf '%s\n' "$$selected" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$$' && [ -z "$$branch" ] && \
+			[ "$$(git -C $(PRACTICE_DIR) rev-parse --verify "refs/tags/$$selected^{commit}")" = "$$old" ] || \
+			{ echo "practice: legacy checkout differs from the selected release"; exit 1; }; \
+		git ls-files --error-unmatch -- @workflow/practice.lock >/dev/null && git diff --quiet -- @workflow/practice.lock || \
+			{ echo "practice: legacy checkout requires its unchanged indexed lock"; exit 1; }; \
+		git -C $(PRACTICE_DIR) show "$$indexed:workflow/base/manifest.json" > "$$state/previous-manifest.json"; \
+		previous=$$($(NODE) "$$state/updater.mjs" legacy-version --project . --previous-manifest "$$state/previous-manifest.json"); \
+		[ "$$(git -C $(PRACTICE_DIR) rev-parse --verify "refs/tags/v$$previous^{commit}")" = "$$indexed" ] || \
+			{ echo "practice: installed release tag differs from the indexed submodule"; exit 1; }; \
+		if [ "$$(git -C $(PRACTICE_DIR) rev-parse --verify -q '@{-1}^{commit}')" = "$$indexed" ]; then \
+			prior_ref=$$(git -C $(PRACTICE_DIR) rev-parse --symbolic-full-name '@{-1}'); \
+			case "$$prior_ref" in refs/heads/*) branch=$${prior_ref#refs/heads/};; esac; \
+		fi; \
+		preselected=$$old; old=$$indexed; switched=1; \
+	fi; \
 	printf '%s\n%s\n' "$$old" "$$branch" > "$$state/previous-head"; \
-	tag="$(PRACTICE_REF)"; advertised=; \
 	if [ "$$tag" = main ]; then \
 		git -C $(PRACTICE_DIR) ls-remote --refs --tags --sort=-version:refname origin 'v*' > "$$state/origin-tags"; \
 		awk '$$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$$/ { print $$1, $$2; exit }' "$$state/origin-tags" > "$$state/latest"; \
 		read -r advertised ref < "$$state/latest" || { echo "practice: no stable release tag on origin"; exit 1; }; \
 		tag=$${ref#refs/tags/}; \
+	elif [ -n "$$preselected" ]; then \
+		git -C $(PRACTICE_DIR) ls-remote --exit-code --refs origin "refs/tags/$$tag" > "$$state/explicit-tag"; \
+		read -r advertised ref < "$$state/explicit-tag"; \
 	fi; \
 	printf '%s\n' "$$tag" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$$' || \
 		{ echo "practice: expected a release tag, got $$tag"; exit 1; }; \
@@ -149,6 +182,9 @@ practice-update-linked:  # internal: one host Git transaction around the Node pr
 		echo "practice: fetched tag $$tag differs from the origin listing; retry the update"; exit 1; \
 	fi; \
 	revision=$$(git -C $(PRACTICE_DIR) rev-parse --verify "refs/tags/$$tag^{commit}"); \
+	if [ -n "$$preselected" ] && { [ "$$preselected" != "$$revision" ] || [ "$$selected" != "$$tag" ]; }; then \
+		echo "practice: release changed after the legacy checkout; retry the update"; exit 1; \
+	fi; \
 	printf '%s\n' "$$revision" > "$$state/target-head"; \
 	git -C $(PRACTICE_DIR) archive --output="$$state/release.tar" "$$revision" workflow/base rules/shared; \
 	mkdir "$$state/release"; tar -xf "$$state/release.tar" -C "$$state/release"; \
@@ -158,12 +194,21 @@ practice-update-linked:  # internal: one host Git transaction around the Node pr
 		git -C $(PRACTICE_DIR) show "$$old:workflow/base/manifest.json" > "$$state/previous-manifest.json"; \
 		set -- "$$@" --previous-manifest "$$state/previous-manifest.json"; \
 	fi; \
-	$(NODE) "$$state/updater.mjs" "$$@" --preflight --base "$$state/release/workflow/base"; \
+	git ls-files -z -- .claude/skills .agents/skills > "$$state/tracked-skills"; \
+	git diff --cached --no-renames --relative --name-only --diff-filter=D -z -- . > "$$state/staged-deletions"; \
+	$(NODE) "$$state/updater.mjs" "$$@" --preflight --staged-deletions "$$state/staged-deletions" --base "$$state/release/workflow/base" \
+		--stage-list "$$state/planned" --tracked "$$state/tracked-skills"; \
+	xargs -0 git --literal-pathspecs diff --cached --no-renames --relative --name-only -z -- < "$$state/planned" > "$$state/pending"; \
+	if [ -s "$$state/pending" ]; then \
+		xargs -0 git --literal-pathspecs ls-files --others -z -- < "$$state/pending" > "$$state/unindexed"; \
+		[ ! -s "$$state/unindexed" ] || { echo "practice: a managed path has a staged deletion"; exit 1; }; \
+		xargs -0 git --literal-pathspecs diff --quiet -- < "$$state/pending" || \
+			{ echo "practice: staged changes differ from the working copy at a managed path"; exit 1; }; \
+	fi; \
 	test -f "$$state/release/workflow/base/practice.mjs"; \
 	if printf '%s\n' "$${tag#v}" | awk -F. '{ exit !($$1 > 3 || ($$1 == 3 && ($$2 > 4 || ($$2 == 4 && $$3 >= 100)))) }'; then \
 		ln -sf release/workflow/base/practice.mjs "$$state/updater.mjs"; \
 	fi; \
-	git ls-files -z -- .claude/skills .agents/skills > "$$state/tracked-skills"; \
 	switched=1; \
 	git -C $(PRACTICE_DIR) -c advice.detachedHead=false checkout -q --no-overwrite-ignore --detach "$$revision"; \
 	$(NODE) "$$state/updater.mjs" "$$@" --base $(call practice_quote,$(PRACTICE_BASE)) --transaction "$$state/projection" \
@@ -174,7 +219,7 @@ practice-update-linked:  # internal: one host Git transaction around the Node pr
 	git --literal-pathspecs add -A -f --pathspec-from-file="$$state/stage" --pathspec-file-nul; \
 	done=1
 
-# Legacy callers may still recurse into practice-sync. Use the same preflight and staging transaction.
+# Releases before v3.4.100 switch to the target first and then recurse into this entry point.
 practice-sync: practice-update
 
 update: practice-update  ## take practice, published framework locks, rebuild and verify the owned dev runtime

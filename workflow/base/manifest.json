@@ -1,5 +1,5 @@
 {
-  "version": "3.4.131",
+  "version": "3.4.132",
   "django_cfg": "2.4.179",
   "framework_releases": [
     "npm-v0.1.70",
@@ -68,7 +68,7 @@
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
-    "base/custom-template/Makefile.practice": "467dad436f95a2683470b2a289ba4d0216312eda52474a77c090be0b2adf1ab2",
+    "base/custom-template/Makefile.practice": "594c5c15b389a2ca06774282e684ca2c678c42f6d0e2c2a71017b8a1a98274f6",
     "base/custom-template/README.md": "dffd7e0ab7c3f14a891ee78674a4695ace1bfde49be121ebc3c1ea3323aa926d",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
     "base/custom-template/design/README.md": "66f70f8bd0ed7ae9fb8370e8e15bcf959c30b895deb12e87244ccea27225ac93",
@@ -152,7 +152,7 @@
     "base/notion.md": "2f054f819236a948181cd19e648ec7956bbaafec19f0e35f931d31e56f045731",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",
     "base/plans-and-journal.md": "dd1a384f291bd05013fbf8084ab5b514e8bfcd78d35d50f21c4c8c518042a64b",
-    "base/practice.mjs": "4885c8e89e0aed388870a79a0e407fd188ca7852f2a84046a070f4a460cca98f",
+    "base/practice.mjs": "1d948120dcf4dc97628c19c86c50d443163b2a35acb8a40c683d7d99c3d39266",
     "base/publishing-packages.md": "f10d54ca67fc671c4da58f3b62c50dcad0ba289a7efe46301c488724106e2253",
     "base/seo.md": "6a59d9faff0996df0d1156e497de361c028e9c5155543e184ceda87222458635",
     "base/session-start.sh": "947b32d0cc55cd9db6ebcd14ed9d55039b0c4dcf553014a3e271568c456e439b",
