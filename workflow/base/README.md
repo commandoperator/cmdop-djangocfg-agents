@@ -23,7 +23,7 @@ stage per project.
 
 0. **Current.** The session-start hook calls `session-start.sh` (`make practice-status`; [hooks](hooks.md)); on
    `BEHIND`, take `make practice-update` before new work
-   ([framework updates](framework-updates.md#the-practice-its-own-repository-a-submodule-in-each-project)).
+   ([framework updates](framework-updates.md#the-practice-its-own-repository-a-submodule-in-each-project)). On shared build hosts, verify [hourly monitoring and outstanding capacity incidents](monitoring/README.md#check-coverage).
 1. **Orient.** Check [lane capacity and claims](multi-agent-lanes.md), then read the board (`@dev/README.md`) and the plan of the track you
    take: real Git state, who claims which paths, the Next action
    ([plans and journal](plans-and-journal.md)). The plan names the row, its
@@ -90,6 +90,7 @@ rest; review the diff like any dependency upgrade.
 | [seo.md](seo.md) | SEO release gate and upkeep: registration, the gate before and after a public release, daily / weekly / monthly checks, what to do when Search Console writes |
 | [site-replacement.md](site-replacement.md) | Replacing a live site: the release candidate first at `new.<domain>` (production build, isolated data, Traefik labels only, noindex at the edge by hostname), cutover and search steps |
 | [data-safety.md](data-safety.md) | Data before a release: host backup versus the release dump, MANIFEST with object counts, restore proof, the data way back, retention of dumps |
+| [Host monitoring](monitoring/README.md) | Hourly coverage, immediate storage recovery, build windows and incident routing |
 | [build-host.md](build-host.md) | All work on the build host; private previews; read-only host footprint and per-device capacity; Docker cleaned as you go |
 | [storybook-first.md](storybook-first.md) | Story-first development; the workbench runbook |
 | [storybook-structure.md](storybook-structure.md) | Storybook sections and pages: roots in order, grouping by the user's job, groups of at most about 20, moving stories with stable IDs, review links |

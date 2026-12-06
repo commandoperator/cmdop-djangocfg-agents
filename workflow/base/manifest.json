@@ -1,5 +1,5 @@
 {
-  "version": "3.4.126",
+  "version": "3.4.127",
   "django_cfg": "2.4.179",
   "framework_releases": [
     "npm-v0.1.70",
@@ -58,10 +58,10 @@
     "pypi-v2.4.179"
   ],
   "files": {
-    "base/README.md": "6bfa3316d7292b5759b8533311d76194cc871ba31aa9423788a5291112540332",
+    "base/README.md": "8cb5c5fbfc7975b4e83cc17d9d48b971f29a0ed8abb173eff09b29c227371c65",
     "base/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/brief.md": "52b5f1d1d8bc4031abe138f0df1fbcde0364ae7b7f77676e0e6227b807c2435f",
-    "base/build-host.md": "0c2a99eb5901bc132fb0485dfb19f900f29c5a7527ada2d48f4de41070b70456",
+    "base/build-host.md": "a086e25dca12a605d290baa7695bae4c083b548570061a9eec004091b53bfe5a",
     "base/cmdop-public-repositories.md": "b89b66c8044100ad376833b1fe5c2815ad6d983bec56ad452d9ebdd8f7cea069",
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
@@ -144,6 +144,7 @@
     "base/host-footprint.test.py": "3f6beb4287759e73d7983ebe0d79ae9200d6267a3d3b0dccbe57f1bac1784136",
     "base/lane-audit.py": "63fc2056675a821b63a6902431a283e94b8c8911b994e89034a8f62966ca35a4",
     "base/lane-audit.test.py": "75842b758686a2bfac355e545b6f13153d9f7d1dd0fb677ef05be9cc67774ca9",
+    "base/monitoring/README.md": "9cd59311074f6cdb2f7a717e44ee14830bca634ec9e1ea6b17ce5363c3729a30",
     "base/multi-agent-lanes.md": "94d93b71352b23b819fce7bbbe999db8a85430cbf264796f9c3974f74e6c271b",
     "base/new-project.md": "5f896eab6869cbc208fbae19d5202801291987043f66cff650081edcbefe9d2c",
     "base/notion.md": "2f054f819236a948181cd19e648ec7956bbaafec19f0e35f931d31e56f045731",

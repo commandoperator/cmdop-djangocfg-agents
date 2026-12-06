@@ -191,8 +191,7 @@ cap, admission checks, and read-only hourly/weekly evidence triage.
   unique refs, ignored receipts and ownership before retirement; merged or
   idle alone is insufficient. Heavy artifacts live in the project's own data
   location.
-- An agent never cleans another project's data, and never prunes Docker,
-  volumes or temp folders wholesale.
+- Product agents clean their own scoped resources. A host operator with an explicit cross-project cleanup assignment follows the [monitoring and incident procedure](monitoring/README.md#act-during-the-same-pass) for proven reproducible artifacts. Preserve project data and rollback. Use exact resource identities.
 
 ## Read-only host footprint and storage preflight
 
@@ -263,7 +262,7 @@ image tags (a rollback tag per deploy, qa, pilot and experiment tags), 170 stopp
   made and no longer needs, and name what you removed in the final message.
 - **Before a heavy build** check the Docker disk too, not only the data disk. Below the floor: clean your own first;
   still short, ask the host's owner.
-- **Never** `docker system prune -a`, `docker volume prune`, another project's images, containers or volumes, a
+- **Never** `docker system prune -a`, `docker volume prune`, project resources outside the operator's delegated scope, a
   database volume, or anything a live or rollback container uses.
 
 ## Fast, bounded retirement batches
