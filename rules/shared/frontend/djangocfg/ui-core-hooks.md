@@ -56,14 +56,14 @@ Every hook, by topic. Import from `@djangocfg/ui-core` (or
   back to the History API and the App Router never sees the navigation.
 
 <!-- GENERATED:start -->
-_69 hooks in 14 topics. Generated from `ui-core/src/hooks/` — do not hand-edit._
+_70 hooks in 14 topics. Generated from `ui-core/src/hooks/` — do not hand-edit._
 
 | Topic | Exports | Names |
 |---|---|---|
 | `audio` | 3 | `useAudioPrefs` · `useNotificationSounds` · `useSoundEffect` |
 | `debug` | 1 | `useDebugTools` |
 | `device` | 5 | `useBrowserDetect` · `useBrowserLanguages` · `useDeviceDetect` · `useShortcutModLabel` · `useTouchSafeStyle` |
-| `dom` | 12 | `useBodyScrollLock` · `useCopy` · `useFormReset` · `useHighlight` · `useImageLoader` · `useIsScrolling` · `useLayoutEffect` · `useResizeObserver` · `useScroll` · `useScrollDirection` · `useScrollPosition` · `useSize` |
+| `dom` | 13 | `useBodyScrollLock` · `useCopy` · `useFormReset` · `useHighlight` · `useImageLoader` · `useIsScrolling` · `useLayoutEffect` · `useResizeObserver` · `useScroll` · `useScrollDirection` · `useScrollPosition` · `useScrollSpy` · `useSize` |
 | `events` | 1 | `useEventListener` |
 | `feedback` | 1 | `useToast` |
 | `hotkey` | 5 | `useHotkey` · `useHotkeyChord` · `useHotkeyHelp` · `useHotkeysContext` · `useRegisterHotkey` |

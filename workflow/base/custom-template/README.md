@@ -54,6 +54,12 @@ file too.
 
 ## Updating Practice
 
+For a linked installation, the default update chooses the highest stable
+`vX.Y.Z` tag advertised by the installed submodule's origin. An explicit
+`PRACTICE_REF=vX.Y.Z` selects the named tag. After reverting a committed
+trial update in the project, run `git submodule update --init -- @agents`
+and `make practice-check PRACTICE_STRICT=1` to verify the restored projection.
+
 Commit or preserve any local changes to the shared rules, base, or generated
 index before updating. The linked update validates the installed projection
 and the selected release before switching tags. It stages the submodule pin,

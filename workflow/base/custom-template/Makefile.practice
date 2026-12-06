@@ -131,13 +131,19 @@ practice-update-linked:  # internal: one host Git transaction around the Node pr
 	old=$$(git -C $(PRACTICE_DIR) rev-parse --verify HEAD); \
 	branch=$$(git -C $(PRACTICE_DIR) symbolic-ref --short -q HEAD || true); \
 	printf '%s\n%s\n' "$$old" "$$branch" > "$$state/previous-head"; \
-	git -C $(PRACTICE_DIR) fetch -q --tags origin; \
-	tag="$(PRACTICE_REF)"; \
+	tag="$(PRACTICE_REF)"; advertised=; \
 	if [ "$$tag" = main ]; then \
-		tag=$$(git -C $(PRACTICE_DIR) tag --list 'v*' --sort=-version:refname | grep -m 1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$$' || true); \
+		git -C $(PRACTICE_DIR) ls-remote --refs --tags --sort=-version:refname origin 'v*' > "$$state/origin-tags"; \
+		awk '$$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$$/ { print $$1, $$2; exit }' "$$state/origin-tags" > "$$state/latest"; \
+		read -r advertised ref < "$$state/latest" || { echo "practice: no stable release tag on origin"; exit 1; }; \
+		tag=$${ref#refs/tags/}; \
 	fi; \
 	printf '%s\n' "$$tag" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$$' || \
 		{ echo "practice: expected a release tag, got $$tag"; exit 1; }; \
+	git -C $(PRACTICE_DIR) fetch -q --tags origin; \
+	if [ -n "$$advertised" ] && [ "$$advertised" != "$$(git -C $(PRACTICE_DIR) rev-parse --verify "refs/tags/$$tag")" ]; then \
+		echo "practice: fetched tag $$tag differs from the origin listing; retry the update"; exit 1; \
+	fi; \
 	revision=$$(git -C $(PRACTICE_DIR) rev-parse --verify "refs/tags/$$tag^{commit}"); \
 	printf '%s\n' "$$revision" > "$$state/target-head"; \
 	git -C $(PRACTICE_DIR) archive --output="$$state/release.tar" "$$revision" workflow/base rules/shared; \

@@ -1,6 +1,6 @@
 {
-  "version": "3.4.107",
-  "django_cfg": "2.4.170",
+  "version": "3.4.108",
+  "django_cfg": "2.4.171",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -46,7 +46,8 @@
     "pypi-v2.4.167",
     "pypi-v2.4.168",
     "pypi-v2.4.169",
-    "pypi-v2.4.170"
+    "pypi-v2.4.170",
+    "pypi-v2.4.171"
   ],
   "files": {
     "base/README.md": "107e8b08094e579f17d0b68ae15b6c323832be5e2108bde32ae33f9e52dda627",
@@ -56,8 +57,8 @@
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
-    "base/custom-template/Makefile.practice": "e36230ce6d328c11f49ae66c4b5c5eb5aeb3b39a932d8900dfec5fd6fe99b128",
-    "base/custom-template/README.md": "eafca8db9f727d9b66a0610b0e7cbf36311242d63de4be03fbb51cafc7f5efae",
+    "base/custom-template/Makefile.practice": "1c3036617e49577a9a8095bb450956f5c78574dbd826e04f708f91224f8a2420",
+    "base/custom-template/README.md": "3d10fdd6ba214e81f681a559ec426355488f8ac0990e27f1ac2b6d80ebb0b65a",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
     "base/custom-template/design/README.md": "18cdd59c308df13abea57bd9665368e00a31f7fe27ab6f82190170d3ad20b25d",
     "base/custom-template/design/ROADMAP.md": "318c5b75a4a6690e6ed77f9c8ede162a40b5214afa24cdcda5210043cc90d4fd",
@@ -182,7 +183,7 @@
     "rules/django/general/security-and-tenancy.md": "ac4529dda58a8a7bb997b3c68a66e21b6c4f4b3d91a14242aed140ff726eb3bf",
     "rules/django/general/services-errors-and-integrations.md": "ad8d80652ab9742a6d1c269a236a69cf87fa4e541fc53207ce03ffe4e79eee94",
     "rules/django/general/testing-and-verification.md": "0b66da0a2aaf12ea379ccefb94ffec84470274cea008ffe5b4789de8d77a2351",
-    "rules/frontend/djangocfg/README.md": "7088cfe12ad8092a4c8710e76eb97930e28393ef42427cc46d8042da8cdacee1",
+    "rules/frontend/djangocfg/README.md": "413cb9903fc59ad80f1787aa5d808bbeeb9819498f6f6e5e6c2b06a0a4388260",
     "rules/frontend/djangocfg/api-and-others.md": "57881ee0b6c909675dc8fefc6c6f8fd2ee405ce0b91ff148f42046354dd5e024",
     "rules/frontend/djangocfg/app-icons.md": "a65d0bcf156e9509d3b490f235895e06294865b372180c4ee3caa6372934dfd2",
     "rules/frontend/djangocfg/assistant.md": "5e0cd8cf722e352924cf60d60ac35bddcd4c0a4c3169d31cba0df9c7a245dbca",
@@ -194,7 +195,7 @@
     "rules/frontend/djangocfg/overview.md": "6a29eab12deb40bffc24eaac416b093de48eb910fb724a4d12eb4d5451ab3c30",
     "rules/frontend/djangocfg/realtime.md": "24d55717fdc84bb1185011d18ffbdf8e95c6263a332809694b634e614925a56e",
     "rules/frontend/djangocfg/ui-core-components.md": "32f32235ce53d56bafd950d723dc26b0d1d3df0f6cd5a43d1057e1bb96fdd38c",
-    "rules/frontend/djangocfg/ui-core-hooks.md": "74cf03281bc99b94a8a3510b5d89b57f5ff1225d161c0601a3272ff351e0b6db",
+    "rules/frontend/djangocfg/ui-core-hooks.md": "7c83050e544071ceb3af6112fa6a84a335b433fd20ef3a22725ce3ce72eaafbf",
     "rules/frontend/djangocfg/ui-core-styling.md": "c803c7b2fdea5e4ab1e296f123932399aac4d3b18cda2b5e7556dcb3ff196c68",
     "rules/frontend/djangocfg/widgets.md": "d11e96dfc56b14de0d30b80d7ce80a172f5f65f635b29af7cfcabfcbe9d4c13f",
     "rules/frontend/general/README.md": "a071852a4adbefbeca0023f1b1692fd2c957ec30d0b139836cc6b4a7f6a3920a",
