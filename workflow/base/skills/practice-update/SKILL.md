@@ -1,31 +1,18 @@
 ---
 name: practice-update
-description: Take a new release of the shared practice in a project - update the @agents submodule, review the diff, migrate the hook line and settings, install git hooks, check and commit on its own. Use when practice-status says BEHIND or EMPTY, or when told to take a practice version. Not for changing the practice itself (upstream-a-lesson) and not for framework package updates alone (make update).
+description: Take a shared Practice release in a project, review changes to public repository paths and skill links, check the installation and commit it. Use when practice-status reports BEHIND or EMPTY, or when asked to adopt a Practice version. Not for changing the shared Practice itself (upstream-a-lesson) or updating framework packages alone (make update).
 ---
 
-# Take a practice release
+# Take a Practice release
 
-Read: [framework updates](../../framework-updates.md) (taking a release, migration notes) and
-[hooks](../../hooks.md).
-
-## Steps
-
-1. `make practice-status`. `EMPTY`: `git submodule update --init @agents` first. A sparse checkout:
-   `git sparse-checkout add @agents .claude` first.
-2. `make practice-update` (first time in a project: `make -f @agents/workflow/base/custom-template/Makefile.practice
-   practice-update PRACTICE_KIND=<kinds>`, only that `-f`).
-3. **Review the diff**: only the submodule pointer, the copied shared rules, `@workflow/INDEX.md` and the lock may
-   change. Anything else is not from the update: stop and look.
-4. **Migrate settings** if the release notes say so: compare `.claude/settings.json` with
-   `custom-template/claude-settings.example.json` (the hook line, `permissions.deny`); keep the project's own
-   entries. A project below the git root also carries the hook line at the root.
-5. **Git hooks**: with `PRACTICE_GITHOOKS=1` they install themselves; on a build host's checkout run
-   `make practice-githooks` (or `sh @agents/workflow/base/githooks/install.sh`) once.
-6. `make practice-check` passes (a note about the hook is not a failure).
-7. Commit the update on its own (no other work in it); drop any local workaround the release made unnecessary in
-   the same commit. On every other checkout of the project: pull, `git submodule update --init @agents`.
+1. Identify the installation. In a new project, prepare the root INDEX link and source following the [new-project setup](../../new-project.md). In a sparse linked checkout, include `@agents`, `.claude` and the configured skill paths. In a clone with a registered but empty `@agents`, run `git submodule update --init @agents` before invoking the installed Make targets. For an existing installation, record the version in `@workflow/practice.lock` and run `make practice-status`.
+2. Read the [repository-map review](../../cmdop-public-repositories.md#review-the-map-on-every-practice-update) before updating. For a linked installation, retain the old tag. For a copied base whose previous map is outside Git history, save the old file as described in the guide.
+3. Run `make practice-update` with the project's configured source. On first installation the setup guide's `make -f …/Makefile.practice` command reads only the release Makefile. Pass the project's intended `PRACTICE_KIND`, any configured `PRACTICE_SKILLS` (for example `PRACTICE_SKILLS=claude,agents`) and any required `DEV_IMAGE` on that invocation.
+4. Review changes to `@workflow/INDEX.md`, `@workflow/practice.lock` and the shared rules for the installed components. In linked mode, check the `@agents` gitlink, the `@workflow/base` link and any managed skill links added or retired under `.claude/skills` or `.agents/skills`. Inspect their targets against the installed release and the project's `PRACTICE_SKILLS`. First registration can also change `.gitmodules`. In copied mode, review the managed files under `@workflow/base/`. Preserve project-owned skill directories, custom files and dependency locks. Investigate unexpected changes before staging them.
+5. Compare the old and incoming maps using the guide's linked or copied procedure. On first install or when the previous release had no map, read the incoming map in full. Check the project's use of changed repositories, modules and artifacts. Record any affected path or pin in the owning plan and verify its build or import when taking the migration.
+6. Apply settings migrations named in the [release guidance](../../framework-updates.md). Compare the hook and deny entries with the settings example and preserve project additions. Projects below the Git root also keep the hook at the root. With `PRACTICE_GITHOOKS=1` the updater installs the hooks. On a build-host checkout run `make practice-githooks` once as described in the [hook guide](../../hooks.md).
+7. Run `make practice-check PRACTICE_STRICT=1` and inspect its result. Commit the reviewed Practice update on its own. If the release supersedes a local workaround, include its verified removal. Other linked checkouts pull the commit and run `git submodule update --init @agents`.
 
 ## Done when
 
-`practice-status` says current on every checkout of the project, `practice-check` passes, and the commit holds
-only the update.
+The installed lock identifies the intended release, the strict check passes, and the reviewed commit contains the expected Practice changes. Check the installed version on each receiving checkout.

@@ -60,12 +60,13 @@ pending verification, never a reason to publish the same version again:
   behind the submitted Python tag or a previously verified practice
   receipt; no practice downgrade or duplicate package release. Offline/unavailable registry reads print `SKIPPED`,
   never a false pass or a dependency change. The agent takes the update in its
-  own lane before new work. `practice-update` alone changes only the practice
-  pointer, copied rules, index and lock; it never changes dependencies.
+  own lane before new work. Review the changed paths for the project's installation
+  mode and configured skill links with the [Practice update checklist](skills/practice-update/SKILL.md).
+  Framework dependency pins and locks have their own update step.
 - **Checked:** `practice.mjs check` fails when the submodule is not on the
   release tag, has local changes, or a copied rule was edited.
 
-For every Practice release, the maintainer [reviews the public repository map](cmdop-public-repositories.md#review-the-map-on-every-practice-update). On each tagged update, a receiving project checks the map changes against its own dependencies and verifies any migration it takes.
+For every Practice release, the maintainer [reviews the public repository map](cmdop-public-repositories.md#review-the-map-on-every-practice-update). Receiving projects use the same guide for linked and copied updates and review the incoming map in full on first installation. They verify any migration they take against their own dependencies.
 
 | Considered | Why not, or what changed |
 |---|---|
@@ -167,7 +168,7 @@ never authorize deletion of unique data or rollback resources.
 
 1. Read the [Python changelog](https://github.com/commandoperator/cmdop-djangocfg/blob/main/CHANGELOG.md)
    and [frontend changelog](https://github.com/commandoperator/cmdop-djangocfg/blob/main/docker-cfg/frontend/CHANGELOG.md).
-   When the Practice tag changes, [compare the public repository map across the two tags](cmdop-public-repositories.md#review-the-map-on-every-practice-update) and verify any changed repository paths or pins your project uses.
+   When the Practice changes, [review the old and incoming public repository maps for your installation mode](cmdop-public-repositories.md#review-the-map-on-every-practice-update) and verify any changed repository paths or pins your project uses.
 2. `make update` takes the current practice, resolves exact stable versions
    from the public registries, and updates the framework pins and locks only.
    PyPI is authoritative when an older practice manifest names an older Python

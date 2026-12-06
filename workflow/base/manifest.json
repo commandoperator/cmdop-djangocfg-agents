@@ -1,5 +1,5 @@
 {
-  "version": "3.4.121",
+  "version": "3.4.122",
   "django_cfg": "2.4.177",
   "framework_releases": [
     "npm-v0.1.70",
@@ -130,7 +130,7 @@
     "base/external-service-usage-alerts.md": "4a0e20e3601d6919cece545f99a884729b512885fa1fda73894eb39836893883",
     "base/framework-images.py": "7f112239496a0f01048290a61cb12b3eb5d718b76724d6ee379a36923e59fd28",
     "base/framework-images.test.py": "3280ebb0fcf13abe1c66163f6a213d59af2020782c4c7e32d5536532eb55eda6",
-    "base/framework-updates.md": "eb43430056ba8a544acb9acb001bca89a34df5df18f7003b8dc322334901ad97",
+    "base/framework-updates.md": "2f3aa8c40f849ef29459a2c1a6315aeed7a63fefb07562250871f6e82edc3569",
     "base/framework.mjs": "461bcd5138c4e870ffa151b32e79da13259dc899f2fabeb64207b67bd30d22e0",
     "base/framework.test.mjs": "726e9c1f3df26f352d41af715f041bd0e2fa4fca619008b13708e418dcb96135",
     "base/githooks/install.sh": "ff3f4b29eeb45ce3e6c2e215285ba1582ad5701b14c3eeaefadbb0e847c3d453",
@@ -153,7 +153,7 @@
     "base/site-replacement.md": "a99a45bd719068220e7c7ee2119bec337caacfe831defe299d59f9a37e894a3c",
     "base/skills/README.md": "3de145295daaad71bb374517a4840929e988b0284b4198265e8570d153b1ae18",
     "base/skills/design-directions/SKILL.md": "d8226d2b74fe2d4b126259368c4c4ed295762e89a3570d505bca168cb5e13e81",
-    "base/skills/practice-update/SKILL.md": "12f2e9f08a6c7de716fd308950eb8c7d7c0469fc6341b0d6ce1c8673d832c1e6",
+    "base/skills/practice-update/SKILL.md": "3c8cc69e33d28e4511f441443adf15c2a054b4bfb4fa18faeedcf55e43e8f87d",
     "base/skills/run-gate-and-explain/SKILL.md": "4c77ec5d6d1aafc4d4367d74707902b19e06eaaa368e69b153c1383aafa7e7b7",
     "base/skills/upstream-a-lesson/SKILL.md": "f4283733b3125dd3b3c9c11ca99efe4059696e66a8f41402b764841c3a0fd114",
     "base/stages.md": "17d733a4b6485a22a137a8d1cf993b132f0e6c025fba82ef26e9b3d68fcada20",
