@@ -9,7 +9,8 @@ last_reviewed: 2026-12-06
 # `djangocfg/` — the shared component library
 
 Django-CFG maintains the `@djangocfg/*` packages in its canonical frontend
-workspace. Projects install published versions from npm. Bring shared fixes to
+workspace. Consult this catalogue when a project uses or is evaluating a named
+package. Projects that adopt a package install its published version from npm. Bring shared fixes to
 the package maintainer through the [editing and release procedure](editing-and-publishing.md).
 
 These pages are a **cheatsheet, not a specification**. They answer "does this

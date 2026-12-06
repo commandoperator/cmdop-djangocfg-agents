@@ -1,8 +1,8 @@
 ---
 title: Agent brief
 status: current
-audience: every agent and developer, in any project built on Django-CFG
-last_reviewed: 2026-12-01
+audience: agents and developers in projects using Practice
+last_reviewed: 2026-12-06
 ---
 
 # Agent brief
@@ -15,9 +15,11 @@ agent knows where to look and what to change, whatever the product. The rules th
 
 | Layer | Where | Who changes it |
 |---|---|---|
-| Framework | `django-cfg` (PyPI), `@djangocfg/*` (npm), the Docker stack (`docker-cfg`) | upstream, by release |
+| Optional framework dependencies | `django-cfg` (PyPI), `@djangocfg/*` (npm) and the Docker CFG workspace, where adopted by the project | upstream, by release |
 | Practice | the practice repository, a git submodule at `@agents` on a release tag; `@workflow/base` links into it; each kind's shared rules are copied to `<kind>/@rules/shared` | upstream, by practice release |
 | Project | `@workflow/custom/`, `<kind>/@rules/custom/`, `@dev/` (the board), the design folder | the project |
+
+For a React project using its own toolchain, follow the [standalone frontend guide](standalone-frontend.md).
 
 - **Entry point:** `@workflow/INDEX.md`, generated on every update and linked from the project's `CLAUDE.md` or
   `AGENTS.md`. It lists what to read, in order, and how the layers combine.
@@ -44,7 +46,8 @@ agent knows where to look and what to change, whatever the product. The rules th
 
 - Fix the cause, not the symptom; look for the short path to the fundamental fix.
 - One source of truth per fact, clear ownership, low coupling. Before writing a helper, a component or a rule, find the
-  one that exists: the framework first (`ui-core`, widgets, generated clients), then the project.
+  one that exists. In a Django-CFG project, check the adopted framework packages first, then the project. In an
+  independent frontend, check its existing components, adapters and declared dependencies.
 - Read the rules and the actual code before writing. A tool's success is not evidence; look at the result.
 - Simple, direct contracts; linear logic. Anticipate what a change breaks later.
 - Code and every `.md` file in English, without filler. Short, precise code comments.

@@ -3,7 +3,7 @@ title: General Frontend Standard — index
 status: current
 version: "1.0"
 audience: product, design, frontend, agents
-last_reviewed: 2026-09-01
+last_reviewed: 2026-12-06
 ---
 
 # `general/` — the shared standard
@@ -18,8 +18,12 @@ Subscribed projects pin a release in `@agents` and record it in
 `@workflow/practice.lock`. Run `make practice-update` to update the pinned
 release and the projected `@rules/shared` directory. Run
 `make practice-check` to verify the tag, lock, generated index and shared
-files. Keep project-specific rules in the sibling `@rules/custom` directory
-and project workflows in `@workflow/custom`.
+files. A [standalone React or Next.js project](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/standalone-frontend.md)
+can use this profile with its own package manager and backend. Its pinned setup guide
+is `@workflow/base/standalone-frontend.md` at the project root. Start with the general
+task table below. The sibling [Django-CFG catalogue](../djangocfg/README.md) applies
+when choosing or using those packages. Keep project-specific rules in the local
+`custom/` directory beside the projected `shared/`, and workflows in `@workflow/custom/`.
 
 ## Read by task
 
@@ -49,7 +53,7 @@ and project workflows in `@workflow/custom`.
 | Agent instructions, skills, delegation | [Agent-ready development](agent-ready-development.md) |
 | Plans, the batch journal, workarounds, scheduled runs with nobody watching | Moved to the workflow base: `@workflow/base/plans-and-journal.md` |
 | Closing a batch that produced something another product could use | Moved to the workflow base: `@workflow/base/work-returns-upstream.md` |
-| Setting up or updating a product's Storybook workbench (dev container, MCP, story tests, reference beside the story) | [`apps/storybook/WORKBENCH.md`](https://github.com/commandoperator/cmdop-djangocfg/blob/main/docker-cfg/frontend/apps/storybook/WORKBENCH.md) in the framework frontend |
+| Using the Django-CFG reference workbench (dev container, MCP, story tests, reference beside the story) | [`apps/storybook/WORKBENCH.md`](https://github.com/commandoperator/cmdop-djangocfg/blob/main/docker-cfg/frontend/apps/storybook/WORKBENCH.md) in the framework frontend |
 
 Read the **whole page**, not a match inside it. A search returns the lines that
 agree with the phrasing you already had in mind and hides the clause that would

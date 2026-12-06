@@ -1,6 +1,9 @@
 # Starting a project
 
-Each step ends with its check.
+A React or Next.js application with its own package manager can start in its own
+repository. Use the [standalone frontend setup](standalone-frontend.md) for its
+first install and application checks. Projects using the Django-CFG Docker
+workspace follow the steps below.
 
 1. **Workspace.** Start from the Django-CFG Docker workspace on the build host;
    the checkout lives there. Confirm the toolbox is available. In a sparse

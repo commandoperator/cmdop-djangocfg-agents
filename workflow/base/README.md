@@ -1,6 +1,6 @@
 # The shared development workflow (base)
 
-How products built on Django-CFG are developed: on a build host, story first,
+The shared development practice for Django-CFG products and independent frontends: work on a build host, story first,
 reviewed through a private preview, with plans that let any person or agent
 resume. This folder is the **base** every project carries read-only (a git submodule at `@agents`); a project
 adds its own **custom** layer beside it. Release: the practice repository
@@ -8,7 +8,7 @@ adds its own **custom** layer beside it. Release: the practice repository
 version (`workflow/base/` next to `rules/shared/`, one `manifest.json` that also names the django-cfg release). A copy
 inside a django-cfg checkout is the one shipped with that release; the latest is always that repository's `main`.
 
-New to a project on this practice: read the [agent brief](brief.md) first.
+Start with the [agent brief](brief.md). A React project with its own toolchain follows the [standalone frontend guide](standalone-frontend.md).
 
 Several projects and agents work on this at once: start with
 [working together](working-together.md) (who owns what, how work crosses
@@ -37,8 +37,7 @@ stage per project.
    (MCP `test-run`: render, play, axe).
 5. **Review through a private preview** of the build host's dev server, never a
    forwarded or public port ([build host and previews](build-host.md)).
-6. **Integrate.** The live host swaps fixtures for the generated hooks; the
-   component does not change.
+6. **Integrate.** Connect the same view to the project's data source through its host adapter. Where the project uses a generated client, use its hooks or methods. A fixture-driven app can use its validated local data in the host.
 7. **Gates once per batch:** type-check, package tests, the whole story suite,
    on the build host.
 8. **Record and return.** Lessons go into the rule or guide that owns them in

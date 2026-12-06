@@ -13,7 +13,7 @@ behavior, accessibility, tokens, and implementation across applications.
 
 ## Reuse order
 
-Before creating UI, search in this order:
+Before creating UI, search the layers the project already uses in this order. A project with local components and native controls starts there. Adopting a shared package is a separate product decision.
 
 1. Existing product pattern with the same behavior.
 2. A primitive or hook from the shared primitive library.
@@ -89,8 +89,7 @@ repairing a premature abstraction.
 - Product code MUST use the shared `Button`/icon-button/link primitives when
   their contract fits. Do not hand-style a raw `<button>` for retry, refresh,
   copy, menu, dialog, or destructive actions.
-- A raw native control is allowed only when the shared system cannot express a
-  required platform semantic; document that exception beside the code.
+- In a project with a shared control for the interaction, use a native control when the shared one cannot express the required platform semantic and document why. A project without a shared control uses the appropriate native element and preserves its keyboard and focus behavior.
 - Prefer slots and semantic subcomponents over many boolean props.
 - Keep controlled and uncontrolled APIs deliberate; do not mix them silently.
 - Forward refs and native attributes when the primitive contract requires it.

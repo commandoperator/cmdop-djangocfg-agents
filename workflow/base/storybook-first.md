@@ -6,7 +6,8 @@
 | [storybook-structure.md](storybook-structure.md) | Sections and pages: the roots and their order, grouping by job, moving stories without breaking IDs, review links |
 | [design/to-storybook.md](design/to-storybook.md) | From an accepted reference to a story: precedence, typed mocks, the done gate |
 | [build-host.md](build-host.md) | Private previews of the dev server and Storybook |
-| `docker-cfg/frontend/apps/storybook/WORKBENCH.md` | The runbook: dev image, harness, MCP, Compare, typed mocks, versions |
+| [Standalone frontend](standalone-frontend.md) | Project-owned React/Vite workbench and application adapter |
+| `docker-cfg/frontend/apps/storybook/WORKBENCH.md` | Django-CFG workbench runbook: dev image, harness, MCP, Compare, typed mocks, versions |
 
 ## One project, one running Storybook
 
@@ -68,8 +69,8 @@ A product's UI is developed in Storybook before it is wired to live data:
 
 - Every page and component has stories for its states (loading, empty, error,
   long content, each role), on typed fixtures behind host seams. The live page
-  and the story share the host's pure mapping from the API answer to props, so
-  they cannot drift.
+  and the story share the host's pure mapping from source data to view props. The source may be
+  a fixture, a local data file or an API response.
 - Stories carry their design reference (Design panel), and a Compare view or
   the `pair` script shows reference and story side by side. A page is done when
   that comparison is reviewed and every departure is fixed or recorded. A
@@ -114,6 +115,7 @@ project's story→screen map instead of `--ref`: `--screens <screens.json> --the
 (shape in the file's header).
 The design flow that produces the references: [design/](design/README.md).
 
-Runbook (dev image, harness, MCP, previews, Compare, typed mocks, versions):
-the framework's `docker-cfg/frontend/apps/storybook/WORKBENCH.md`. Page
-composition and card anatomy: the shared rules' design-system page.
+Use the adopted workbench's runbook for its renderer, development image and test commands.
+The Django-CFG workbench uses `docker-cfg/frontend/apps/storybook/WORKBENCH.md`. A
+[standalone frontend](standalone-frontend.md) records those commands in its own stage table.
+Page composition and card anatomy are covered by the shared design-system rules.

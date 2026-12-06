@@ -68,8 +68,7 @@ laptop that stays free.
 - The owner chooses which machines a connected agent may reach; a machine
   left out is out of reach for its previews too.
 
-Exact recipe, limits and the Storybook specifics: the framework's
-`docker-cfg/frontend/apps/storybook/WORKBENCH.md`, sections 2 and 4.
+For the Django-CFG workbench, `docker-cfg/frontend/apps/storybook/WORKBENCH.md` sections 2 and 4 describe the image and private preview. A standalone frontend records its own commands in its stage table.
 
 ## One branch of truth; the laptop mirrors it
 
@@ -98,9 +97,13 @@ machine. Details: `WORKBENCH.md`, section 5.
 
 ## The dev image: shared, built per project
 
-Every project uses the same dev image, released with Django-CFG in
-`docker-cfg/`; nobody writes their own, and no project builds on another
-project's image. Two layers:
+A [standalone frontend](standalone-frontend.md) can use its own verified Node image on the build host.
+Pin the Node toolchain, install from the project's lockfile and run the workbench and gates with that toolchain.
+When the host has no Node, set `DEV_IMAGE` to the local project image that supplies it.
+
+Projects using the Django-CFG Docker workspace use its released `docker-cfg/` image recipe.
+Keep the shared toolbox and Storybook layers below, and source them from the framework release.
+A product image owned by another project is outside that build chain.
 
 1. **Toolbox** (node, pnpm, Python; `uv` is not in it yet, see below): `docker-cfg/toolbox/`, the verified
    image compose names as `CANONICAL_TOOLBOX_IMAGE`. A shared build host keeps
@@ -138,7 +141,7 @@ On a fresh `node_modules`, the first story-suite run can fail with "Vitest
 failed to find the current suite" while Vite fills its deps cache. Run it once
 more before reading anything into it.
 
-Something missing from the image is a framework gap: report it upstream
+Something missing from the shared Django-CFG image is a framework gap: report it upstream
 ([framework updates](framework-updates.md)). Do not fork the Dockerfile.
 
 ## Node on a host without node
