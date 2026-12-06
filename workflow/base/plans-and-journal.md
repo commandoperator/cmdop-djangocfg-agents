@@ -17,7 +17,7 @@ for Storybook is described in the framework's Storybook `WORKBENCH.md`.
 
 - `@dev/` is a kanban board on the file system. A project starts it from
   [custom-template/dev](custom-template/dev/README.md): the board
-  (`README.md`), its contract (`CLAUDE.template.md`, copied as `CLAUDE.md`), the plan and decision templates.
+  (`README.md`), its contract (`CLAUDE.template.md`, installed as `CLAUDE.md`), and the plan and decision templates. Use `make practice-init-templates` at first setup.
 - One outcome, one folder: `@dev/{active,planned,blocked,completed}/<outcome>/PLAN.md`,
   plus `decisions/`, `research/` and `_archive/`. Moving the folder is the
   status change (ACTIVE, PLANNED, BLOCKED, DONE, PARKED). Keep at most three

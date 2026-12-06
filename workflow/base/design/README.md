@@ -28,7 +28,7 @@ that owns the problem; do not regenerate what it did not touch.
 | 10 | **Learn** | Guide and process updated; a checkpoint when the process changed | Lessons in the page that owns them; superseded guidance archived |
 
 Where each stage's output lands in the product (folder by folder, with file templates): the template's
-[`design/README.md`](../custom-template/design/README.md), copied to the product's `@design/`.
+[`design/README.md`](../custom-template/design/README.md), installed at `@design/` by `make practice-init-templates PRACTICE_DESIGN=1` at first setup.
 
 **Backward design** (owner, 2026-12-01): we start from the end. First the best screens the image model can make from
 a description, as we want to see the product; we look at all of them, pick, and take apart the good ideas they show.

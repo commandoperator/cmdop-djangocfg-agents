@@ -12,6 +12,7 @@
 #   make practice-update   take the latest practice (docs, design flow, shared rules) only: needs git and node
 #   make update            practice, exact published framework locks, then owned development images and dependency volumes
 #   make practice-check    the gate: the shared layer is untouched, the index is current and linked
+#   make practice-init-templates   start local project guides and board once (PRACTICE_DESIGN=1 includes @design)
 #   make practice-githooks install the practice git hooks for this clone (local wrappers; logic stays in @agents)
 #
 # PRACTICE_REPO the practice repository (public; the release is its main branch, each release also a tag)
@@ -73,7 +74,7 @@ SKIP_EXIT = $(if $(PRACTICE_STRICT),1,0)
 PRACTICE_MOUNT = $(if $(PRACTICE_SRC),$(if $(wildcard $(PRACTICE_ROOT)),-v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro))
 NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm --pull=never -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) $(PRACTICE_MOUNT) -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
 
-.PHONY: lane-status lane-admit lane-doctor host-status host-audit host-capacity update update-locks update-images update-runtime-preflight update-runtime-check practice-update practice-update-local practice-update-linked practice-sync practice-status practice-check practice-githooks
+.PHONY: lane-status lane-admit lane-doctor host-status host-audit host-capacity update update-locks update-images update-runtime-preflight update-runtime-check practice-update practice-update-local practice-update-linked practice-sync practice-status practice-check practice-githooks practice-init-templates
 FRAMEWORK_ARGS = --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 FRAMEWORK = $(NODE) @workflow/base/framework.mjs $(FRAMEWORK_ARGS)
 practice-status:  ## read-only: practice and actual published framework versions
@@ -190,6 +191,10 @@ update-runtime-check:  ## read-only installed dependency drift; no build/start/r
 
 update-images:  ## rebuild selected dev images, refresh mounted dependencies and verify installed versions
 	@$(UPDATE_PYTHON) @workflow/base/framework-images.py update --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
+
+practice-init-templates:  ## first setup: materialize project-owned guides and board from the installed base
+	@[ -n "$(NODE)" ] || { echo "practice-init-templates: Node or DEV_IMAGE required"; exit 1; }
+	$(NODE) @workflow/base/practice.mjs materialize --project . $(if $(filter 1,$(PRACTICE_DESIGN)),--design)
 
 practice-check:  ## gate: the vendored base and rules match the lock; INDEX.md current and linked
 	@# One shell line: a SKIP ends the recipe here, whatever its exit code.

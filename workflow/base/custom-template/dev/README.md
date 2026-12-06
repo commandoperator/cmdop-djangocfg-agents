@@ -1,12 +1,10 @@
 # <Project> board
 
-Copy this folder to the project root as `@dev/` once, at project start
-([new project](../../new-project.md)), and create the empty status folders:
+Create the starter board with the materialize command in the
+[new project guide](../../new-project.md), then create the empty status folders:
 `active/ planned/ blocked/ completed/ decisions/ research/ _archive/ journal/checkpoints/`.
-Rename `CLAUDE.template.md` to `CLAUDE.md` (the template keeps its suffix so
-public mirrors that ignore `CLAUDE.md` still carry it). Then delete this
-paragraph. The contract is in [CLAUDE.md](CLAUDE.md); the plan
-format is in [PLAN.template.md](PLAN.template.md).
+The installer names the [board contract](CLAUDE.template.md) `@dev/CLAUDE.md`.
+Fill the board and remove this setup paragraph. The plan format is in [PLAN.template.md](PLAN.template.md).
 
 Checked: <YYYY-MM-DD> by <session>
 

@@ -1,5 +1,8 @@
 # Release checklist (copy into the roadmap plan before stage 4)
 
+When copying this checklist from the project guide into a roadmap plan, adjust the links to the installed
+`@workflow/base/` relative to that plan and open them from their final location.
+
 Tick each row with its evidence: a commit, a URL, a command and its output. A row that does not apply says why.
 The order follows the [stages](../stages.md); the search rows follow [site replacement](../site-replacement.md).
 

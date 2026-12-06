@@ -22,11 +22,6 @@ Each step ends with its check.
    are copied, because a dev container mounts only its app folder. A host
    without Node can pass `DEV_IMAGE=<existing project dev image>` on the
    first Make invocation. [Build host](build-host.md)
-   - Copy the top-level Markdown templates from `@workflow/base/custom-template/`
-     to `@workflow/custom/`. Fill the project guide, stage table and applicable
-     local records. Keep the shared Makefile and settings example in the base.
-   - For a product with a UI, copy `@workflow/base/custom-template/design/` once
-     to `@design/` ([design flow](design/README.md)).
    - In the project's Makefile, set the practice variables and
      `-include @workflow/base/custom-template/Makefile.practice` (`-include`:
      a fresh clone has an empty submodule until it is initialised). Do not
@@ -41,9 +36,17 @@ Each step ends with its check.
 
    *Check:* run `make practice-check PRACTICE_STRICT=1` and read its installed
    version and managed-file result.
-3. **Board and plan.** Copy `@workflow/base/custom-template/dev/` once to
-   `@dev/`. Follow its README to create the status folders, rename
-   `CLAUDE.template.md` to `CLAUDE.md` and replace the example board rows.
+3. **Project guide, board and plan.** From the project root, run
+   `make practice-init-templates` once. For a UI project, run
+   `make practice-init-templates PRACTICE_DESIGN=1` to include the
+   [design workspace](design/README.md). This creates the local
+   `@workflow/custom/` and `@dev/` files, names the board contract
+   `@dev/CLAUDE.md`, and rewrites relative links for those locations.
+   The Makefile and Claude settings example stay in the installed base.
+   A repeat accepts identical template files and reports local edits
+   before writing. Subsequent Practice updates preserve project-owned files.
+   Fill the project guide and stage table. Use the board README to create
+   the status folders and replace its example rows.
    Create `@dev/active/<outcome>/PLAN.md` from the plan template. Record the
    actual owner, the next action and what will prove it complete. Link the
    plan from the board and put the applicable check command and working

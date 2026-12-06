@@ -10,6 +10,7 @@
 //                                                        copies: dev containers mount only the kind's folder)
 //                                                        --skills claude,agents: relative links to the practice
 //                                                        skills in .claude/skills and/or .agents/skills (needs --link)
+//   materialize [--project .] [--design]                 create project-owned starter files from the installed base
 //   check [--project .]                                  fail on a local edit, a missing or extra file, a stale lock,
 //                                                        a stale INDEX.md, or root instructions that do not link it
 //   status [--project .] [--latest <url|file>]           read-only: is the lock behind the latest practice release?
@@ -19,7 +20,7 @@
 // Only Markdown is vendored from the rules. Node >= 22, no dependencies.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -28,7 +29,7 @@ const KINDS = ['django', 'frontend'];
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: { base: { type: 'string' }, rules: { type: 'string' }, version: { type: 'string' }, kind: { type: 'string' }, project: { type: 'string', default: '.' }, latest: { type: 'string' }, 'latest-version': { type: 'string' }, 'django-cfg': { type: 'string' }, link: { type: 'boolean' }, skills: { type: 'string' },
-    preflight: { type: 'boolean' }, 'require-root-link': { type: 'boolean' },
+    design: { type: 'boolean' }, preflight: { type: 'boolean' }, 'require-root-link': { type: 'boolean' },
     'previous-manifest': { type: 'string' }, 'expected-version': { type: 'string' },
     transaction: { type: 'string' }, 'stage-list': { type: 'string' }, tracked: { type: 'string' },
   },
@@ -432,6 +433,91 @@ function applyProjection(project, changes) {
   }
 }
 
+// Keep setup examples verbatim, including indented code, fenced blocks and
+// inline code spans. Only ordinary inline Markdown link destinations are rebased.
+function mapTemplateProse(text, rewrite) {
+  const blocks = text.split(/(^ {0,3}(?:`{3,}|~{3,})[^\n]*(?:\n|$)|^(?: {4}|\t)[^\n]*(?:\n|$))/m);
+  let fence = null;
+  return blocks.map((block, index) => {
+    if (index % 2 === 0) return fence ? block : rewrite(block);
+    const marker = /^ {0,3}(`{3,}|~{3,})([^\n]*)/.exec(block);
+    if (marker && !fence) fence = marker[1];
+    else if (marker && marker[1].startsWith(fence) && !marker[2].trim()) fence = null;
+    return block;
+  }).join('');
+}
+
+// Templates are authored against the release tree. Look up copied targets in the
+// same map as their sources; a shared document or uncopied example stays in base.
+function templateLinks(text, source, dest, destinations, base) {
+  const token = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\]\(([^\s()]+)(?=[\s)])/g;
+  return mapTemplateProse(text, prose => prose.replace(token, (original, code, href) => {
+    if (code || /^(?:[a-z][a-z\d+.-]*:|\/|#|\?)/i.test(href) || /[<>]/.test(href)) return original;
+    const [, path, suffix] = /^([^?#]*)(.*)$/.exec(href);
+    const target = resolve(dirname(source), path);
+    const fromBase = relative(base, target);
+    if (fromBase === '..' || fromBase.startsWith('..' + sep)) {
+      throw new Error('template link leaves the shared base: ' + href + ' in ' + source);
+    }
+    const installed = destinations.get(target) ?? target;
+    if (installed === resolve(dirname(dest), path)) return original;
+    const rebased = posix(relative(dirname(dest), installed)) || '.';
+    return '](' + rebased + (path.endsWith('/') ? '/' : '') + suffix;
+  }));
+}
+
+function materialize(project, design) {
+  const base = join(project, '@workflow', 'base');
+  const templates = join(base, 'custom-template');
+  directory(join(project, '@workflow'));
+  if (entry(base)?.isSymbolicLink() && readlinkSync(base) !== LINK) throw new Error('unexpected base symlink');
+  if (!directory(templates)) throw new Error('no installed custom-template: run practice-update first');
+  const files = [];
+  const destinations = new Map();
+  for (const item of tree(templates)) {
+    const source = join(item.parentPath, item.name);
+    const name = posix(relative(templates, source));
+    let dest;
+    if (name === 'dev/CLAUDE.template.md') dest = join(project, '@dev', 'CLAUDE.md');
+    else if (name === 'dev' || name.startsWith('dev/')) dest = join(project, '@dev', name.slice(4));
+    else if (design && (name === 'design' || name.startsWith('design/'))) dest = join(project, '@design', name.slice(7));
+    else if (!name.includes('/') && isMd(name) && item.isFile()) dest = join(project, '@workflow', 'custom', name);
+    else continue;
+    destinations.set(source, dest);
+    if (item.isFile()) files.push({ source, dest });
+  }
+  if (!files.length) throw new Error('no project templates in ' + templates);
+  validateDestinations(project, files.map(file => file.dest), [base, join(project, PRACTICE)]);
+  const matches = (dest, bytes) => {
+    if (!plainFile(dest)) return false;
+    if (!readFileSync(dest).equals(bytes)) throw new Error('existing project file differs: ' + dest);
+    return true;
+  };
+  // Read and check every destination before creating any project-owned files.
+  const pending = [];
+  for (const { source, dest } of files) {
+    let bytes = readFileSync(source);
+    if (isMd(source)) bytes = Buffer.from(templateLinks(bytes.toString('utf8'), source, dest, destinations, base));
+    if (!matches(dest, bytes)) pending.push({ dest, bytes });
+  }
+  for (const { dest, bytes } of pending) {
+    const parent = dirname(dest);
+    mkdirSync(parent, { recursive: true });
+    const work = mkdtempSync(join(parent, '.practice-template-'));
+    try {
+      const staged = join(work, 'file');
+      writeFileSync(staged, bytes);
+      // A complete file becomes visible in one operation, without replacing a
+      // concurrent writer. A retry accepts completed files and fills missing ones.
+      try { linkSync(staged, dest); }
+      catch (error) { if (error.code !== 'EEXIST' || !matches(dest, bytes)) throw error; }
+    } finally {
+      rmSync(work, { recursive: true });
+    }
+  }
+  console.log('project templates ready: ' + files.length + ' files');
+}
+
 if (cmd === 'manifest') {
   const base = baseDir(), rules = rulesDir();
   const manifest = { version: need(values.version, 'version'), ...(values['django-cfg'] ? { django_cfg: values['django-cfg'] } : {}), files: build(base, rules) };
@@ -454,6 +540,12 @@ if (cmd === 'manifest') {
       console.log('synced ' + version + ' (' + Object.keys(kinds).join(', ') + ') into ' + project + '; review the diff, then commit');
       if (!rootLinked) console.log('next: link @workflow/INDEX.md from ' + ROOT_DOCS.join(' or ') + ' (check fails until it does)');
     }
+  } catch (error) {
+    fail(error.message);
+  }
+} else if (cmd === 'materialize') {
+  try {
+    materialize(resolve(values.project), values.design);
   } catch (error) {
     fail(error.message);
   }
@@ -577,6 +669,6 @@ if (cmd === 'manifest') {
   if (problems.length) fail(`${problems.length} problem(s)\n  ${problems.join('\n  ')}`);
   console.log(`practice ${manifest.version} (${Object.keys(kinds).join(', ')}): ${want.size} files match`);
 } else {
-  console.log('usage: practice.mjs manifest|sync|check|status (see the header of this file)');
+  console.log('usage: practice.mjs manifest|sync|materialize|check|status (see the header of this file)');
   process.exit(cmd ? 2 : 0);
 }
