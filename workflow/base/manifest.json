@@ -1,5 +1,5 @@
 {
-  "version": "3.4.136",
+  "version": "3.4.137",
   "django_cfg": "2.4.180",
   "framework_releases": [
     "npm-v0.1.70",
@@ -144,8 +144,8 @@
     "base/githooks/pre-commit": "788d500a45e76c2ca58c590217f7530feec2567047d49defdb06f941803d25e1",
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
     "base/hooks.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
-    "base/host-footprint.py": "dd1a5eddcc6bb1e58aed4153143170e2ada537d57c6dd0038a562013b962aa83",
-    "base/host-footprint.test.py": "54ee630f8464c7ae00bb8e81e1a48c623a8babd889bcddbc76a47643033d04bf",
+    "base/host-footprint.py": "4a1eea9da232842d6cc3468870e662dc7253d893a9098489c3cf4be49cdfb0e6",
+    "base/host-footprint.test.py": "1d60e8eaefe8be4bcb161cddb4645799a550c89937d4dd5060536bc26762c166",
     "base/lane-audit.py": "63fc2056675a821b63a6902431a283e94b8c8911b994e89034a8f62966ca35a4",
     "base/lane-audit.test.py": "75842b758686a2bfac355e545b6f13153d9f7d1dd0fb677ef05be9cc67774ca9",
     "base/monitoring/README.md": "3c0da15e0f5845a975186d9b196991b7b14b6a68327230786d46da2408e29a17",

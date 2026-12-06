@@ -204,7 +204,8 @@ def builder_cache(builder: str, timeout: float) -> dict:
         count += 1
         if parts[1].strip().lower() == "true":
             candidate += size
-    record.update({"records": count, "logical_size_sum_bytes": logical,
+    record.update({"records": count, "size_precision": "buildx_display_estimate",
+                   "logical_size_sum_bytes": logical,
                    "reclaimable_record_sum_bytes": candidate})
     return record
 
@@ -296,7 +297,8 @@ def snapshot(roots: list[str], builders: list[str], *,
         "deletion_authorized": False,
         "limitations": [
             "Stats are a point-in-time estimate; measure per filesystem before and after.",
-            "Docker build cache records may share layers; sum is not guaranteed reclaimable bytes.",
+            "Buildx may round the displayed size of each cache record before summation.",
+            "Cache records may share layers. Measure available filesystem space before and after cleanup.",
             "Docker socket grants root-equivalent access; never expose it to app containers.",
             "No exact image/container/volume/mount deletion eligibility is computed.",
             "Container state counts omit AutoRemove and controller behavior. Before a reversible stop, inspect the exact container as described in build-host.md.",

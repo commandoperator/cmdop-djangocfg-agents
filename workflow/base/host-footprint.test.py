@@ -92,6 +92,15 @@ class FootprintTests(unittest.TestCase):
         self.assertEqual(result["reclaimable_record_sum_bytes"], 1_536_870_912)
         self.assertTrue(result["bytes_are_logical_and_not_guaranteed_free_space"])
 
+    def test_buildx_display_totals_report_their_precision(self):
+        response = {"state": "ok", "duration_ms": 1,
+                    "output": "203.6MB|true\n203.6MB|false\n"}
+        with mock.patch.object(h, "command", return_value=response):
+            report = h.builder_cache("default", 5)
+        self.assertEqual(report["logical_size_sum_bytes"], 407_200_000)
+        self.assertEqual(report["reclaimable_record_sum_bytes"], 203_600_000)
+        self.assertEqual(report["size_precision"], "buildx_display_estimate")
+
     def test_cache_unknown_on_nonstandard_output(self):
         with mock.patch.object(h, "command", return_value={
             "state": "ok", "duration_ms": 7, "output": "Total: 34GB"
