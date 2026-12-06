@@ -1,5 +1,7 @@
 # Starting a project
 
+If the project needs a public name, use [Choosing a domain name](domain-search.md) to compare available options with the owner.
+
 A React or Next.js application with its own package manager can start in its own
 repository. Use the [standalone frontend setup](standalone-frontend.md) for its
 first install and application checks. Projects using the Django-CFG Docker

@@ -1,5 +1,5 @@
 {
-  "version": "3.4.125",
+  "version": "3.4.126",
   "django_cfg": "2.4.179",
   "framework_releases": [
     "npm-v0.1.70",
@@ -58,7 +58,7 @@
     "pypi-v2.4.179"
   ],
   "files": {
-    "base/README.md": "878b5040eff9f7dd5f604c5319f66580dfd3563745dc633736f2eb48e9b0f17c",
+    "base/README.md": "6bfa3316d7292b5759b8533311d76194cc871ba31aa9423788a5291112540332",
     "base/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/brief.md": "52b5f1d1d8bc4031abe138f0df1fbcde0364ae7b7f77676e0e6227b807c2435f",
     "base/build-host.md": "0c2a99eb5901bc132fb0485dfb19f900f29c5a7527ada2d48f4de41070b70456",
@@ -129,6 +129,7 @@
     "base/design/wireframes/frames.example.json": "914f8b81ac64647e12f44aeb152cdf99f19ff29237a2547cd073c0f46c0282f4",
     "base/design/wireframes/frames.mjs": "a858c20e981648df42d2ac4db3af0aaff9f5411def1017468206b36e83681c5a",
     "base/design/wireframes/render.mjs": "167ee00e579ca0406abe8e938b5127e406ce671fe1503e104880b15def866006",
+    "base/domain-search.md": "5664f55dd3ccdb6d9e4267ab2a363579fa8821c3b27af5c2665924deba6dcbcc",
     "base/external-service-usage-alerts.md": "4a0e20e3601d6919cece545f99a884729b512885fa1fda73894eb39836893883",
     "base/framework-images.py": "7f112239496a0f01048290a61cb12b3eb5d718b76724d6ee379a36923e59fd28",
     "base/framework-images.test.py": "3280ebb0fcf13abe1c66163f6a213d59af2020782c4c7e32d5536532eb55eda6",
@@ -144,7 +145,7 @@
     "base/lane-audit.py": "63fc2056675a821b63a6902431a283e94b8c8911b994e89034a8f62966ca35a4",
     "base/lane-audit.test.py": "75842b758686a2bfac355e545b6f13153d9f7d1dd0fb677ef05be9cc67774ca9",
     "base/multi-agent-lanes.md": "94d93b71352b23b819fce7bbbe999db8a85430cbf264796f9c3974f74e6c271b",
-    "base/new-project.md": "576eb0cba86de229aba147e7433bb2cf1be56a58b2c8ee30e86084d070c96343",
+    "base/new-project.md": "5f896eab6869cbc208fbae19d5202801291987043f66cff650081edcbefe9d2c",
     "base/notion.md": "2f054f819236a948181cd19e648ec7956bbaafec19f0e35f931d31e56f045731",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",
     "base/plans-and-journal.md": "dd1a384f291bd05013fbf8084ab5b514e8bfcd78d35d50f21c4c8c518042a64b",

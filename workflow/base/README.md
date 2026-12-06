@@ -99,5 +99,6 @@ rest; review the diff like any dependency upgrade.
 | [work-returns-upstream.md](work-returns-upstream.md) | Closing a batch whose result another product could use |
 | [framework-updates.md](framework-updates.md) | Sources of truth; taking a release; proposing a change by merge request |
 | [new-project.md](new-project.md) | Bootstrap checklist |
+| [Choosing a domain name](domain-search.md) | Generate names, check availability and renewal costs, and shortlist a favorite |
 | [notion.md](notion.md) | Leads into a Notion CRM database: integration and permissions, credentials per stage, schema, brands, backend config, the form through the project API, outbox delivery, canary versus a real write, monitoring, checklist |
 | [custom-template/](custom-template/README.md) | What a project's custom layer holds |
