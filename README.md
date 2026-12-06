@@ -21,7 +21,9 @@ every practice release. Agents start at [AGENTS.md](AGENTS.md).
    kind's shared rules, and writes `@workflow/practice.lock` and the generated `@workflow/INDEX.md`.
    Verify the installation with `make practice-check`. For existing installations using an older updater, follow
    the [one-time upgrade procedure](workflow/base/custom-template/README.md#updating-practice).
-5. Keep the project's own workflow in `@workflow/custom/` and rules in `<kind>/@rules/custom/`.
+5. For a new project, follow [Starting a project](workflow/base/new-project.md) to fill
+   `@workflow/custom/`, create the board and first plan, and verify a fresh reader can
+   reach its next action. Keep component-specific local rules in the project's custom rules folder.
 
 A fresh clone needs `git submodule update --init @agents` (the custom template's session-start hook runs it,
 then `make practice-status`).

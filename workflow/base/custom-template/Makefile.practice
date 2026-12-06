@@ -4,6 +4,7 @@
 #
 # The practice is a git submodule at @agents, checked out at a release tag; @workflow/base links into it.
 # Start or migrate a project once (git and node only):
+#   First link @workflow/INDEX.md from the project's root AGENTS.md or CLAUDE.md.
 #   git submodule add https://github.com/commandoperator/cmdop-djangocfg-agents.git @agents
 #   make -f @agents/workflow/base/custom-template/Makefile.practice practice-update PRACTICE_KIND=<kinds>
 #
