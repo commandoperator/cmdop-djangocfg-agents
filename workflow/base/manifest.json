@@ -1,5 +1,5 @@
 {
-  "version": "3.4.110",
+  "version": "3.4.111",
   "django_cfg": "2.4.172",
   "framework_releases": [
     "npm-v0.1.70",
@@ -51,10 +51,11 @@
     "pypi-v2.4.172"
   ],
   "files": {
-    "base/README.md": "1dcae0a2849eafad780a1e2be37055c6d33c23a0fb395633f4b74bcfd76e0e65",
+    "base/README.md": "878b5040eff9f7dd5f604c5319f66580dfd3563745dc633736f2eb48e9b0f17c",
     "base/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/brief.md": "52b5f1d1d8bc4031abe138f0df1fbcde0364ae7b7f77676e0e6227b807c2435f",
     "base/build-host.md": "0c2a99eb5901bc132fb0485dfb19f900f29c5a7527ada2d48f4de41070b70456",
+    "base/cmdop-public-repositories.md": "01c9c685d22f5f25727ac62fee4eda5be878c6c196095382a7b7b41f800cd8f0",
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",

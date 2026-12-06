@@ -82,6 +82,7 @@ rest; review the diff like any dependency upgrade.
 | [working-rules.md](working-rules.md) | How every session works: which rule wins, commits, statuses, reports, lessons, parallel sessions, research, production review |
 | [external-service-usage-alerts.md](external-service-usage-alerts.md) | Optional provider quota/cost evidence, owner acknowledgement and safe action boundary |
 | [multi-agent-lanes.md](multi-agent-lanes.md) | Three-worktree budget, linked lanes, read-only recurring audit, safe retirement, internal coordination |
+| [CMDOP public repositories](cmdop-public-repositories.md) | Owners, public mirrors, Docker and SDK source pins, receiving a Next.js starter and verifying rollback |
 | [contributing-upstream.md](contributing-upstream.md) | Public Issues/PRs for Python/npm improvements from any external development environment |
 | [working-together.md](working-together.md) | Read first: owners, how work crosses projects, messages between sessions, versions |
 | [stages.md](stages.md) | Hub of the way to production. The line from design to production: one environment per stage per project, who owns what, roadmap, release checklist, promotion by commit, labs and kept builds |
