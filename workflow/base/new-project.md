@@ -42,10 +42,14 @@ Each step ends with its check.
 4. **Board and plan.** Copy `custom-template/dev/` to `@dev/` and create its
    status folders. Write the first plan from `PLAN.template.md` in
    `@dev/active/<outcome>/`. *Check:* the board lists it with a Next action.
-5. **Storybook workbench.** The shared dev image built for this project
-   ([build host](build-host.md#the-dev-image-shared-built-per-project)), harness with the MCP endpoint, story
-   suite, reference beside the story (`WORKBENCH.md`). *Check:* `/mcp` answers;
-   the suite passes once.
+5. **Storybook workbench.** Designate the project's one main-backed
+   [canonical workbench](storybook-first.md#one-project-one-running-storybook)
+   in its stage table. Use the shared dev image
+   ([build host](build-host.md#the-dev-image-shared-built-per-project)),
+   harness with MCP, story suite and reference beside the story
+   (`WORKBENCH.md`). Reuse its browser tooling for automated checks.
+   *Check:* one running catalog, current integrated source, `/mcp` answers
+   and the suite passes once.
 6. **Preview.** The dev server is exposed privately by a person at the host
    (`build-host.md`). *Check:* the end-to-end probe passes.
 7. **Gates.** Add `practice.mjs check --project .` (or `make practice-check`) to the project's gates beside

@@ -26,7 +26,7 @@ work inside a stage; this page is the order between them.
 | # | Stage | Environment (one per project) | Exit: what is green before the next stage |
 |---|---|---|---|
 | 0 | Design | references in the repository ([design flow](design/README.md)) | accepted wireframes and visual concepts for every state the task touches |
-| 1 | Story | the project's Storybook dev server on the build host, one private preview ([Storybook first](storybook-first.md), [previews](build-host.md)) | compared with the reference; both themes; widths 390 and 1440; axe on the touched stories |
+| 1 | Story | the project's sole canonical Storybook, from committed main on the build host, one private CMDOP preview ([Storybook first](storybook-first.md), [previews](build-host.md)) | compared with the reference; both themes; widths 390 and 1440; axe on the touched stories |
 | 2 | Integration | the project's dev stack on the build host (API + frontend dev servers, seeded test data), one private preview | fixtures swapped for generated hooks without changing the component; gates once per batch; framework versions current ([framework updates](framework-updates.md)) |
 | 3 | Release candidate | the production build of one commit of `main`, on isolated data: `new.<domain>` for a new site or a redesign ([site replacement](site-replacement.md)), the project's staging host otherwise | the owner or the reviewing agent looked at it; search checks; redirect map on the new paths |
 | 4 | Production | the live domain, by the project's release procedure; the previous build kept for rollback | post-cutover checks of the project; monitors green |
@@ -39,11 +39,18 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
 ## Rules
 
 1. **One environment per stage per project.** Respect the [three-worktree budget and lane admission](multi-agent-lanes.md). The environments of stages 1–3 are long-lived and shared; a task does
-   not start its own copy of them. A lane runs its own dev server only while its task is active and stops it when the
-   task ends. A second copy that must stay (a pinned review, a rollback comparison) is a **lab**: rule 5.
-2. **What moves forward is a commit of `main`.** Stages 1–2 run from the lane; stages 3 and 4 build from a pushed
-   commit, never from a dirty tree, and stage 4 deploys the same commit that passed stage 3. A fix found at stage 3 goes
-   back to the lane, lands on `main`, and stage 3 runs again.
+   not start its own copy of them. A lane may run a task-scoped integration dev server only where the project
+   admits it, and stops it when the task ends. **Storybook is not a per-lane server**: apply
+   [one project, one running Storybook](storybook-first.md#one-project-one-running-storybook).
+   A pinned review or rollback comparison keeps artifacts, not an additional live Storybook.
+   Other admitted labs follow rule 5.
+2. **What moves forward is a commit of `main`.** Develop and test in admitted lanes;
+   the shared Stage 1 catalog runs from the committed canonical integration source
+   after accepted changes are merged, with its one owner refreshing the same workbench.
+   Stage 2 uses its existing owned integration environment; stages 3 and 4 build from
+   a pushed commit, never from a dirty tree, and stage 4 deploys the same commit that
+   passed stage 3. A fix found at stage 3 goes back to the lane, lands on `main`,
+   and stage 3 runs again.
 3. **The plan says the stage.** The plan of the task carries `Stage: <n> <name>` beside its Next action and moves it
    when an exit is green, with the evidence ([plans and journal](plans-and-journal.md)). The board shows tasks by stage,
    so it is visible where work waits.

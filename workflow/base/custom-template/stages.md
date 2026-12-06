@@ -6,11 +6,15 @@ does not have says "none" and why.
 | # | Stage | Address or preview name | Start or update | Who looks | Exit commands |
 |---|---|---|---|---|---|
 | 0 | Design | `<path to references>` | — | owner | — |
-| 1 | Story | preview `<name>` (build host port `<port>`) | `<command>` | the session | `<story suite, axe>` |
+| 1 | Story | sole private preview `<name>` (loopback port `<port>`) | `<update committed main; one launch command>` | `<actual workbench owner>` | `<source/index/static/preview, story suite, axe>` |
 | 2 | Integration | preview `<name>` | `<command>` | the session | `<type-check, tests, story suite>` |
 | 3 | Release candidate | `https://new.<domain>` or `<staging host>` | `<build and deploy from a commit>` | owner / reviewer | `<checks>` |
 | 4 | Production | `https://<domain>` | `<release procedure>` | release step | `<post-cutover checks>` |
 | 5 | After | — | — | monitors | `<monitor names>` |
+
+Storybook source: `<canonical repository/main or integrated source pins>`.
+One running catalog; use [the shared consolidation rule](../storybook-first.md#one-project-one-running-storybook).
+Browser automation: `<existing pinned browser runner or none with reason>`.
 
 Labs: `/data/<project>/` with a `MANIFEST` each. Storage preflight before a heavy build: `<command>`, floor
 `<GiB>` free.

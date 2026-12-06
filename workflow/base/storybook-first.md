@@ -8,6 +8,62 @@
 | [build-host.md](build-host.md) | Private previews of the dev server and Storybook |
 | `docker-cfg/frontend/apps/storybook/WORKBENCH.md` | The runbook: dev image, harness, MCP, Compare, typed mocks, versions |
 
+## One project, one running Storybook
+
+A product that uses Storybook has **one canonical Story stage workbench,
+one running Storybook server, one catalog and one private CMDOP preview**.
+A product without Storybook need not run one. Count the actual product,
+not each agent, task, lane, worktree, frontend package or platform.
+A product spanning repositories designates one actual owning workbench;
+integrate the relevant story sources through its existing supported
+workspace or pinned source inputs, not additional running Storybooks.
+Independent products keep their own workbench.
+
+- The project's [stage table](stages.md#the-projects-table) names the
+  real owner, canonical source, one launch/update command, catalog,
+  loopback port and private preview. All agents use this same workbench.
+  Its served source is a clean, committed integration branch (normally
+  main), refreshed from the canonical remote. For multi-repository source,
+  record the integrated commits. Before review, verify the actual mounted
+  source and index, not just a healthy container or an old image label.
+- Develop stories, references, fixtures and harness changes in the
+  admitted lanes. Qualify them using the existing tests, merge the
+  accepted changes into main, and update the one workbench. Do not run
+  a second Storybook for a lane, reviewer, test, comparison or release.
+  Do not expose a dirty or diverged lane as the shared review catalog.
+  A frozen reference is an artifact, not another permanent dev server.
+- At session entry and batch closure, reconcile the actual running
+  Storybook processes, container mounts, ports and preview names with
+  the stage table. When consolidating, inventory old source and story
+  IDs, retain unique accepted work and evidence in the owning source,
+  verify the complete surviving catalog, static references and private
+  preview, and stop superseded Storybook services. Remove obsolete
+  launch definitions/preview routes under the existing authority so
+  restarts do not recreate them. Do not discard unique changes, other
+  active claims, rollback artifacts or data volumes. A container
+  using the same toolbox image is not necessarily a Storybook.
+- A one-shot story test or screenshot process is not a second
+  workbench. Reuse the existing owned environment and its browser
+  tooling. If a test genuinely needs a standalone Storybook listener,
+  serialize it with the canonical server, restore that server and
+  verify the original preview afterward. No second concurrent
+  Storybook server, permanent test preview or new per-lane environment.
+  Keep finite browser/process limits and close test browsers and their
+  children on success, failure or cancellation.
+
+The private preview is for interactive review in a person's or agent's
+browser. It does not require Chromium on the build host just to serve
+Storybook. Automated browser-mode story tests, MCP test-run and
+reference-pair screenshots require a real compatible browser runner:
+reuse the pinned Playwright Chromium in the existing workbench when
+these checks are configured, or an already approved compatible runner.
+Do not run a persistent Chromium service or a separate browser container
+per agent. Browser review alone is not a substitute for the automated
+tests or axe gate. Keep required browser coverage; do not remove
+Chromium merely to reduce image size.
+
+## Story-first development
+
 A product's UI is developed in Storybook before it is wired to live data:
 
 - Every page and component has stories for its states (loading, empty, error,

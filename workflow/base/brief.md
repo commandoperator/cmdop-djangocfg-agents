@@ -32,6 +32,10 @@ agent knows where to look and what to change, whatever the product. The rules th
   review, and prompt qualified security fixes. Use the existing plan and monitoring
   cycle; check the actual installed versions, not just locks.
 - **At every new or resumed session:** follow the [multi-agent entry/exit contract](multi-agent-lanes.md#every-agents-entry-and-exit-contract): read neighboring claims/messages, actual branch/worktree and Docker inventory, help reconcile abandoned work, and claim only a disjoint scope. At most three worktrees including primary; one environment per stage. Integrate tested work into main and retire qualified residue. External framework changes use [public Issues/PRs](contributing-upstream.md).
+- **Storybook:** if the product uses it, verify its
+  [one running main-backed workbench and private preview](storybook-first.md#one-project-one-running-storybook)
+  at entry and closure. Consolidate accepted stories into that catalog;
+  do not start a server per lane or agent.
 - **Never edit the shared layer in place.** `make practice-check` fails on it. A general improvement goes upstream
   ([framework updates](framework-updates.md)); a project fact goes into the custom layer; a departure is written as an
   override with the reason and the owner's decision.

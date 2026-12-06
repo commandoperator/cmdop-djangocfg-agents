@@ -26,8 +26,12 @@ laptop that stays free.
 - Previews are private by default, signed in through the owner's workspace
   session; a guest gets a time-limited share link to one preview. A public
   exposure is a deliberate, separate switch and never carries an MCP endpoint.
-- One preview per dev server and port; list before adding, close when review
-  ends. A preview is development access, not hosting.
+- One preview per dev server and port; list before adding. The canonical
+  [Storybook](storybook-first.md#one-project-one-running-storybook) keeps
+  its one private preview as the shared workbench. Retire obsolete
+  Storybook exposures with their superseded services; close temporary
+  noncanonical previews when their review ends. A preview is development
+  access, not hosting.
 - **The same tunnel serves production operator surfaces** (admin, dashboards, monitoring, side services): a
   label on the server machine's container, never a public hostname. Rule:
   [Operator surfaces are private](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/general/security-and-tenancy.md#operator-surfaces-are-private).
@@ -55,10 +59,12 @@ laptop that stays free.
   access; a refusal means it is off, so ask the owner);
   a share link to one preview that the owner makes; a browser extension reading
   the owner's already signed-in browser, read-only.
-- Headless rendering on the host is only for **batch pictures at fixed widths**
-  (reference pairs, regression shots): ship the fonts as webfonts so host and
-  laptop render alike, and wait for the story's own ready signal, never a
-  timeout.
+- Host browser automation is for **bounded automated checks and batch pictures**
+  (browser-mode story tests, MCP test-run, axe, reference pairs, regression
+  shots), not another interactive review environment. Ship fonts as webfonts
+  and wait for the story's own ready signal. Reuse the pinned browser runner
+  in the one workbench; no resident Chromium service or duplicate Storybook.
+  Release browser processes on success, failure and cancellation.
 - The owner chooses which machines a connected agent may reach; a machine
   left out is out of reach for its previews too.
 
@@ -101,8 +107,12 @@ project's image. Two layers:
    one built (`docker-cfg-toolbox:<version>`); tag it for your project rather than
    rebuilding it.
 2. **Storybook dev image** on top of it: Playwright Chromium pinned equal to the
-   `playwright` package (one browser for the dev server, story tests and the MCP
-   `test-run`), polling watcher env, a 4 GB Node heap:
+   `playwright` package for the browser-mode story suite, MCP `test-run` and
+   screenshot tools, polling watcher env, a 4 GB Node heap. Serving and
+   interactive review through the private preview do not themselves need a
+   server-side browser. Retain required test tooling in this one image or
+   reuse an already approved compatible runner; never launch a persistent
+   separate browser service:
    `docker-cfg/frontend/apps/storybook/docker/Dockerfile`.
 
 Build the second layer from the release copy (or the build host's framework
