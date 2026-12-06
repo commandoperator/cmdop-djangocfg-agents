@@ -91,6 +91,8 @@ practice-status:  ## read-only: practice and actual published framework versions
 
 practice-update: $(if $(PRACTICE_SRC),practice-update-local,practice-update-linked)  ## take the latest practice only
 	@if [ -n "$(PRACTICE_GITHOOKS)" ]; then $(MAKE) --no-print-directory -f "$(firstword $(MAKEFILE_LIST))" practice-githooks; fi
+	@if [ -f @workflow/base/cmdop-public-repositories.md ]; then \
+		echo "review changes to your public repository paths and pins in @workflow/base/cmdop-public-repositories.md"; fi
 	@echo "review the practice diff, then commit it on its own"
 
 practice-update-local:  # internal: copy from a maintainer source

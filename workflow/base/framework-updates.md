@@ -1,7 +1,7 @@
 ---
 title: Framework updates and change requests
 status: current
-version: "1.6"
+version: "1.7"
 audience: django, frontend, agents, maintainers
 last_reviewed: 2026-12-06
 ---
@@ -167,6 +167,7 @@ never authorize deletion of unique data or rollback resources.
 
 1. Read the [Python changelog](https://github.com/commandoperator/cmdop-djangocfg/blob/main/CHANGELOG.md)
    and [frontend changelog](https://github.com/commandoperator/cmdop-djangocfg/blob/main/docker-cfg/frontend/CHANGELOG.md).
+   When the Practice tag changes, [compare the public repository map across the two tags](cmdop-public-repositories.md#review-the-map-on-every-practice-update) and verify any changed repository paths or pins your project uses.
 2. `make update` takes the current practice, resolves exact stable versions
    from the public registries, and updates the framework pins and locks only.
    PyPI is authoritative when an older practice manifest names an older Python
@@ -468,6 +469,8 @@ and reconciled by the existing owner, not followed by a global
 restart or prune.
 
 ## Framework release completion (maintainers)
+
+Before publishing the Practice tag for a Python or npm release, [review the public repository map](cmdop-public-repositories.md#review-the-map-on-every-practice-update) and record the result in the owning release plan.
 
 The framework's normal PyPI release and npm core release commands on the build
 host finish by verifying exact registry versions from the immutable public tag,
