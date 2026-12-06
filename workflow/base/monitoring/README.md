@@ -8,6 +8,8 @@ Verify one host-wide responder in the real scheduler: enabled state, last comple
 
 Read available bytes and inodes for each distinct filesystem, recent growth or fill forecast, load against CPU count, available memory and pressure, unhealthy containers and running builds. Locate Docker, containerd, caches and workspaces by mount. Use the [footprint and capacity checks](../build-host.md#read-only-host-footprint-and-storage-preflight). Follow the host's thresholds and time windows. A blocked job also needs its own floor plus its expected writes. Keep sampled peaks separate from estimates. An hourly sample can miss a short build peak.
 
+For BuildKit, compare workers running on the host with the builders registered in the current Buildx client configuration. A worker can retain cache after its client registration is removed. Verify its identity and endpoint before querying it. Count each worker once and report its logical cache size separately from filesystem usage. Record an unidentified or unreachable worker as unknown until coverage is restored.
+
 ## Act during the same pass
 
 1. Identify the pressured device and the first blocked workload. Take one bounded inventory, rank cohorts by likely **exclusive bytes on that device** and time to recover them. Start with the largest verified disposable cohort. Assign disjoint resources to available operators. The detecting operator owns the incident until recovery or an acknowledged handoff.
