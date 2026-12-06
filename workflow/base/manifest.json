@@ -1,5 +1,5 @@
 {
-  "version": "3.4.106",
+  "version": "3.4.107",
   "django_cfg": "2.4.170",
   "framework_releases": [
     "npm-v0.1.70",
@@ -56,7 +56,7 @@
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
-    "base/custom-template/Makefile.practice": "d11e830697d0a5597ace0bb52d8017459654fa6b362fac21ac8add0e5b6974cb",
+    "base/custom-template/Makefile.practice": "e36230ce6d328c11f49ae66c4b5c5eb5aeb3b39a932d8900dfec5fd6fe99b128",
     "base/custom-template/README.md": "eafca8db9f727d9b66a0610b0e7cbf36311242d63de4be03fbb51cafc7f5efae",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
     "base/custom-template/design/README.md": "18cdd59c308df13abea57bd9665368e00a31f7fe27ab6f82190170d3ad20b25d",
@@ -134,7 +134,7 @@
     "base/lane-audit.py": "63fc2056675a821b63a6902431a283e94b8c8911b994e89034a8f62966ca35a4",
     "base/lane-audit.test.py": "75842b758686a2bfac355e545b6f13153d9f7d1dd0fb677ef05be9cc67774ca9",
     "base/multi-agent-lanes.md": "94d93b71352b23b819fce7bbbe999db8a85430cbf264796f9c3974f74e6c271b",
-    "base/new-project.md": "2b2e2e5a8994380a1d80b5dfd5a8930b8aca18e6d4310dbfc790a52bbdcc4acf",
+    "base/new-project.md": "2b08c7ff9f1d540be100643369578741dbefb00d0caafda20ac563d0fa47de58",
     "base/notion.md": "2f054f819236a948181cd19e648ec7956bbaafec19f0e35f931d31e56f045731",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",
     "base/plans-and-journal.md": "dd1a384f291bd05013fbf8084ab5b514e8bfcd78d35d50f21c4c8c518042a64b",

@@ -56,29 +56,33 @@ PRACTICE_DIR  := @agents
 PRACTICE_REGISTERED = git ls-files --stage -- $(PRACTICE_DIR) | grep -q '^160000'
 GITMODULES = $$(git rev-parse --show-cdup).gitmodules
 # The tag check on the host, where practice.mjs may not reach git (node in a dev image has none).
-PRACTICE_TAG_CHECK = if [ -z "$(PRACTICE_SRC)" ] && $(PRACTICE_REGISTERED); then \
+PRACTICE_TAG_CHECK = if [ -z $(call practice_quote,$(PRACTICE_SRC)) ] && $(PRACTICE_REGISTERED); then \
 	V=$$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' @workflow/practice.lock | head -1); \
 	git -C $(PRACTICE_DIR) tag --points-at HEAD | grep -qx "v$$V" || { echo "practice: $(PRACTICE_DIR) is not at tag v$$V: run make practice-update"; exit 1; }; \
 	[ -z "$$(git -C $(PRACTICE_DIR) status --porcelain)" ] || { echo "practice: $(PRACTICE_DIR) has local changes (change it upstream)"; exit 1; }; \
 	echo "practice: $(PRACTICE_DIR) at tag v$$V, clean (checked on the host)"; fi
 # The base and the rules beside it (workflow/base + rules/shared, or @workflow/base + @rules). A local source is
 # mounted for the dev image; the submodule is inside the checkout already.
-# realpath: a local source reached through a symlink mounts its target, not the link's parent.
-PRACTICE_BASE = $(if $(PRACTICE_SRC),$(realpath $(PRACTICE_SRC)),$(CURDIR)/$(PRACTICE_DIR)/workflow/base)
+# Quote a complete Make value when passing it as one shell argument.
+practice_quote = '$(subst ','"'"',$(1))'
+# Resolve the physical local source with the shell: GNU Make's realpath splits whitespace into multiple paths.
+PRACTICE_BASE = $(if $(PRACTICE_SRC),$(shell CDPATH= cd -P -- $(call practice_quote,$(PRACTICE_SRC)) 2>/dev/null && pwd -P),$(CURDIR)/$(PRACTICE_DIR)/workflow/base)
 PRACTICE_UPDATER := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../practice.mjs)
-PRACTICE_ROOT = $(if $(PRACTICE_BASE),$(abspath $(PRACTICE_BASE)/../..))
 SKIP_EXIT = $(if $(PRACTICE_STRICT),1,0)
 
-# node, else the dev image, else SKIPPED (never a pass). A local source is mounted only once it exists: docker would
-# create a missing mount point as root. The candidate and recovery files live inside the mounted project.
-PRACTICE_MOUNT = $(if $(PRACTICE_SRC),$(if $(wildcard $(PRACTICE_ROOT)),-v $(PRACTICE_ROOT):$(PRACTICE_ROOT):ro))
-NODE = $(shell command -v node >/dev/null 2>&1 && echo node || { [ -n "$(DEV_IMAGE)" ] && echo "docker run --rm --pull=never -u $$(stat -c %u . 2>/dev/null || id -u) -v $(CURDIR):$(CURDIR) $(PRACTICE_MOUNT) -w $(CURDIR) --entrypoint node $(DEV_IMAGE)"; })
+# Mount a local source only when its base exists, so Docker cannot create a missing directory as root.
+PRACTICE_ROOT = $(if $(and $(PRACTICE_SRC),$(PRACTICE_BASE)),$(shell CDPATH= cd -P -- $(call practice_quote,$(PRACTICE_BASE)/../..) && pwd -P))
+PRACTICE_MOUNT = $(if $(PRACTICE_ROOT),-v $(call practice_quote,$(PRACTICE_ROOT):$(PRACTICE_ROOT):ro))
+HOST_NODE := $(shell command -v node 2>/dev/null)
+NODE = $(if $(HOST_NODE),node,$(if $(DEV_IMAGE),docker run --rm --pull=never -u $$(stat -c %u . 2>/dev/null || id -u) -v "$$PWD:$$PWD" $(PRACTICE_MOUNT) -w "$$PWD" --entrypoint node "$(DEV_IMAGE)"))
+# Test availability without putting the command and its quoted arguments inside another shell string.
+NODE_AVAILABLE = $(if $(strip $(NODE)),1)
 
 .PHONY: lane-status lane-admit lane-doctor host-status host-audit host-capacity update update-locks update-images update-runtime-preflight update-runtime-check practice-update practice-update-local practice-update-linked practice-sync practice-status practice-check practice-githooks practice-init-templates
 FRAMEWORK_ARGS = --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 FRAMEWORK = $(NODE) @workflow/base/framework.mjs $(FRAMEWORK_ARGS)
 practice-status:  ## read-only: practice and actual published framework versions
-	@if [ -z "$(NODE)" ]; then echo "practice-status: SKIPPED (no node and no DEV_IMAGE)"; echo "framework: SKIPPED"; exit 0; fi; \
+	@if [ -z "$(NODE_AVAILABLE)" ]; then echo "practice-status: SKIPPED (no node and no DEV_IMAGE)"; echo "framework: SKIPPED"; exit 0; fi; \
 	if $(PRACTICE_REGISTERED) && [ ! -e $(PRACTICE_DIR)/.git ]; then \
 		echo "practice: EMPTY: run git submodule update --init $(PRACTICE_DIR)"; echo "framework: SKIPPED"; exit 0; fi; \
 	L=$$(if command -v timeout >/dev/null 2>&1; then GIT_TERMINAL_PROMPT=0 timeout 7s git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=5 ls-remote --tags --refs "$(PRACTICE_REPO)" 'v*' 2>/dev/null; fi | sed 's|.*refs/tags/v||' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1); \
@@ -90,12 +94,12 @@ practice-update: $(if $(PRACTICE_SRC),practice-update-local,practice-update-link
 	@echo "review the practice diff, then commit it on its own"
 
 practice-update-local:  # internal: copy from a maintainer source
-	@[ -n "$(NODE)" ] && [ -n "$(PRACTICE_BASE)" ] || { echo "practice: node or PRACTICE_SRC is unavailable"; exit 1; }
-	$(NODE) "$(PRACTICE_BASE)/practice.mjs" sync --kind "$(PRACTICE_KIND)" --project . --require-root-link
-	$(NODE) "$(PRACTICE_BASE)/practice.mjs" check --project .
+	@[ -n "$(NODE_AVAILABLE)" ] && [ -n $(call practice_quote,$(PRACTICE_BASE)) ] || { echo "practice: node or PRACTICE_SRC is unavailable"; exit 1; }
+	$(NODE) $(call practice_quote,$(PRACTICE_BASE)/practice.mjs) sync --kind "$(PRACTICE_KIND)" --project . --require-root-link
+	$(NODE) $(call practice_quote,$(PRACTICE_BASE)/practice.mjs) check --project .
 
 practice-update-linked:  # internal: one host Git transaction around the Node projection
-	@[ -n "$(NODE)" ] || { echo "practice: SKIPPED (no node and no DEV_IMAGE): not a pass"; exit 1; }
+	@[ -n "$(NODE_AVAILABLE)" ] || { echo "practice: SKIPPED (no node and no DEV_IMAGE): not a pass"; exit 1; }
 	@set -eu; \
 	state="$(CURDIR)/.practice-update"; \
 	(umask 077 && mkdir "$$state") || { echo "practice: update already running or recovery pending at $$state"; exit 1; }; \
@@ -148,7 +152,7 @@ practice-update-linked:  # internal: one host Git transaction around the Node pr
 	git ls-files -z -- .claude/skills .agents/skills > "$$state/tracked-skills"; \
 	switched=1; \
 	git -C $(PRACTICE_DIR) -c advice.detachedHead=false checkout -q --no-overwrite-ignore --detach "$$revision"; \
-	$(NODE) "$$state/updater.mjs" "$$@" --base "$(PRACTICE_BASE)" --transaction "$$state/projection" \
+	$(NODE) "$$state/updater.mjs" "$$@" --base $(call practice_quote,$(PRACTICE_BASE)) --transaction "$$state/projection" \
 		--stage-list "$$state/stage" --tracked "$$state/tracked-skills"; \
 	$(NODE) "$$state/updater.mjs" check --project .; \
 	$(PRACTICE_TAG_CHECK); \
@@ -167,7 +171,7 @@ update: practice-update  ## take practice, published framework locks, rebuild an
 	@echo "review the diff, run the gates once, commit"
 
 update-locks:  ## align only the declared framework packages with a verified registry snapshot
-	@[ -n "$(NODE)" ] || { echo "update: no node and no DEV_IMAGE"; exit 1; }; \
+	@[ -n "$(NODE_AVAILABLE)" ] || { echo "update: no node and no DEV_IMAGE"; exit 1; }; \
 	case "$(DJANGOCFG_PY)" in latest|keep) ;; *) echo "update: DJANGOCFG_PY must be latest or keep"; exit 1;; esac; \
 	P=$$($(FRAMEWORK) plan $(if $(filter keep,$(DJANGOCFG_NPM)),--keep-npm) $(if $(filter keep,$(DJANGOCFG_PY)),--keep-python)) || exit 1; \
 	[ -n "$$P" ] || { echo "update: framework plan produced no output"; exit 1; }; \
@@ -193,17 +197,17 @@ update-images:  ## rebuild selected dev images, refresh mounted dependencies and
 	@$(UPDATE_PYTHON) @workflow/base/framework-images.py update --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 
 practice-init-templates:  ## first setup: materialize project-owned guides and board from the installed base
-	@[ -n "$(NODE)" ] || { echo "practice-init-templates: Node or DEV_IMAGE required"; exit 1; }
+	@[ -n "$(NODE_AVAILABLE)" ] || { echo "practice-init-templates: Node or DEV_IMAGE required"; exit 1; }
 	$(NODE) @workflow/base/practice.mjs materialize --project . $(if $(filter 1,$(PRACTICE_DESIGN)),--design)
 
 practice-check:  ## gate: the vendored base and rules match the lock; INDEX.md current and linked
 	@# One shell line: a SKIP ends the recipe here, whatever its exit code.
-	@if [ -z "$(NODE)" ]; then echo "practice-check: SKIPPED (no node and no DEV_IMAGE): not a pass, and nothing else runs it"; exit $(SKIP_EXIT); fi; \
+	@if [ -z "$(NODE_AVAILABLE)" ]; then echo "practice-check: SKIPPED (no node and no DEV_IMAGE): not a pass, and nothing else runs it"; exit $(SKIP_EXIT); fi; \
 	$(NODE) @workflow/base/practice.mjs check --project . || exit 1; \
 	$(PRACTICE_TAG_CHECK)
 
 practice-githooks:  ## install the practice git hooks for this clone (wrappers in the hooks folder; the hooks stay in @agents)
-	sh $(PRACTICE_BASE)/githooks/install.sh
+	sh $(call practice_quote,$(PRACTICE_BASE)/githooks/install.sh)
 
 
 # Read-only local lane inventory. Set extra args from the project's known

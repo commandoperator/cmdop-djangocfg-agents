@@ -21,7 +21,9 @@ Each step ends with its check.
    `@workflow/base` becomes a link into the submodule; each kind's shared rules
    are copied, because a dev container mounts only its app folder. A host
    without Node can pass `DEV_IMAGE=<existing project dev image>` on the
-   first Make invocation. [Build host](build-host.md)
+   first Make invocation. Run it from the project directory, including when
+   the directory name contains spaces. Pass a local `PRACTICE_SRC` with spaces
+   as one quoted Make argument. [Build host](build-host.md)
    - In the project's Makefile, set the practice variables and
      `-include @workflow/base/custom-template/Makefile.practice` (`-include`:
      a fresh clone has an empty submodule until it is initialised). Do not
