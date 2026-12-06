@@ -1,5 +1,5 @@
 {
-  "version": "3.4.111",
+  "version": "3.4.112",
   "django_cfg": "2.4.172",
   "framework_releases": [
     "npm-v0.1.70",
@@ -55,7 +55,7 @@
     "base/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/brief.md": "52b5f1d1d8bc4031abe138f0df1fbcde0364ae7b7f77676e0e6227b807c2435f",
     "base/build-host.md": "0c2a99eb5901bc132fb0485dfb19f900f29c5a7527ada2d48f4de41070b70456",
-    "base/cmdop-public-repositories.md": "01c9c685d22f5f25727ac62fee4eda5be878c6c196095382a7b7b41f800cd8f0",
+    "base/cmdop-public-repositories.md": "fae37971cde927dd0c192dcc79401d749af7bbb59a1f5e926fd48c7d5188cfb2",
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
