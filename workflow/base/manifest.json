@@ -1,5 +1,5 @@
 {
-  "version": "3.4.123",
+  "version": "3.4.124",
   "django_cfg": "2.4.178",
   "framework_releases": [
     "npm-v0.1.70",
@@ -147,7 +147,7 @@
     "base/notion.md": "2f054f819236a948181cd19e648ec7956bbaafec19f0e35f931d31e56f045731",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",
     "base/plans-and-journal.md": "dd1a384f291bd05013fbf8084ab5b514e8bfcd78d35d50f21c4c8c518042a64b",
-    "base/practice.mjs": "980eb53b0cd79819095fe8f3d0b694c91c88a9ee9ad3199cdf84948bd077ba77",
+    "base/practice.mjs": "4885c8e89e0aed388870a79a0e407fd188ca7852f2a84046a070f4a460cca98f",
     "base/publishing-packages.md": "f10d54ca67fc671c4da58f3b62c50dcad0ba289a7efe46301c488724106e2253",
     "base/seo.md": "6a59d9faff0996df0d1156e497de361c028e9c5155543e184ceda87222458635",
     "base/session-start.sh": "947b32d0cc55cd9db6ebcd14ed9d55039b0c4dcf553014a3e271568c456e439b",
@@ -155,7 +155,7 @@
     "base/skills/README.md": "3de145295daaad71bb374517a4840929e988b0284b4198265e8570d153b1ae18",
     "base/skills/design-directions/SKILL.md": "d8226d2b74fe2d4b126259368c4c4ed295762e89a3570d505bca168cb5e13e81",
     "base/skills/practice-update/SKILL.md": "3c8cc69e33d28e4511f441443adf15c2a054b4bfb4fa18faeedcf55e43e8f87d",
-    "base/skills/run-gate-and-explain/SKILL.md": "4c77ec5d6d1aafc4d4367d74707902b19e06eaaa368e69b153c1383aafa7e7b7",
+    "base/skills/run-gate-and-explain/SKILL.md": "b70b277c0f57ca341ec0ed760a558943fa8a70122a263d1d893636811c2f3303",
     "base/skills/upstream-a-lesson/SKILL.md": "f4283733b3125dd3b3c9c11ca99efe4059696e66a8f41402b764841c3a0fd114",
     "base/stages.md": "17d733a4b6485a22a137a8d1cf993b132f0e6c025fba82ef26e9b3d68fcada20",
     "base/standalone-frontend.md": "ef40281daf502ceaee5a6cf89cb18a5f959c8864b53cc48b1daea49104c157c8",
