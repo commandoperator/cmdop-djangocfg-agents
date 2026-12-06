@@ -51,15 +51,15 @@ Anything in the right column is project policy. A project writes its choices in 
 |---|---|---|
 | 1 Story | none | stories run on fixtures; components never fetch |
 | 2 Integration | off (no token), or a test database (marked rows, own prefix) | the dev stack proves form, API and database; it writes no CRM |
-| 3 Release candidate | a staging copy of the database, or the real one with marked test rows and its own prefix | the delivery path is proven without touching the real CRM |
+| 3 Release candidate | a separate staging data source with synthetic records and a stage-specific project prefix | verify delivery with the production build against the isolated destination |
 | 4 Production | the production database and integration | real leads only |
 
 - **A stage that does not need Notion has no token.** A non-production stage that does write to Notion marks its
   rows as test rows and uses its own `project` prefix (below).
-- **Two stages on one data source need their own prefix.** The idempotency key is `<project>:<app.model>:<pk>`. Two
-  databases number their rows independently, so two stages writing to one data source with the same prefix produce
-  equal keys for different leads, and a lookup before a retry can match the other stage's page. Give each stage its own
-  `project` prefix and mark its rows (below); a separate staging data source is better when it is cheap.
+- **A prefix identifies the stage's rows.** The idempotency key is `<project>:<app.model>:<pk>`. Keep separate prefixes
+  when test installations share an isolated test destination. A target's `data_source_id` chooses where pages are
+  created. Record the release candidate's staging source in the project's custom configuration and check it before
+  running a delivery test.
 - **A staging lead is visibly not real.** With `enrich=True` the environment, site and API host go into Details. A
   project may also prefix the name of a staging lead in its adapter.
 - **No real people in test data.** Seeds and fixtures use invented names and reserved example addresses. No
@@ -195,10 +195,11 @@ Two different checks. Neither stands in for the other.
   test **by the server at birth** (for example a signed request header), so `route()` returns `None` and nothing
   reaches Notion. Test rows are purged after a short time. A header that does not verify is an ordinary bad request,
   so a broken canary never becomes a real lead.
-- **A real CRM write** proves the Notion half: the token, sharing, schema, Brand, the worker. Run it on the release
-  candidate against the staging copy (the module's live check: one lead, one page, the expected columns and Details;
-  then a broken token gives `failed` and **Retry** recovers it). In production it is one lead clearly named as a test,
-  on the owner's word, archived by the CRM's owner afterwards.
+- **Verify external delivery on the release candidate.** Create one synthetic lead through the route configured for
+  the isolated staging source. Check the outbox's sent state and saved page ID, then open that page in the staging
+  source and verify its parent, mapped columns and Details. Rehearse a recoverable failure and retry against the
+  same staging target. A production delivery check requires the owner's explicit authorization for a marked test
+  lead. The CRM owner archives the resulting page.
 - **A schema read is not delivery.** `notion_doctor` passing, or a data source read answering, proves access only.
   The plan records CRM delivery as proven only after a page was written and seen.
 

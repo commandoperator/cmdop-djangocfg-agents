@@ -1,5 +1,5 @@
 {
-  "version": "3.4.134",
+  "version": "3.4.135",
   "django_cfg": "2.4.180",
   "framework_releases": [
     "npm-v0.1.70",
@@ -151,7 +151,7 @@
     "base/monitoring/README.md": "3c0da15e0f5845a975186d9b196991b7b14b6a68327230786d46da2408e29a17",
     "base/multi-agent-lanes.md": "94d93b71352b23b819fce7bbbe999db8a85430cbf264796f9c3974f74e6c271b",
     "base/new-project.md": "5f896eab6869cbc208fbae19d5202801291987043f66cff650081edcbefe9d2c",
-    "base/notion.md": "2f054f819236a948181cd19e648ec7956bbaafec19f0e35f931d31e56f045731",
+    "base/notion.md": "f65c021709551a9fb4f2250ffaf212198d4dc073cb7eb41e24290dc7f457aa11",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",
     "base/plans-and-journal.md": "dd1a384f291bd05013fbf8084ab5b514e8bfcd78d35d50f21c4c8c518042a64b",
     "base/practice.mjs": "1d948120dcf4dc97628c19c86c50d443163b2a35acb8a40c683d7d99c3d39266",
