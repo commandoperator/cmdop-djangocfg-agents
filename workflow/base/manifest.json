@@ -1,6 +1,6 @@
 {
-  "version": "3.4.96",
-  "django_cfg": "2.4.164",
+  "version": "3.4.97",
+  "django_cfg": "2.4.165",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -39,7 +39,8 @@
     "pypi-v2.4.161",
     "pypi-v2.4.162",
     "pypi-v2.4.163",
-    "pypi-v2.4.164"
+    "pypi-v2.4.164",
+    "pypi-v2.4.165"
   ],
   "files": {
     "base/README.md": "107e8b08094e579f17d0b68ae15b6c323832be5e2108bde32ae33f9e52dda627",
@@ -126,7 +127,7 @@
     "base/host-footprint.test.py": "3f6beb4287759e73d7983ebe0d79ae9200d6267a3d3b0dccbe57f1bac1784136",
     "base/lane-audit.py": "63fc2056675a821b63a6902431a283e94b8c8911b994e89034a8f62966ca35a4",
     "base/lane-audit.test.py": "75842b758686a2bfac355e545b6f13153d9f7d1dd0fb677ef05be9cc67774ca9",
-    "base/multi-agent-lanes.md": "c28ee587b5cb5d332e24d73ba2cd84cf7634d8226914817eae12fac2d9ba0c45",
+    "base/multi-agent-lanes.md": "94d93b71352b23b819fce7bbbe999db8a85430cbf264796f9c3974f74e6c271b",
     "base/new-project.md": "eadb33f2da11002fe39d25b138cdd0686e95640fb1a4665e077ee99ef41e43cb",
     "base/notion.md": "124ed279c02c7da41c5c94ba874d3c236b1d8228fa4b512e8fbcfd3d1d7456fe",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",
@@ -141,7 +142,7 @@
     "base/skills/practice-update/SKILL.md": "12f2e9f08a6c7de716fd308950eb8c7d7c0469fc6341b0d6ce1c8673d832c1e6",
     "base/skills/run-gate-and-explain/SKILL.md": "4c77ec5d6d1aafc4d4367d74707902b19e06eaaa368e69b153c1383aafa7e7b7",
     "base/skills/upstream-a-lesson/SKILL.md": "f4283733b3125dd3b3c9c11ca99efe4059696e66a8f41402b764841c3a0fd114",
-    "base/stages.md": "32608c621f3dba7e0817ab56d637f0900b6cb0b203223a8d0f543a0f5767435e",
+    "base/stages.md": "c4f4f678f06abdec5a9a8403514d3c9309b5f8ab79e7c040066886a23f27a315",
     "base/storybook-first.md": "f33933a04743dcfd49f8fd2865437beb7bcd7650f29cf3eb152de92b490f9cf0",
     "base/storybook-structure.md": "2097eef52431be188c03197083d17bcba812439fdb3baf294f702457e8490113",
     "base/storybook/check-static-dirs.mjs": "4b488a0deda3e973ef9f6aad92e841bfe263a70452e45789242441e8acfeb398",

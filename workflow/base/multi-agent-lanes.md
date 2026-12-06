@@ -1,7 +1,7 @@
 ---
 title: Multi-agent worktree lifecycle
 status: current
-version: "1.9"
+version: "1.10"
 audience: agents, developers, maintainers
 last_reviewed: 2026-12-05
 ---
@@ -60,6 +60,27 @@ tool session or agent does not create a new task authority. No agent may
 clear another live claim, cancel another job, or remove its runtime to
 manufacture available capacity. Follow the existing claim recovery and
 handoff procedure before taking over abandoned work.
+
+## Real owners, not placeholder roles
+
+A role, mailbox, branch prefix or past assignment is not evidence that an
+agent is available. A new dependency must have an actual reachable owner
+who acknowledges the scope. If that owner is unavailable, mark the
+dependency unavailable/unassigned in its existing plan. Remove a merely
+historical personal sign-off that the actual procedure does not require.
+Use a reachable qualified reviewer if independent review is required;
+otherwise take the next independent eligible task. Never invent approval.
+
+When the owner explicitly retires a role, reconcile its unresolved tasks,
+source, evidence and writer claims with the real receiving owner before
+transferring them. Preserve live claims of other writers; silence, a stale
+message or an old commit is not transfer authority. A returning agent
+reads current claims and the reconciled handoff before writing. The
+[stage exit rules](stages.md#rules), security, recovery, required independent
+checks and owner-only decisions still apply. A genuine missing prerequisite
+holds only its affected transaction, not unrelated work. No new
+coordinator, mailbox, task board, timer or environment follows from a
+role being unavailable.
 
 ## Admission and budget
 

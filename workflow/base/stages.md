@@ -47,9 +47,15 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
 3. **The plan says the stage.** The plan of the task carries `Stage: <n> <name>` beside its Next action and moves it
    when an exit is green, with the evidence ([plans and journal](plans-and-journal.md)). The board shows tasks by stage,
    so it is visible where work waits.
-4. **Exits are checked by someone else where possible.** Stage 1 and 2 exits by the session itself with the evidence
-   in the plan; stage 3 by the owner or another agent (a reviewer session, the supervisor); stage 4 is the release
-   step of the project.
+4. **Exits are checked by someone else where possible.** Stage 1 and 2 exits
+   may be checked by the actual owning session with evidence in the plan;
+   label self-review honestly. Stage 3 requires its owner or an actually
+   available qualified reviewer, and stage 4 follows the release procedure.
+   Do not introduce a separate Product/Framework sign-off merely from an
+   historical role title. Apply [real owner and claim reconciliation](multi-agent-lanes.md#real-owners-not-placeholder-roles).
+   Required independent physical, recovery, release and human-owner checks
+   remain mandatory. An unavailable reviewer is not approval; hold only
+   the affected gate and continue independent eligible work.
 5. **Labs.** An environment outside the line (an experiment, a validation, a frozen comparison):
    - lives in the project's own data area (`/data/<project>/<lab>` on the build host), never in another project's;
    - carries a `MANIFEST` file: owning session, purpose, expiry date, paths to keep;
@@ -69,12 +75,12 @@ Traefik). The split:
 | Part | Owner |
 |---|---|
 | Design references; accepting stage 0; the look at stage 3; saying go for a redesign cutover | the product owner (the person) |
-| Stories and integration (stages 1–2), the project's `stages.md`, keeping one environment per stage | the product's session, in its lane |
-| A framework part the product needs (ui-core, layouts, generators, the dev image) | the framework's session, by merge request ([work returns upstream](work-returns-upstream.md)); the product waits or works around it with a recorded workaround |
+| Stories and integration (stages 1–2), the project's `stages.md`, keeping one environment per stage | the actual project owner/session, in its admitted lane |
+| A framework part the product needs (ui-core, layouts, generators, the dev image) | the actual canonical framework maintainer, by merge request ([work returns upstream](work-returns-upstream.md)); the product waits or works around it with a recorded workaround |
 | The release candidate at `new.<domain>`: production build, isolated data, Traefik labels for the frontend and the API gateway only (Django stays internal: [the API is not on the internet](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/general/security-and-tenancy.md#the-api-is-not-on-the-internet)) | the product's session |
-| The edge: DNS for `new.` and the live host, noindex at the edge by hostname, certificates | whoever holds the project's Cloudflare plane (with the CMDOP supervisor: the supervisor, asked by mail) |
+| The edge: DNS for `new.` and the live host, noindex at the edge by hostname, certificates | the actual acknowledged holder of the project's Cloudflare plane; no assumed mailbox authority |
 | Cutover and rollback (stage 4) | the project's release procedure, run by the product's session; checks confirmed by a second session |
-| This practice and the shared rules | the practice's maintainer (the supervisor); a session that finds a missing rule reports it and goes on |
+| This practice and the shared rules | the actual canonical practice maintainer; a session reports a reusable missing rule to that owner and continues independent work |
 | Labs and storage | each lab's owner; the host's watcher reports, never deletes another owner's lab |
 
 ## Roadmap and checklist
