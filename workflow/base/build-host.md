@@ -244,8 +244,8 @@ Owner rule (2026-12-03), after a shared build host's Docker disk fell to 7 % fre
 image tags (a rollback tag per deploy, qa, pilot and experiment tags), 170 stopped containers (one-off runs without
 `--rm`, finished test stacks) and their cache volumes. Every task cleans up what it made, in the same task:
 
-- **One-off runs always use `--rm`**: checks, generators, scripts, `docker run` for a single command. A stopped
-  container left behind is a leak.
+- Use `--rm` for disposable one-off checks, generators and scripts. Write required results to a retained
+  destination before the process exits. For a container you expect to restart, [check its lifecycle](#before-stopping-a-container).
 - **Name everything after the project** (`<project>-<purpose>`: images, compose projects, volumes), so anyone can
   see whose it is.
 - **Test stacks and sandboxes** (acceptance runs, pilots, a lane's own stack): when done, `docker compose -p
@@ -264,6 +264,20 @@ image tags (a rollback tag per deploy, qa, pilot and experiment tags), 170 stopp
   still short, ask the host's owner.
 - **Never** `docker system prune -a`, `docker volume prune`, project resources outside the operator's delegated scope, a
   database volume, or anything a live or rollback container uses.
+
+## Before stopping a container
+
+When a rollback requires the same container, set `container_id` to its verified full ID and inspect it on the owning Docker endpoint immediately before the stop.
+
+```bash
+docker container inspect --format 'id={{.Id}} state={{.State.Status}} image={{.Image}} autoRemove={{json .HostConfig.AutoRemove}} restart={{.HostConfig.RestartPolicy.Name}}' "$container_id"
+```
+
+Match the ID and image to the owner's record. Check how the service manager or orchestrator handles a stopped container. With `autoRemove=true`, Docker removes the container and its writable layer on exit. Associated anonymous volumes can also be removed. Named volumes and bind mounts have their own lifecycle. Files written outside mounts can be unique even when the mount list is empty.
+
+If inspection fails, the flag is missing, or the reported value is anything other than the Boolean `false`, treat the container as subject to removal. If the plan depends on restarting that same ID, keep it running. A plan that permits replacement needs a verified image and configuration, recovery of the required writable-layer files and mounted data, and a tested way to reconnect consumers. Confirm those with the owner before stopping. A `false` flag still requires the owner's drain and rollback checks, including whether a controller can replace the container.
+
+[Docker container lifecycle and volume cleanup](https://docs.docker.com/reference/cli/docker/container/run/)
 
 ## Fast, bounded retirement batches
 

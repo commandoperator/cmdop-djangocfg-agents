@@ -299,6 +299,7 @@ def snapshot(roots: list[str], builders: list[str], *,
             "Docker build cache records may share layers; sum is not guaranteed reclaimable bytes.",
             "Docker socket grants root-equivalent access; never expose it to app containers.",
             "No exact image/container/volume/mount deletion eligibility is computed.",
+            "Container state counts omit AutoRemove and controller behavior. Before a reversible stop, inspect the exact container as described in build-host.md.",
             "Expensive docker system df is intentionally NOT called in scheduled mode.",
         ],
     }

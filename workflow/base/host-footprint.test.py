@@ -43,6 +43,11 @@ class FootprintTests(unittest.TestCase):
             self.assertFalse(result["deletion_authorized"])
         self.assertEqual(h.retention_classification("git_source", facts)["classification"],
                          "git_source_lifecycle")
+        for auto_remove in (True, False, None):
+            with self.subTest(auto_remove=auto_remove):
+                result = h.retention_classification("container", {**facts, "auto_remove": auto_remove})
+                self.assertEqual(result["classification"], "hold")
+                self.assertFalse(result["deletion_authorized"])
         self.assertEqual(h.retention_classification("database", facts)["classification"], "hold")
         self.assertEqual(h.retention_classification("generated_path", {})["classification"], "hold")
 
