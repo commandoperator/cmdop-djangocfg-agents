@@ -38,6 +38,8 @@ numbered ideas, so the pick happens where the build will be compared. A
 product without a Design panel adds `@storybook/addon-designs` and maps each
 page story to its references.
 
+When a selected reference has been revised, link the [comparison and its decisions](generate-first.md#revise-a-selected-reference) to the editable wireframe and the specific story, state or component that implements each retained detail. Reuse the same task when comparing the implemented story with the chosen revision.
+
 ## The done gate
 
 A page row closes only when:

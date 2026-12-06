@@ -1,5 +1,5 @@
 {
-  "version": "3.4.135",
+  "version": "3.4.136",
   "django_cfg": "2.4.180",
   "framework_releases": [
     "npm-v0.1.70",
@@ -124,11 +124,11 @@
     "base/design/discover.md": "f032c9c4babbfecda3340ba367b4eb51858b872fb0c5a801294659b17ee1a663",
     "base/design/discovery/capture.example.json": "df9127ecf3ce4d7eae4c1c8b85ed472244b98b3defe06af59928628d0fc4c39c",
     "base/design/discovery/capture.mjs": "fa7c4546deb441240f6b4437826fc4e91ce2c83c6f69f05498a1700a3b6e2635",
-    "base/design/generate-first.md": "b12a750e9518dad9191d43eb3cc6a58133cc92f94877fae185635f975198df38",
+    "base/design/generate-first.md": "2fb0677cf88445fbdbd2b2d06d8c38b0238c1e861eb4b73667f53a8004ddda81",
     "base/design/layout.md": "5c8c7ce641a5e31e84e4c3481096e302141f7356d442fe8394e610ea6c14f519",
     "base/design/prompt-template.md": "d2c3022dad0b0716eca0f3582069766c5cfa1e838cb45d3dc24fb139b05f16cd",
     "base/design/reviews.md": "5f16bb134f24497f6a9d92b43244d54856c2340e16b2267a3768032239077eaa",
-    "base/design/to-storybook.md": "a04490f9d19b39a07aa90f68fb3f3279bb5a97914bce7ec65fadeb3cf5875ac4",
+    "base/design/to-storybook.md": "7ce04a9b0af7684a464ba5ed382f76631a086b7f862245c4491addba30753135",
     "base/design/wireframe-to-render.md": "cff55e3fa38334254d5b3b333c3486d94a39f6fd30be60286c1055cff98b7145",
     "base/design/wireframes/frames.example.json": "914f8b81ac64647e12f44aeb152cdf99f19ff29237a2547cd073c0f46c0282f4",
     "base/design/wireframes/frames.mjs": "a858c20e981648df42d2ac4db3af0aaff9f5411def1017468206b36e83681c5a",

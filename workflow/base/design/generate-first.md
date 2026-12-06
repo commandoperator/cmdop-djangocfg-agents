@@ -123,6 +123,14 @@ A result that is close is improved by editing it, not by a new generation: pass 
 and say what must stay. Use refine or edit for defects only; when the result drifts, restate the critical
 constraints. Count the attempts per direction: at most two (the first generation and one edit or refine), then make the pick below.
 
+## Revise a selected reference
+
+After choosing a direction, an optional edit can answer a remaining design question. Attach the actual selected image to ChatGPT ImageGen. In your own words, name the improvement you want, what works in the chosen design, and the product behaviour the revision must preserve. Leave room for the model to change the composition.
+
+Save both original images, identify their revisions and keep the brief. Show them side by side at a readable scale and walk through the same task in both. Record what the reviewer would keep, reject or try again, and why. At any approval point assigned to the owner, record the owner's choice of the exact revision. Repeat with the selected image when a new question warrants another comparison. When the task is clear, continue to the editable wireframe.
+
+For example, a booking screen may show both the selected date and nearby availability. Ask a reviewer to identify the date they would actually reserve in each version. If clearer labels help them complete the task, record those labels and their grouping in the editable wireframe, then link that decision to the date-selected Storybook state. Keep unresolved alternatives in the design record.
+
 ## Pacing
 
 A sheet costs one picture per family; three separate directions cost three. Plan the key families first and spread the rest over
