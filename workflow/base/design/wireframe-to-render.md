@@ -21,11 +21,9 @@ So a wireframe drawn before any design never goes as an image. The words never a
    hero`, `B2 quote table`, `B3 proof band`. In `frames.mjs` a band's `label`
    is its chip, so start each label with the id. Hand-drawn SVGs use the same
    chip. Every prompt for that page uses the same names.
-2. **Export a PNG** of one viewport at the frame's real width (1440 or 390),
-   on the build host, in the dev image:
-   `node design/wireframes/render.mjs <svg dir> <png dir>`, run from the
-   Storybook app. Image models take raster files, not SVG. Keep the PNG out of
-   Git; it is regenerated from the SVG.
+2. **Export the whole wireframe as a PNG** at its intended viewport width (1440 or 390).
+   Follow the [wireframe export recipe](../custom-template/design/wireframes/README.md) in the build host's dev image.
+   Run the renderer from the project's existing Storybook app so it can load Playwright. Keep the generated PNG out of Git.
 3. **Write the prompt** in this order:
    1. Role and verb: "You are a senior product designer. Redesign this screen
       to final quality. Image 1 is only the content and priority map, not the
@@ -50,8 +48,9 @@ So a wireframe drawn before any design never goes as an image. The words never a
    the review score. A missing block is fixed by a sharper line for that
    block.
 
-Status: the two-image render (wireframe from a pick, plus the pick) has no
-measured result yet. The first project to run it records the outcome here.
+A project trial used these two inputs to produce accepted desktop and phone references for two page families.
+Its records identify the wireframe, the selected concept and the reviewer's decision. Record the outcome for each
+new family in its own [acceptance record](reviews.md#acceptance-record).
 
 ## Pacing and provenance
 

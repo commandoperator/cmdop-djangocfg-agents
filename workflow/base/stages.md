@@ -25,12 +25,14 @@ work inside a stage; this page is the order between them.
 
 | # | Stage | Environment (one per project) | Exit: what is green before the next stage |
 |---|---|---|---|
-| 0 | Design | references in the repository ([design flow](design/README.md)) | accepted wireframes and visual concepts for every state the task touches |
+| 0 | Design | references in the repository ([design flow](design/README.md)) | accepted references cover every state the task touches. For a new direction, select the high-fidelity concept and distill the guide before drawing and accepting SVG wireframes and reviewing the final renders |
 | 1 | Story | the project's sole canonical Storybook, from committed main on the build host, one private CMDOP preview ([Storybook first](storybook-first.md), [previews](build-host.md)) | compared with the reference; both themes; widths 390 and 1440; axe on the touched stories |
 | 2 | Integration | the project's dev stack on the build host (API + frontend dev servers, seeded test data), one private preview | fixtures swapped for generated hooks without changing the component; gates once per batch; framework versions current ([framework updates](framework-updates.md)) |
 | 3 | Release candidate | the production build of one commit of `main`, on isolated data: `new.<domain>` for a new site or a redesign ([site replacement](site-replacement.md)), the project's staging host otherwise | the owner or the reviewing agent looked at it; search checks; redirect map on the new paths |
 | 4 | Production | the live domain, by the project's release procedure; the previous build kept for rollback | post-cutover checks of the project; monitors green |
 | 5 | After | — | a week of monitoring; the task's lab bulk trimmed; old builds removed (below) |
+
+The numbered steps in the [design flow](design/README.md#stages) describe work inside Design up to its handoff. The handoff takes the accepted references into delivery Stage 1, Story.
 
 A small change skips the stages it does not touch (a backend fix has no stage 1); it never skips an exit it does
 touch. Stage 3 for an ordinary release of an existing site is the project's staging host, or none when the project

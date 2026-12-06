@@ -21,9 +21,7 @@ confusing layout is always corrected; small generated-text errors may wait for
 implementation. Structural wireframes are judged on usability, coverage and
 coherence, not decoration.
 
-Scoring starts at stage 6. A stage 2 idea-round screen is not scored: the
-owner picks, and the pick is recorded with the owner's words and the ideas
-taken apart ([generate first](generate-first.md#pick-and-take-apart-stage-3)).
+The 9/10 acceptance gate starts at design milestone 6. If the owner requests editorial ratings for earlier directions, record the reviewer, criteria and tradeoffs for each version. The owner or their explicitly named delegate then records the selection and the ideas to carry forward. Follow the [selection record](generate-first.md#pick-and-take-apart-stage-3).
 
 ## Acceptance record
 

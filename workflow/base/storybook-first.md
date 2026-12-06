@@ -65,7 +65,11 @@ Chromium merely to reduce image size.
 
 ## Story-first development
 
-A product's UI is developed in Storybook before it is wired to live data:
+For a new visual direction, begin in [delivery Stage 0, Design](design/README.md#stages). Generate high-fidelity screens from the researched brief and record the selected direction.
+Derive the guide and SVG wireframes from that pick. Build the story against the accepted final reference.
+If the task already has an accepted visual reference for the affected states, use it directly.
+
+Develop the UI in Storybook before wiring it to live data:
 
 - Every page and component has stories for its states (loading, empty, error,
   long content, each role), on typed fixtures behind host seams. The live page

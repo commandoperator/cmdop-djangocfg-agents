@@ -31,8 +31,7 @@ Strings left out are written by the model, so every one that matters is given.
 
 ## An idea-round screen (one direction alone)
 
-For a family judged at full width, or when the sheet failed twice: three per page family, one per named direction
-([generate first](generate-first.md#three-named-directions-per-page-family)).
+Use one picture per direction when the decision needs a [complete screen or task](generate-first.md#choosing-a-complete-screen-or-task). For a whole homepage, ask for every agreed section through the footer in one legible composition. Give every direction the same content and task.
 
 ```text
 Direction <A|B|C>, <name>: <the one axis it changes, as intent>.
@@ -46,7 +45,7 @@ paper, one ink accent">.
 
 It must show: <required elements, by meaning>. These read exactly:
 "<string 1>", "<string 2>", "<string 3>". Use these words only: invent the
-layout, not claims, numbers or history. Everything else exists off-screen;
+layout, not claims, numbers or history. For a single viewport, other content can sit off-screen;
 composition, grouping and emphasis are yours.
 
 Rules: exactly one primary action ("<its label>"); colour means state, status is
@@ -62,8 +61,7 @@ The whole application, for context (keep the shell consistent with it):
 
 Why each line is there:
 
-- **The direction first.** Three directions named before generating are what
-  makes the results differ; one direction per screen converged (2026-12-01).
+- **The direction first.** In the 2026-12-01 trial, naming the structural difference for each separate screen helped the alternatives diverge.
 - **Screen first, brief last.** The image tool may refuse a prompt whose
   start matches a recent one, and every prompt shares the brief.
 - **"Shipped".** Describing the product as existing gives a product; concept

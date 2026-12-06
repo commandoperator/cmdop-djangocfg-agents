@@ -12,8 +12,8 @@ Backward design: generate first, pick and take apart, then structure, then rende
 | # | Stage | Lands in |
 |---|---|---|
 | 1 | Discover | [discovery/](discovery/README.md): **first** `product-model.md` and `competitors.md` (business logic and competitor interfaces, then the skeleton), then `route-inventory.md`, `as-is.md` (brownfield), `captures/<date>/`; then [brief.md](brief.md) |
-| 2 | Generate | [explorations/](explorations/README.md)`<date>-<family>/`: three named directions, prompts as sent |
-| 3 | Pick and take apart | [assets.md](assets.md) "Picks": the owner's words and the numbered ideas |
+| 2 | Generate | [explorations/](explorations/README.md)`<date>-<family>/`: the agreed directions (three by default) and the prompts as sent |
+| 3 | Pick and take apart | [assets.md](assets.md) "Picks": who chose the reference, their reasons, any feedback from the owner and the numbered ideas |
 | 4 | Distill | [guides/](guides/README.md): identity, navigation, responsive, components, art direction |
 | 5 | Structure | [wireframes/](wireframes/README.md) `l1-global-shell/` → `l2-contextual-shells/` → `l3-page-families/` → `l4-atlas/`; [specs/](specs/README.md)`<family>.md` from `family-template.md`, `route-coverage.md` |
 | 6–7 | Render, accept | [visual/](visual/README.md) `family--composition--state.png`; the acceptance record in `assets.md` and the family spec |

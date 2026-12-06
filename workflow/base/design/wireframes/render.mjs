@@ -4,7 +4,7 @@
 //   node render.mjs <svg dir> <png dir>
 //
 // playwright is found from the current directory first: run it from the Storybook app
-// (`cd apps/storybook && node ../../@workflow/base/design/wireframes/render.mjs …`), as storybook/pair.mjs.
+// using the renderer and SVG/PNG directories resolved from the project root (see the wireframes template).
 // The PNGs are review evidence, not sources: keep them out of Git; the SVGs and their generator are the sources.
 import { mkdir, readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';

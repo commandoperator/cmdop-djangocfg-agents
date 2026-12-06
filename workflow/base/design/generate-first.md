@@ -25,14 +25,14 @@ the product's design folder as `brief.md`:
 - the style requirements: palette, type, density, where colour is allowed, what never appears;
 - the bar: the award references and the quality taken from each.
 
-Every prompt carries the brief, whole, after the direction and the screen ("Direction B, …. Now this screen: …" first, then "The whole
+Each idea-round screen prompt carries the whole app brief after the direction and the screen ("Direction B, …. Now this screen: …" first, then "The whole
 application, for context"), so the model sees the whole product, keeps the shell consistent and decides how the page
 fits it. The screen goes first because the image tool may refuse prompts that begin the same way as a recent one. The brief changes only when the product does.
 
 ## Three named directions per page family
 
-Divergence is designed, not hoped for (owner, 2026-12-01: one direction per screen converged; the model was given too
-little freedom). Before generating, name **three directions** for the family, each differing on purpose on one axis:
+Use three distinct compositions per key page family by default. Record the scope and count if the project owner chooses a different comparison. The model normally chooses the structures and labels them A, B and C.
+When the brief calls for a particular comparison, name the alternatives before generating. These axes describe what can differ.
 
 | Axis | What changes |
 |---|---|
@@ -70,10 +70,16 @@ So:
   stage 5, as they already are; the render (stage 6) brings the picked column back at full size.
 - **Give every string that must survive**, the lead included: where the brief leaves a gap, the model writes copy.
   The truth check of the pick reads the sheet as closely as a single screen.
-- **Three separate pictures** (one call per direction, the template's single-screen form) only when the family is
-  judged by density at full width (a dense desktop instrument), or when the sheet failed twice.
-- A sheet is not edited column by column: take the picked column to the wireframe; when one direction needs a
-  closer look, generate it alone.
+- **Three separate pictures** (one per direction) when the decision requires a legible full composition, when desktop density matters, or after two unsuccessful sheet attempts. Choose the format before generating when the review requires it.
+- If one direction needs a closer look, generate it alone. Record the pick and its useful ideas, distill the guide, then draw the wireframe.
+
+## Choosing a complete screen or task
+
+Choose the surface that lets the reviewer make the actual decision. For a new public homepage whose section order, discovery and contact path are in question, generate each direction as a separate, readable page from header and navigation through the final section and footer. Give A, B and C the same audience, brand, required content, language and primary task. Vary structure and emphasis. Inspect each at readable width and compare the first viewport as well as the complete scroll. A contact sheet can index the originals.
+
+For a dashboard, compare the working view and the state in which the operator must decide. For a native app or a focused transaction, compare the relevant screen or short sequence through its outcome. An accepted reference that still covers the task can go directly to the handoff.
+
+Label each candidate with a file or revision. Record concrete tradeoffs and any requested editorial ratings beside the options. Record the chooser's decision separately. If the project's brief reserves final approval for the owner, record their approval of the identified wide and phone renders before building the story or page.
 
 ## The prompt: constrain what, free how
 
@@ -107,32 +113,31 @@ for each line: [prompt template](prompt-template.md). In this order:
 6. **Craft rules**, the same in every prompt: hierarchy through spacing and type before cards, borders or shadows; no
    cards inside cards; one primary action; at most two fonts; body 14–16 px for the web (13–14 for a dense desktop
    instrument).
-7. **Images by numbered role**: "image 1 = layout map", "image 2 = style to take: its qualities, not its colours or
-   content". References in this order (owner, 2026-12-02): first the **best competitor screen** of this page family
-   from the stage 1 study ([discover](discover.md)), named for the qualities to take ("how it groups the filters",
-   "where the primary action sits"); then, secondary, an **award** reference for the craft bar. At most two images in
-   this round. Never ask for a copy of another product's identity, layout or text.
+7. **Give each reference a numbered role.** Image 1 is the best competitor screen for this page family from
+   [discovery](discover.md). Name the qualities to take, such as how it groups filters or makes the primary action visible.
+   Image 2 is an award reference for the quality of execution. Use at most two images in this round. Never ask for a copy of another product's identity, layout or text.
 
 ## Iterate by edit
 
 A result that is close is improved by editing it, not by a new generation: pass the picture back with **one** change
 and say what must stay. Use refine or edit for defects only; when the result drifts, restate the critical
-constraints. Count the attempts per direction: at most two (the first generation and one edit or refine), then the
-owner chooses.
+constraints. Count the attempts per direction: at most two (the first generation and one edit or refine), then make the pick below.
 
 ## Pacing
 
 A sheet costs one picture per family; three separate directions cost three. Plan the key families first and spread the rest over
 days, inside the image account's limits (all sessions on one account share them; the custom layer names the
-numbers). One screen at a time; no variants "to compare" beyond the three directions.
+numbers). Work on one screen at a time and keep to the agreed directions.
 
 ## Pick and take apart (stage 3)
 
-The owner looks at the three directions side by side (the sheet already is) with the current product and picks: a whole screen, or parts
-of different directions. For each pick, write in the asset register ([layout](layout.md)):
+The owner picks a whole screen or parts of several directions. The owner may explicitly delegate that choice to a reviewer.
+The person choosing compares the candidates side by side and with the current product where one exists.
+For each pick, write in the [asset register](layout.md):
 
 - the file, its prompt, inputs (attached images) and attempt number;
-- the owner's words;
+- who made the choice, what they chose and why. Preserve the owner's words when supplied.
+  For a delegated pick, record the delegation and identify any direct owner approval separately.
 - **the ideas taken apart**, numbered, each with the direction it came from: what the screen shows that goes forward ("1. the hero's anchor is the big
   '2 of 3'; 2. each resource is a thin inline meter, not a table cell; 3. sidebar rows carry the computer's state").
   An idea that is not on the list does not reach the wireframe. A generated picture never establishes routes,

@@ -12,9 +12,9 @@ explorations/<YYYY-MM-DD>-<family>/
 
 - Composition is `wide`, `mobile` or `tall` (the whole page top to bottom, 2:3). Direction is a letter and a word:
   `a-instrument`, `b-timeline`, `c-award`.
-- Three named directions per key family, at most two attempts each (the generation and one edit). Every picture
+- Record the scope the owner chose. The default is three directions per key family, with at most two attempts each (the generation and one edit). Every picture
   stays with its prompt and inputs; a picture is never edited by hand.
-- Not scored. The owner picks; the pick and the numbered ideas taken apart go to `../assets.md` ("Picks").
+- Record any editorial comparison requested by the owner. Put the chosen files, actual chooser and numbered ideas in `../assets.md` ("Picks"). Follow `@workflow/base/design/generate-first.md` for the format and the selection record.
 - Pictures are committed with the README and the prompts (base `design/layout.md`, "Pictures live in Git").
 
 Round README, copy and fill:
