@@ -1,6 +1,6 @@
 {
-  "version": "3.4.100",
-  "django_cfg": "2.4.166",
+  "version": "3.4.101",
+  "django_cfg": "2.4.167",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -41,7 +41,8 @@
     "pypi-v2.4.163",
     "pypi-v2.4.164",
     "pypi-v2.4.165",
-    "pypi-v2.4.166"
+    "pypi-v2.4.166",
+    "pypi-v2.4.167"
   ],
   "files": {
     "base/README.md": "107e8b08094e579f17d0b68ae15b6c323832be5e2108bde32ae33f9e52dda627",
@@ -130,7 +131,7 @@
     "base/lane-audit.test.py": "75842b758686a2bfac355e545b6f13153d9f7d1dd0fb677ef05be9cc67774ca9",
     "base/multi-agent-lanes.md": "94d93b71352b23b819fce7bbbe999db8a85430cbf264796f9c3974f74e6c271b",
     "base/new-project.md": "8f4d0ff6ae73999e1d28f391a4e39d346cdabcd0404c735f5cb19cdd9e63cfd1",
-    "base/notion.md": "124ed279c02c7da41c5c94ba874d3c236b1d8228fa4b512e8fbcfd3d1d7456fe",
+    "base/notion.md": "2f054f819236a948181cd19e648ec7956bbaafec19f0e35f931d31e56f045731",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",
     "base/plans-and-journal.md": "3cf703131ba72169ee00ecfc56a89dca6a4d207a667a68b7ccd33984c7dc1442",
     "base/practice.mjs": "843cf1ecd1fd8ecd53b6f9e2fc35bee791a3d4acbf1c3c163fd8a321fbb916c9",
@@ -162,7 +163,7 @@
     "rules/django/djangocfg/capability-map.md": "33a32320c69dbd49196578d233952c0b88fa2fb7df4bfa4e9eea49e48645631b",
     "rules/django/djangocfg/realtime.md": "95c5723a24837966bb8ee45412c1df8a8a874f843656a75ad728b7b70d9f9c71",
     "rules/django/djangocfg/working-with-the-framework.md": "1f5e63ed163487cd32ee041975811ba252217bd514f58d95ba56eb079da68a4f",
-    "rules/django/general/README.md": "905151760d8feaa58a975bd76c321ec8a35d8c172e7c746a0b9e65f437e8abf4",
+    "rules/django/general/README.md": "3bb8e9fc08297f2cc129a2b643f72632be3ab6a6e3c454d24ff68d10a7e1d77f",
     "rules/django/general/agent-ready-development.md": "6867e11bd9b83fb1f55d2d7fe6c2df1fd6411d1bfa2e3c2dc466a98ac0be1ff1",
     "rules/django/general/api-contracts-and-codegen.md": "3e7f477f5f853b8766e66665759c7aed6e2c08ff59c8df2168e9a3f0095b9998",
     "rules/django/general/architecture-and-ownership.md": "b9e9d53c875421197ada6351736e47a9567084dbe556a1a1d7b52af2fa8c904d",
@@ -192,7 +193,7 @@
     "rules/frontend/djangocfg/ui-core-hooks.md": "74cf03281bc99b94a8a3510b5d89b57f5ff1225d161c0601a3272ff351e0b6db",
     "rules/frontend/djangocfg/ui-core-styling.md": "c803c7b2fdea5e4ab1e296f123932399aac4d3b18cda2b5e7556dcb3ff196c68",
     "rules/frontend/djangocfg/widgets.md": "d11e96dfc56b14de0d30b80d7ce80a172f5f65f635b29af7cfcabfcbe9d4c13f",
-    "rules/frontend/general/README.md": "c6df04bdbbbc90effbf6ef624437f3091997a807924ab95befe2eb0b0de4a8a1",
+    "rules/frontend/general/README.md": "a071852a4adbefbeca0023f1b1692fd2c957ec30d0b139836cc6b4a7f6a3920a",
     "rules/frontend/general/accessibility-content-and-i18n.md": "daa7e03c19dfecef2ceb204064979e52d9daa9e1466ad655da9b908057b318fa",
     "rules/frontend/general/agent-ready-development.md": "b5e4f7a9ecd95e5c2abc019f7ff1ce1bacf600119ca4e2593c87bf79912df654",
     "rules/frontend/general/architecture-and-ownership.md": "b060d4cbb17df7f5a61a10f9f13cb5dc1abd92df8c2d8dc860a485bb108ba8c8",

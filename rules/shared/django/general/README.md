@@ -12,9 +12,14 @@ Rules that hold in **any** Django service, not only this one. A page here must
 survive being read in a codebase that shares none of this one's apps,
 dependencies, or domain.
 
-**Nothing in this directory is copied anywhere.** There is no sibling Python
-repository keeping a `@rules` tree, so there is no sync and no drift gate — see
-`@rules/AGENTS.md`.
+Django-CFG maintains this standard and publishes the shared copy in
+[Practice](https://github.com/commandoperator/cmdop-djangocfg-agents).
+Subscribed projects pin a release in `@agents` and record it in
+`@workflow/practice.lock`. Run `make practice-update` to update the pinned
+release and the projected `@rules/shared` directory. Run
+`make practice-check` to verify the tag, lock, generated index and shared
+files. Keep project-specific rules in the sibling `@rules/custom` directory
+and project workflows in `@workflow/custom`.
 
 ## Read by task
 

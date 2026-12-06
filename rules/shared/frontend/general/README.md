@@ -12,13 +12,14 @@ Rules that hold in **every** frontend of this organisation, whatever the
 framework. They are copied byte-for-byte between repositories, so a page here
 must survive being read in a codebase that shares none of your dependencies.
 
-**This directory has one source.** It is authored in the console frontend and
-copied into every other frontend by a sync script; the repository profile names
-the script and the source path. Edit the source; never patch a copy. A gate
-compares them, because a copy that drifts is worse than a second file — it looks
-authoritative and is quietly wrong. Nothing runs that gate on a schedule: it
-fails when a person runs it, so a patched copy survives until the next manual
-pass.
+Django-CFG maintains this standard and publishes the shared copy in
+[Practice](https://github.com/commandoperator/cmdop-djangocfg-agents).
+Subscribed projects pin a release in `@agents` and record it in
+`@workflow/practice.lock`. Run `make practice-update` to update the pinned
+release and the projected `@rules/shared` directory. Run
+`make practice-check` to verify the tag, lock, generated index and shared
+files. Keep project-specific rules in the sibling `@rules/custom` directory
+and project workflows in `@workflow/custom`.
 
 ## Read by task
 
