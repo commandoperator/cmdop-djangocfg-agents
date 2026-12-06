@@ -1,5 +1,5 @@
 {
-  "version": "3.4.127",
+  "version": "3.4.128",
   "django_cfg": "2.4.179",
   "framework_releases": [
     "npm-v0.1.70",
@@ -17,6 +17,7 @@
     "npm-v2.1.688",
     "npm-v2.1.689",
     "npm-v2.1.690",
+    "npm-v2.1.691",
     "pypi-v2.4.141",
     "pypi-v2.4.142",
     "pypi-v2.4.143",
