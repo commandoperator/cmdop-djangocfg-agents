@@ -1,9 +1,9 @@
 ---
 title: Framework updates and change requests
 status: current
-version: "1.5"
+version: "1.6"
 audience: django, frontend, agents, maintainers
-last_reviewed: 2026-12-05
+last_reviewed: 2026-12-06
 ---
 
 # Framework updates and change requests
@@ -64,6 +64,8 @@ pending verification, never a reason to publish the same version again:
   pointer, copied rules, index and lock; it never changes dependencies.
 - **Checked:** `practice.mjs check` fails when the submodule is not on the
   release tag, has local changes, or a copied rule was edited.
+
+For every Practice release, the maintainer [reviews the public repository map](cmdop-public-repositories.md#review-the-map-on-every-practice-update). On each tagged update, a receiving project checks the map changes against its own dependencies and verifies any migration it takes.
 
 | Considered | Why not, or what changed |
 |---|---|

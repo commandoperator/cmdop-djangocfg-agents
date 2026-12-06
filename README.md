@@ -19,7 +19,8 @@ every practice release. Agents start at [AGENTS.md](AGENTS.md).
 3. In the project's Makefile: set `PRACTICE_KIND`, then `-include @workflow/base/custom-template/Makefile.practice`.
 4. `make practice-update` moves the submodule to the newest release tag, links `@workflow/base` into it, copies each
    kind's shared rules, and writes `@workflow/practice.lock` and the generated `@workflow/INDEX.md`.
-   Verify the installation with `make practice-check`. For existing installations using an older updater, follow
+   [Compare the public repository map across the two tags](workflow/base/cmdop-public-repositories.md#review-the-map-on-every-practice-update)
+   and check affected dependencies. Verify the installation with `make practice-check`. For existing installations using an older updater, follow
    the [one-time upgrade procedure](workflow/base/custom-template/README.md#updating-practice).
 5. For a new project, follow [Starting a project](workflow/base/new-project.md) to fill
    `@workflow/custom/`, create the board and first plan, and verify a fresh reader can

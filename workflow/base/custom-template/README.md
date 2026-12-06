@@ -54,6 +54,8 @@ file too.
 
 ## Updating Practice
 
+On each update, [compare the public repository map across the two Practice tags](../cmdop-public-repositories.md#review-the-map-on-every-practice-update) and check any changed paths or pins your project uses.
+
 For a linked installation, the default update chooses the highest stable
 `vX.Y.Z` tag advertised by the installed submodule's origin. An explicit
 `PRACTICE_REF=vX.Y.Z` selects the named tag. After reverting a committed
