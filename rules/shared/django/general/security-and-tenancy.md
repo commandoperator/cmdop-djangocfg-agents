@@ -60,6 +60,38 @@ message naming an internal service is not.
   that where this is the policy, rotating a key means reissuing it at the
   provider, not merely editing the file. The decision for this service is in
   `@rules/custom/README.md`.
+- **Where a credential may be, whatever the storage decision.** The
+  project's storage decision (private Git, host-only file) does not change
+  the boundaries below. Check each one separately; passing one proves
+  nothing about the next:
+  1. *Build context.* The Dockerfile-specific ignore file (or the generated
+     context export) excludes every dotenv and secret file: `**/.env`,
+     `**/.env.*`, `**/*.secrets`, keys. Prove it on the real context, not by
+     reading the ignore file: list the exported context and fail on a match.
+  2. *Image layers.* No credential file in any layer of the built image.
+     Check the image itself (for example `docker run --rm --entrypoint sh
+     <image> -c 'find / -name ".env*"'` plus a synthetic sentinel value
+     planted for the test), not the Dockerfile. `COPY django/ .` of a tree
+     that holds a tracked `.env.prod` puts it in the image.
+  3. *Frontend, Storybook, generated exports.* No credential in a browser
+     bundle, a story, a static export or a generated client; no `NEXT_PUBLIC_*`
+     or build argument carrying one.
+  4. *Runtime injection.* Values reach only the service that needs them
+     (Compose `env_file`/`environment` on the Django API and its workers that
+     use the provider), never Next.js, Storybook or unrelated services. A
+     whole-source bind mount (`../django:/app`) exposes every tracked env file
+     to the container: prefer mounting the code without the environment
+     folder, or record why not.
+  5. *Files on the host.* Secret files are `0600` and owned by the service
+     user; a `0644`/`0664` env file is a finding.
+- **Fail closed.** A missing or invalid credential stops the feature that
+  needs it with a clear error naming the variable, never a silent fallback
+  or a default key. Tests use synthetic sentinel values only.
+- **Receipt without values.** An adoption or audit receipt names paths,
+  file modes, variable names, services and image IDs, never a value.
+- **Changing the storage itself** (moving values out of Git, rewriting
+  history, rotating) is an owner decision with a staged replacement and
+  validated consumers; it is not part of this check and never done in bulk.
 - **Redact before logging**: authorization headers, API keys, webhook
   signatures, payment secrets, and sensitive provider payloads.
 - When comparing two credentials that should match, log a **length and a

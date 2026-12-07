@@ -63,6 +63,9 @@ per agent. Browser review alone is not a substitute for the automated
 tests or axe gate. Keep required browser coverage; do not remove
 Chromium merely to reduce image size.
 
+Interactive review versus browser automation, and the one-runner rule:
+[build-host.md](build-host.md#how-an-agent-looks-at-what-is-being-built).
+
 ## Story-first development
 
 For a new visual direction, begin in [delivery Stage 0, Design](design/README.md#stages). Generate high-fidelity screens from the researched brief and record the selected direction.

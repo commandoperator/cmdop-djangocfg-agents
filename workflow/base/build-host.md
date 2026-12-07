@@ -65,6 +65,37 @@ laptop that stays free.
   and wait for the story's own ready signal. Reuse the pinned browser runner
   in the one workbench; no resident Chromium service or duplicate Storybook.
   Release browser processes on success, failure and cancellation.
+- **Interactive review never uses Playwright.** Looking at a page, clicking
+  around, checking a layout or a theme is done in the agent's own browser
+  through the private preview. A Playwright or Puppeteer script, a host
+  Chromium or a screenshot loop is not a substitute for that look, and is
+  not started for it.
+- **Browser automation only for an explicit automated need**: browser-mode
+  story plays, axe or other browser assertions, deterministic reference
+  pairs and screenshots, responsive or end-to-end regressions. The stage plan
+  names the need and the runner (`Browser automation:` row of the project's
+  [stage table](custom-template/stages.md)): the workbench's pinned runner,
+  or `none` with the reason. A remote interactive review does not waive a
+  required automated gate, and an automated gate does not replace the look.
+- **One runner.** Reuse the pinned Playwright Chromium in the one canonical
+  workbench. A separate runner is allowed only when that one cannot do the
+  job: one-shot (`docker run --rm`), pinned by version and digest, bounded
+  CPU, memory and time, scoped read-only mounts, removed in the same task.
+  Never a persistent browser service, and never a per-agent or per-lane
+  Playwright container.
+- **Keep the pinned Chromium** in the canonical Storybook dev image while
+  test-run and the required browser gates depend on it. A split image is
+  acceptable only if it keeps one workbench and adds no second resident
+  browser.
+- **No preview, no bypass.** When the agent's own preview is unavailable
+  (the platform lacks `preview_open`, or the owner has not granted it),
+  ask the owner to review or use an already approved runner for the
+  automated part. Never get around the grant with raw CDP, a new browser
+  profile, a copied cookie or a public route.
+- **Acceptance check** for a task with a UI change: the plan records the
+  preview opened for review (name, commit, who looked), plus the automated
+  gates and their runner, or `none` with the reason. Process listing after
+  the task shows no leftover browser or runner container from it.
 - The owner chooses which machines a connected agent may reach; a machine
   left out is out of reach for its previews too.
 

@@ -75,6 +75,16 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
 7. **Before a heavy build**, the build host's storage preflight; the project's custom layer names the command and the
    free-space floor ([concurrency](concurrency.md)).
 
+8. **A gate after a container recreate waits for routing.** Behind the shared Traefik, the Docker
+   provider publishes a router only after the container is healthy and its refresh delay passes; until
+   then the edge answers its own `404 page not found` (text/plain) for every path. A release or
+   activation gate therefore **polls** with a deadline (about 60-90 s): it retries only on that edge
+   signature, a 502/503/504 or a connection error, fails fast on any answer from the application
+   itself, and needs several consecutive passes. A single probe seconds after `healthy` is not a gate,
+   and an automatic rollback on such a probe is a false failure. Record the samples in the receipt.
+   (GitPromo Stage 3, 2026-12-06: a one-shot probe ~3 s after healthy saw the edge 404 and rolled back
+   a good candidate.)
+
 ## Who owns what
 
 Learned on a product redesign (2026-11-30 to 12-03): the product chat, the framework chat and the supervisor each built a
