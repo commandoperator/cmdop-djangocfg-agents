@@ -141,6 +141,34 @@ the handwritten runtime (`@djangocfg/api`). WebSocket, SSE/NDJSON, and other
 protocol adapters remain separate from ordinary REST generation. Python, Go,
 Swift, and FastAPI ORM targets remain valid independent generator backends.
 
+### Orval version, installation and gates
+
+**MUST** pin Orval to the generator's `ORVAL_VERSION` of the django-cfg you have
+installed (`django_cfg/modules/django_generator/openapi/tools/external/orval.py`;
+8.48.0 for 2.4.181 and 2.4.182). Pin it as an exact `devDependency` (`"orval": "8.48.0"`,
+no range) in the frontend workspace that runs `make gen`. Add it through a frozen pnpm lock
+update with a supply-chain check. *Why:* the generator stamps the installed workspace version
+into every generated file, and only the pinned version is tested (`test_orval_snapshot.py`
+fails on a mismatch). Any other version is drift, not a second canon.
+
+**MUST** move the Orval pin only when receiving a django-cfg release that changes
+`ORVAL_VERSION`, in that same receiving commit. Never bump it on its own. Never run
+`npx orval@latest`.
+
+**MUST** treat generation as build-time only:
+- run with `npm_config_verify_deps_before_run=false` and
+  `pnpm_config_verify_deps_before_run=false`;
+- keep `node_modules` read-only and set a time limit;
+- commit the generated tree;
+- gate with `manage.py gen --check` and the frontend `pnpm check`.
+
+**Docker-only consumers** (no host venv) generate in a build-only stage of their own
+Dockerfile or compose profile. The stage uses Node 22.18+ with pnpm, plus the project's locked
+Python dependencies via `uv sync --frozen`. It is used only by `make gen` and never shipped:
+bind-mount the repository read-only except the output directory. **NEVER** add Node to the
+Django runtime image for generation. Django-CFG publishes no shared generator image; until it
+decides on one, each consumer owns its builder stage.
+
 ## What the TypeScript client reads from a view
 
 The generator turns three facts of an operation into flags on the generated

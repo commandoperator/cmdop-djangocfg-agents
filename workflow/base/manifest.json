@@ -1,5 +1,5 @@
 {
-  "version": "3.4.139",
+  "version": "3.4.140",
   "django_cfg": "2.4.182",
   "framework_releases": [
     "npm-v0.1.70",
@@ -188,7 +188,7 @@
     "rules/django/djangocfg/working-with-the-framework.md": "1f5e63ed163487cd32ee041975811ba252217bd514f58d95ba56eb079da68a4f",
     "rules/django/general/README.md": "3bb8e9fc08297f2cc129a2b643f72632be3ab6a6e3c454d24ff68d10a7e1d77f",
     "rules/django/general/agent-ready-development.md": "6867e11bd9b83fb1f55d2d7fe6c2df1fd6411d1bfa2e3c2dc466a98ac0be1ff1",
-    "rules/django/general/api-contracts-and-codegen.md": "3e7f477f5f853b8766e66665759c7aed6e2c08ff59c8df2168e9a3f0095b9998",
+    "rules/django/general/api-contracts-and-codegen.md": "84858f6aab55ee50e96a6c76b24728374b63b402e09a20f707946e2c73da0e16",
     "rules/django/general/architecture-and-ownership.md": "b9e9d53c875421197ada6351736e47a9567084dbe556a1a1d7b52af2fa8c904d",
     "rules/django/general/configs-layer.md": "b7363f8bce2fe109f41eb3d7613b555f2a96f848c9e245b08a3c1c1ec29e2184",
     "rules/django/general/documentation-governance.md": "371f1fb98b90f990c4e1d5be865f732bc262c196506320f5c30ad9d86423ee3d",
