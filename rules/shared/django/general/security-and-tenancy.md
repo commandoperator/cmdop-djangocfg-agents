@@ -84,6 +84,9 @@ message naming an internal service is not.
      folder, or record why not.
   5. *Files on the host.* Secret files are `0600` and owned by the service
      user; a `0644`/`0664` env file is a finding.
+     A `git checkout` or `pull` rewrites tracked env files with the
+     process umask, so a one-off `chmod` does not hold: the project's
+     deploy step sets `0600` after every checkout and checks it.
 - **Fail closed.** A missing or invalid credential stops the feature that
   needs it with a clear error naming the variable, never a silent fallback
   or a default key. Tests use synthetic sentinel values only.

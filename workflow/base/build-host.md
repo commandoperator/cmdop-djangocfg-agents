@@ -83,6 +83,11 @@ laptop that stays free.
   CPU, memory and time, scoped read-only mounts, removed in the same task.
   Never a persistent browser service, and never a per-agent or per-lane
   Playwright container.
+- **Runner network.** A one-shot runner reaches the workbench through its
+  network namespace (`--network container:<storybook>`) or the project
+  network, not `--network host`: on the build host, Docker interface changes
+  abort host-network page loads (`ERR_NETWORK_CHANGED`, 2-3 of 16 loads in
+  CMDOP UI, 2026-12-07). Keep one bounded retry for that error only.
 - **Keep the pinned Chromium** in the canonical Storybook dev image while
   test-run and the required browser gates depend on it. A split image is
   acceptable only if it keeps one workbench and adds no second resident

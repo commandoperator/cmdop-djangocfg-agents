@@ -71,7 +71,9 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    - is trimmed by its owner when the task ends, in the same task: the bulk (`source/`, toolchains, copied
      dependencies) goes, evidence and receipts stay. A folder without a manifest is reported to the owner.
 6. **Builds kept.** Release and preview builds: the current one, the previous one and anything a container mounts.
-   The rest goes when a new one is published.
+   The rest goes when a new one is published. An image is also kept while an **open** plan pins it as its rollback
+   or release candidate. A receipt or a closed plan that only records an image ID as history does not keep the
+   image; the receipt keeps the ID as text. Remove by exact image ID, never by prune, and record the bytes freed.
 7. **Before a heavy build**, the build host's storage preflight; the project's custom layer names the command and the
    free-space floor ([concurrency](concurrency.md)).
 
@@ -84,6 +86,13 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    and an automatic rollback on such a probe is a false failure. Record the samples in the receipt.
    (GitPromo Stage 3, 2026-12-06: a one-shot probe ~3 s after healthy saw the edge 404 and rolled back
    a good candidate.)
+
+9. **A browser gate waits for the page to hydrate before it acts.** After navigation, a release or
+   acceptance journey presses no key and clicks nothing until the page's `load` event (or the app's own
+   hydration marker) has fired; `DOMContentLoaded` is not enough. Over the real edge, script chunks arrive
+   later than on loopback, and an input sent before hydration is lost. (GitPromo Stage 3 attempt 03,
+   2026-12-07: a 390 px menu Enter right after `DOMContentLoaded` opened the menu 0/3 times; after `load`
+   it opened 3/3.)
 
 ## Who owns what
 

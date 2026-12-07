@@ -20,6 +20,7 @@ The order follows the [stages](../stages.md); the search rows follow [site repla
 - [ ] Served at `https://new.<domain>` (or the staging host) by the shared Traefik labels; no nginx in front.
 - [ ] After every recreate, the route gate polled until the router converged (edge 404 retried, app answers fail fast,
   consecutive passes), not one probe right after `healthy` ([stages](../stages.md#rules), rule 8).
+- [ ] Browser journey steps start after `load` or the hydration marker, not after `DOMContentLoaded` ([stages](../stages.md#rules), rule 9).
 - [ ] Isolated data: no production database, no real leads, payments or emails from forms.
 - [ ] `x-robots-tag: noindex` on `new.` from the edge rule; nothing noindex or `Disallow` baked into the build.
 - [ ] `new.` is in no sitemap, no Search Console, no link from the live site; canonical points to itself or is absent.
