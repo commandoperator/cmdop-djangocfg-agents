@@ -1,5 +1,5 @@
 {
-  "version": "3.4.153",
+  "version": "3.4.154",
   "django_cfg": "2.4.185",
   "framework_releases": [
     "npm-v0.1.70",
@@ -72,7 +72,7 @@
     "base/README.md": "8cb5c5fbfc7975b4e83cc17d9d48b971f29a0ed8abb173eff09b29c227371c65",
     "base/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/brief.md": "52b5f1d1d8bc4031abe138f0df1fbcde0364ae7b7f77676e0e6227b807c2435f",
-    "base/build-host.md": "97ede51c0b1b3c6fca9da312ea6a85f95063142bcddf55792457d6f7970bc40c",
+    "base/build-host.md": "4a0ad24e3be36e30a5f28c54e96c26061aea1c4a7fb8220b555e1e27fbcd0a4d",
     "base/cmdop-public-repositories.md": "b89b66c8044100ad376833b1fe5c2815ad6d983bec56ad452d9ebdd8f7cea069",
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
@@ -122,7 +122,7 @@
     "base/custom-template/dev/journal/README.md": "812ab2fd47b09f96d3f7456d9be74cc8359b937a1f8c77d2ea44168a28146467",
     "base/custom-template/dev/workarounds.md": "4eaa43484889f75ae120fbaa7441ed9b5e2b26da1a9751b61ed77557db0ae13d",
     "base/custom-template/release-checklist.md": "c83c3c8a1c1c8c5544b76806b9028f436d6f279a3ced39162195ed3a379fb644",
-    "base/custom-template/stages.md": "38a5052ace3dc64863bdc2a88837fe42799bec090df8fadb2f91783cbb602523",
+    "base/custom-template/stages.md": "065ec70913170cc38b3da4b5db56329d20261fa75251084deaa0795902dbe667",
     "base/data-safety.md": "1f6ba5c31081da60de86599f676e5123aa14f719f81012d3839aeec6a8c06ab1",
     "base/design-guides.md": "b6aa637503c96cef87c12e93bf1b55f1aa5b7291607ec48f6b977f1549ae2457",
     "base/design/README.md": "ca1f59e6c7ea9872e2a7b78b77fb17be84e9f54d0d7043b4fb4bb7f0c77adead",

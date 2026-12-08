@@ -69,7 +69,13 @@ laptop that stays free.
   around, checking a layout or a theme is done in the agent's own browser
   through the private preview. A Playwright or Puppeteer script, a host
   Chromium or a screenshot loop is not a substitute for that look, and is
-  not started for it.
+  not started for it. A screenshot that the agent opens to judge a layout is such a
+  look, whatever the script is called: automated screenshots are allowed only
+  when a machine compares them (reference pairs, regression diffs, a visual
+  matrix with its own assertions) inside a gate named in the
+  `Browser automation:` row. Before any look, the agent tries the ways in
+  above in their order and stops at the first that works; when none works,
+  it follows "No preview, no bypass" and does not fall back to the runner.
 - **Browser automation only for an explicit automated need**: browser-mode
   story plays, axe or other browser assertions, deterministic reference
   pairs and screenshots, responsive or end-to-end regressions. The stage plan
@@ -103,12 +109,16 @@ laptop that stays free.
 - **No preview, no bypass.** When the agent's own preview is unavailable
   (the platform lacks `preview_open`, or the owner has not granted it),
   ask the owner to review or use an already approved runner for the
-  automated part. Never get around the grant with raw CDP, a new browser
+  automated part. The look itself then waits for the owner; it is not done
+  with the runner's screenshots. Never get around the grant with raw CDP, a new browser
   profile, a copied cookie or a public route.
 - **Acceptance check** for a task with a UI change: the plan records the
   preview opened for review (name, commit, who looked), plus the automated
   gates and their runner, or `none` with the reason. Process listing after
-  the task shows no leftover browser or runner container from it.
+  the task shows no leftover browser or runner container from it. The release report says
+  what the page was looked at with (`preview_open`, owner share link, owner
+  browser extension, or `not looked at: <reason>`); a PNG from the runner is
+  not an answer.
 - The owner chooses which machines a connected agent may reach; a machine
   left out is out of reach for its previews too.
 
