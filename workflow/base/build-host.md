@@ -88,6 +88,14 @@ laptop that stays free.
   network, not `--network host`: on the build host, Docker interface changes
   abort host-network page loads (`ERR_NETWORK_CHANGED`, 2-3 of 16 loads in
   CMDOP UI, 2026-12-07). Keep one bounded retry for that error only.
+  When the dev server checks the Host header (Vite `allowedHosts` answers
+  403 for `Host: storybook`), keep the check: the browser opens
+  `http://localhost:<port>` and Chromium gets
+  `--host-resolver-rules="MAP localhost <workbench container IP>"`; read
+  `index.json` through the page, not a Node fetch. A gateway that listens
+  only on host loopback is not a runner target: check it through the
+  private HTTPS edge readback with a temporary grant, and run the browser
+  matrix on the workbench origin (CMDOP UI Try: 1024/1024 loads, 0 retries).
 - **Keep the pinned Chromium** in the canonical Storybook dev image while
   test-run and the required browser gates depend on it. A split image is
   acceptable only if it keeps one workbench and adds no second resident

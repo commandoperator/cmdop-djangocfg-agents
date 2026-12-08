@@ -262,6 +262,13 @@ integrity, changing registry, or globally lowering age protection.
 Source-only work may proceed before eligibility; no dependency activation
 or production admission follows from time alone.
 
+A project test that guards this exception (for example an age-exception
+policy test) reads the admitted exact versions from the reviewed lock and
+its receipt, never from a constant edited by hand for each Core release. A
+hand-edited constant fails every new Core and invites widening it to a
+pattern. (CMDOP Web, Core 2.1.694, 2026-12-07: the first receiver run
+stopped on such a constant.)
+
 ## Evidence of adoption, not a version claim
 
 Record one compact receipt in the existing owning plan, not a parallel

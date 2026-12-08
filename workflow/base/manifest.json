@@ -1,5 +1,5 @@
 {
-  "version": "3.4.145",
+  "version": "3.4.146",
   "django_cfg": "2.4.184",
   "framework_releases": [
     "npm-v0.1.70",
@@ -70,7 +70,7 @@
     "base/README.md": "8cb5c5fbfc7975b4e83cc17d9d48b971f29a0ed8abb173eff09b29c227371c65",
     "base/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/brief.md": "52b5f1d1d8bc4031abe138f0df1fbcde0364ae7b7f77676e0e6227b807c2435f",
-    "base/build-host.md": "bb613e5cd5b894fd51b6be232017b8dbd4da30d8c4bc9a97ceaae2b12af2a6d4",
+    "base/build-host.md": "0b1f14b5fb954b0ab0f7935d9b5c15a5bcc63b8e8f2335cc1eb6d843b9a7838e",
     "base/cmdop-public-repositories.md": "b89b66c8044100ad376833b1fe5c2815ad6d983bec56ad452d9ebdd8f7cea069",
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
@@ -142,7 +142,7 @@
     "base/external-service-usage-alerts.md": "4a0e20e3601d6919cece545f99a884729b512885fa1fda73894eb39836893883",
     "base/framework-images.py": "7f112239496a0f01048290a61cb12b3eb5d718b76724d6ee379a36923e59fd28",
     "base/framework-images.test.py": "3280ebb0fcf13abe1c66163f6a213d59af2020782c4c7e32d5536532eb55eda6",
-    "base/framework-updates.md": "2f3aa8c40f849ef29459a2c1a6315aeed7a63fefb07562250871f6e82edc3569",
+    "base/framework-updates.md": "ae96c90e315dc6af7c38390ed0053f48384b5ecd7ba6c29af08105958fa1e7ee",
     "base/framework.mjs": "461bcd5138c4e870ffa151b32e79da13259dc899f2fabeb64207b67bd30d22e0",
     "base/framework.test.mjs": "726e9c1f3df26f352d41af715f041bd0e2fa4fca619008b13708e418dcb96135",
     "base/githooks/install.sh": "ff3f4b29eeb45ce3e6c2e215285ba1582ad5701b14c3eeaefadbb0e847c3d453",
