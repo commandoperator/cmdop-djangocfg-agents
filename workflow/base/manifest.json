@@ -1,6 +1,6 @@
 {
-  "version": "3.6.10",
-  "django_cfg": "2.4.192",
+  "version": "3.6.11",
+  "django_cfg": "2.4.193",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -76,7 +76,8 @@
     "pypi-v2.4.189",
     "pypi-v2.4.190",
     "pypi-v2.4.191",
-    "pypi-v2.4.192"
+    "pypi-v2.4.192",
+    "pypi-v2.4.193"
   ],
   "files": {
     "base/README.md": "e748e812e072e2f683e7bc49bdf2a101d99989423abe2a2b5b06678f265a3075",
@@ -232,7 +233,7 @@
     "rules/django/djangocfg/assistant.md": "2dca154e3a58350f6ef501089001e31241a419d045cb7ea294a36e62f9d0014c",
     "rules/django/djangocfg/capability-map.md": "50d7788fe4eaf0b62938e328406d70e4cb7a499c1f69e2d04c1460274f05dd3f",
     "rules/django/djangocfg/realtime.md": "95c5723a24837966bb8ee45412c1df8a8a874f843656a75ad728b7b70d9f9c71",
-    "rules/django/djangocfg/working-with-the-framework.md": "b4b091c4f38090e360b7146086960095a83182085473bbd9bc0ed702ffebdded",
+    "rules/django/djangocfg/working-with-the-framework.md": "74e52515e82fa35cfbd039c1397d707056d46d499f88ac0289af5252f60a28b2",
     "rules/django/general/README.md": "3bb8e9fc08297f2cc129a2b643f72632be3ab6a6e3c454d24ff68d10a7e1d77f",
     "rules/django/general/agent-ready-development.md": "6867e11bd9b83fb1f55d2d7fe6c2df1fd6411d1bfa2e3c2dc466a98ac0be1ff1",
     "rules/django/general/api-contracts-and-codegen.md": "09552872fbcbc4c395aac3ca6b0c3a8000688b0603a5498084fcd9fd7535c4db",

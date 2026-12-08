@@ -93,6 +93,9 @@ per-container switches: those cannot stop one kind of work inside a shared web o
 - **Pause with one line**: `LLM__PAUSED_PURPOSES='["ingestion"]'` pauses `ingestion` and every `ingestion.*`;
   restart the processes after changing it. A paused call raises `LLMPurposePaused`, is never retried and never
   falls back to another provider.
+- **Token counting works offline.** An image behind the egress proxy puts the tokenizer files in
+  `TIKTOKEN_CACHE_DIR` at build time instead of opening their download host; without them the framework falls
+  back to an estimate (2.4.192), it no longer fails the call.
 - **The switch governs only `django_llm` calls.** A service that calls a provider SDK directly (an `openai`
   client in a parser) is not paused by it: move the call to `django_llm`, or give a service that works only
   for paused work no working key at all (a stub key is the right default there).
