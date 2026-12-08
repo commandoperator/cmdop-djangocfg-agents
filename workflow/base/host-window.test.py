@@ -94,6 +94,19 @@ class HostWindowTests(unittest.TestCase):
         self.assertEqual(rec["declared_bytes"], GIB)
         self.assertGreaterEqual(rec["planned_bytes"], 3 * GIB)
 
+    def test_no_learning_while_another_writer_runs(self):
+        (self.d / "state" / "reservations").mkdir(parents=True, exist_ok=True)
+        (self.d / "state" / "reservations" / "other.json").write_text(
+            json.dumps({"project": "other", "pid": os.getppid(), "planned": 1, "class": "host-job"}))
+        big = self.d / "big"
+        r = self.run_tool("run", "--project", "p", "--label", "w", "--planned-bytes", "1000", "--out", str(self.d / "o"),
+                          "--phase", f"w=head -c 50000000 /dev/zero > {big}; sleep 1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        rec = json.loads((self.d / "o" / "receipt.json").read_text())
+        self.assertIn("other:", " ".join(rec["concurrent_writers"]))
+        dips = self.d / "state" / "dips.tsv"
+        self.assertFalse(dips.exists() and "\tp\tw\t" in dips.read_text())
+
     def test_failed_phase_stops_the_rest(self):
         marker = self.d / "never"
         r = self.run_tool("run", "--project", "p", "--planned-bytes", "1000", "--out", str(self.d / "o"),
@@ -101,6 +114,34 @@ class HostWindowTests(unittest.TestCase):
         self.assertEqual(r.returncode, 4)
         self.assertFalse(marker.exists())
         self.assertIn("FAILED phase bad", json.loads((self.d / "o" / "receipt.json").read_text())["result"])
+
+
+@unittest.skipUnless(shutil.which("docker") and subprocess.run(["docker", "info"], capture_output=True).returncode == 0,
+                     "no docker")
+class RetireTests(unittest.TestCase):
+    def test_two_tags_of_one_id(self):
+        import uuid
+        d = Path(tempfile.mkdtemp())
+        n = uuid.uuid4().hex[:8]
+        t1, t2 = f"hw-retire-test:a{n}", f"hw-retire-test:b{n}"
+        try:
+            (d / "Dockerfile").write_text(f"FROM scratch\nLABEL t={n}\n")
+            subprocess.run(["docker", "build", "-q", "-t", t1, str(d)], check=True, capture_output=True)
+            subprocess.run(["docker", "tag", t1, t2], check=True)
+            iid = subprocess.run(["docker", "image", "inspect", "-f", "{{.Id}}", t1], capture_output=True, text=True).stdout.strip()
+            cfg = d / "h.json"
+            cfg.write_text(json.dumps({"state_dir": str(d / "s"), "queue": str(d / "q"), "mail_root": str(d), "coordinator": "c",
+                                       "floor": 0, "docker_fs": str(d), "data_fs": str(d)}))
+            lst = d / "l"
+            lst.write_text(f"{iid} {t1}\n")
+            r = subprocess.run([sys.executable, str(TOOL), "--config", str(cfg), "retire", str(lst)], capture_output=True, text=True)
+            self.assertIn("unlisted tags", r.stdout)
+            lst.write_text(f"{iid} {t1}\n{iid} {t2}\n")
+            r = subprocess.run([sys.executable, str(TOOL), "--config", str(cfg), "retire", str(lst)], capture_output=True, text=True)
+            self.assertIn("removed", r.stdout, r.stdout + r.stderr)
+        finally:
+            subprocess.run(["docker", "image", "rm", t1, t2], capture_output=True)
+            shutil.rmtree(d)
 
 
 class ClassifyTests(unittest.TestCase):

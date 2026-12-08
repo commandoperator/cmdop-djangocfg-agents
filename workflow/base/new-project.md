@@ -86,3 +86,7 @@ workspace follow the steps below.
    TOTP `required`, `admin_only` or Admin MFA need the owner's decision for
    that project, recorded in its guide. A project that already enforces keeps
    its setting until the owner changes it; never relax it as a cleanup.
+9. **Docker and data.** Before the first Stage 3, run the
+   [Docker builds checklist](docker-builds.md#checklist) and fill the stage
+   table's `Deploy checkout:`, `Hotfix path:` and `Data classes:` rows
+   ([large data](data-safety.md#large-data)).

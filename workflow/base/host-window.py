@@ -122,6 +122,12 @@ class Sampler(threading.Thread):
         self.floor, self.interval = floor, interval
         self.samples, self.stop_ev, self.breach = [], threading.Event(), None
         self.on_breach = None
+        self.others = set()  # other writers (reservations) seen during the run
+
+    def look_for_others(self):
+        for r in reservations():
+            if int(r.get("pid", 0)) != os.getpid():
+                self.others.add(f"{r.get('project')}:{r.get('pid')}")
 
     def take(self):
         s = (time.time(), avail(DOCKER_FS), avail(DATA_FS))
@@ -133,8 +139,12 @@ class Sampler(threading.Thread):
         return s
 
     def run(self):
+        n = 0
         while not self.stop_ev.is_set():
             self.take()
+            if n % 5 == 0:
+                self.look_for_others()
+            n += 1
             self.stop_ev.wait(self.interval)
 
     def summary(self, idx):
@@ -283,6 +293,8 @@ def cmd_run(a):
         rec["images"][ref] = image_id(ref)
     rec["var"], rec["data"] = sampler.summary(1), sampler.summary(2)
     rec["samples"] = len(sampler.samples)
+    sampler.look_for_others()
+    rec["concurrent_writers"] = sorted(sampler.others)
     rec["end"] = utc()
     rec["result"] = rec["result"] or "OK"
     with os.fdopen(os.open(os.path.join(out, "samples.tsv"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
@@ -300,7 +312,8 @@ def cmd_run(a):
     os.close(fd)
     released = utc()
     dip = (rec["var"].get("start") or 0) - (rec["var"].get("min") or 0)
-    if rec["phases"] and dip > 0:
+    # A dip is learned only from a run that had /var to itself: another writer's bytes are not this job's.
+    if rec["phases"] and dip > 0 and not sampler.others:
         with open(os.path.join(STATE, "dips.tsv"), "a") as f:
             f.write(f"{released}\t{a.project}\t{a.label}\t{dip}\n")
     if light:
@@ -332,28 +345,35 @@ def cmd_run(a):
 
 
 def cmd_retire(a):
-    """Rule 6 removal by exact ID: tag still points at ID, one tag, no containers; no -f, no prune."""
+    """Rule 6 removal by exact ID: every tag of the ID is listed and still points at it, no containers;
+    no -f, no prune. An image with a tag that is not in the list is skipped."""
     rc = 0
     before = avail(DOCKER_FS)
+    wanted = {}
     for raw in open(a.list):
         parts = raw.split()
         if len(parts) < 2 or raw.lstrip().startswith("#"):
             continue
-        iid, tag = parts[0], parts[1]
-        now = image_id(tag)
+        wanted.setdefault(parts[0], []).append(parts[1])
+    for iid, listed in wanted.items():
         full = image_id(iid)
-        if not full or not now or now != full:
-            print(f"skip {tag}: points at {now}, expected {iid}")
+        moved = [t for t in listed if image_id(t) != full]
+        if not full or moved:
+            print(f"skip {' '.join(listed)}: {', '.join(moved) or iid} no longer at {iid}")
             continue
-        tags = sh(["docker", "image", "inspect", full, "--format", "{{len .RepoTags}}"]).stdout.strip()
+        tags = sh(["docker", "image", "inspect", full, "--format", "{{range .RepoTags}}{{println .}}{{end}}"]).stdout.split()
+        extra = [t for t in tags if t not in listed]
         ctr = sh(["docker", "ps", "-aq", "--filter", f"ancestor={full}"]).stdout.split()
-        if tags != "1" or ctr:
-            print(f"skip {tag} {iid}: tags={tags} containers={len(ctr)}")
+        if extra or ctr:
+            print(f"skip {iid}: unlisted tags {extra} containers={len(ctr)}")
             continue
-        r = sh(["docker", "image", "rm", tag])
-        state = "failed" if r.returncode else ("tag-only" if image_id(full) else "removed")
-        rc = rc or (1 if r.returncode else 0)
-        print(f"{state} {tag} {iid}")
+        failed = False
+        for tag in listed:
+            r = sh(["docker", "image", "rm", tag])
+            failed = failed or r.returncode != 0
+        state = "failed" if failed else ("tag-only" if image_id(full) else "removed")
+        rc = rc or (1 if failed else 0)
+        print(f"{state} {' '.join(listed)} {iid}")
     print(f"/var {before} -> {avail(DOCKER_FS)} delta {avail(DOCKER_FS) - before}")
     return rc
 

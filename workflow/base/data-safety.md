@@ -9,7 +9,7 @@ that a release never depends on luck with its data.
 
 | Layer | What it is | Who owns it | What a project may assume |
 |---|---|---|---|
-| Host backup | nightly dumps of every registered database, pushed off the host, kept daily/weekly/monthly, and a **daily restore test** that rebuilds the newest dump into a throwaway database and counts its relations; a files snapshot of registered media folders | the host operator (in this setup: the supervisor) | a safety net for disasters, at most about a day old; **not** a release rollback |
+| Host backup | nightly dumps of every registered database, pushed off the host, kept daily/weekly/monthly, a **nightly integrity check** of every archive and a **restore drill** that rebuilds each database into a throwaway server on a rotation ([large data](#large-data)); a files snapshot of registered media folders | the host operator (in this setup: the supervisor) | a safety net for disasters, at most about a day old; **not** a release rollback |
 | Release dump | a dump the project takes itself right before a change that writes data (stage 4, a data migration, a bulk import, a cleanup) | the project's session | the exact state before the change, minutes old, with its own proof |
 
 A new database or media folder is not in the host backup until the host operator registers it: ask for it when the
@@ -41,6 +41,30 @@ project creates one (`help` mail), and the project's custom layer lists what is 
   (snapshot id and time, its databases' restore results) and records them in its plan. No archives, no secrets.
 - A backup without a restore test is not a backup. A restore test that skipped a database says so by name; treat
   that database as unprotected until the next green run.
+
+## Large data
+
+A project with big databases follows the same two layers, but nothing waits for, or holds the host with, a full
+restore of everything.
+
+- **Release admission is scoped to the release.** A release proves the databases it changes: its own release dump
+  and restore check (step 3 above). It does not wait for the host's restore drill of other databases. From the host
+  it needs only that the last green drill of each database it changes is at most 7 days old, read from the drill log.
+- **Data classes.** The project's custom layer lists each database (or large table group) with its class, chosen by
+  the owner: `owned` (accounts, orders, payments, anything that cannot be made again) or `rederivable` (a catalog,
+  scraped or imported data that a documented pipeline rebuilds). For `rederivable` data the project keeps the schema,
+  a manifest of its sources (source, collector version, last run) and proof that a rebuild works (a scheduled partial
+  rebuild into a throwaway database, counts compared with the live one). Release dumps and release admission skip it;
+  the host may keep it weekly instead of nightly. Scripts read the class from that list, not from a flag per run.
+- **Checking big backups.** Every night only integrity: each archive is readable (`pg_restore --list`, object count
+  compared with the previous night) and the backup repository passes its own check of a data subset. The full
+  restore drill runs on a rotation, one large database per night and each at least weekly, into a throwaway server of
+  the same major version: its own container, no network, data directory on the large data disk, low CPU and I/O
+  priority, a disk reservation with the build host's window tool, removed afterwards. Never into the live database
+  container, never on the filesystem the builds use.
+- **When a dump gets too big** (owned data over about 20 GB, or a nightly dump over about 30 minutes): move it to
+  physical backups with WAL archiving (pgBackRest or WAL-G): incremental, point-in-time recovery and checksum
+  verification; the drill restores from them. The host operator plans that change with the project.
 
 ## After the change
 

@@ -15,6 +15,9 @@ does not have says "none" and why.
 Storybook source: `<canonical repository/main or integrated source pins>`.
 One running catalog; use [the shared consolidation rule](../storybook-first.md#one-project-one-running-storybook).
 Browser automation: `<existing pinned browser runner or none with reason>`.
+Deploy checkout: `<path per environment; must equal the running compose working_dir label>`.
+Hotfix path: `<controller, or full release only>`.
+Data classes: `<database: owned | rederivable>` ([large data](../data-safety.md#large-data)).
 Looked at with: `<preview_open | owner share link | owner extension | not looked at: reason>` (never runner screenshots).
 
 Labs: `/data/<project>/` with a `MANIFEST` each. Storage preflight before a heavy build: `<command>`, floor
