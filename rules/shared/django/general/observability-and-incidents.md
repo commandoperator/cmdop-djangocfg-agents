@@ -61,7 +61,10 @@ The standard from django-cfg 2.3.392. The container's stdout is the record.
   over the container log for "what breaks in the browser". **MUST** set
   `DJANGO_CFG_MONITOR_CLIENT_IP_HEADER` to the header of **your own** proxy
   (`CF-Connecting-IP` behind Cloudflare); unset, every limit keys on the proxy's
-  address. **AVOID** trusting the first `X-Forwarded-For` entry.
+  address. **AVOID** trusting the first `X-Forwarded-For` entry. The real-IP header and the throttles are a
+  pair: a call from inside (server rendering, a worker) has no such header, so `REMOTE_ADDR` is the calling
+  container. **MUST** give each internal caller a fixed address or credential and exempt it or give it its own
+  budget; otherwise every user behind that caller shares one limit.
   A signed-in user appears as `user_id` (primary key only, never an e-mail or a
   name); say so on the privacy page.
 - **Read events** with

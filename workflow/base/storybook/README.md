@@ -78,6 +78,14 @@ Develop the UI in Storybook before wiring it to live data:
   long content, each role), on typed fixtures behind host seams. The live page
   and the story share the host's pure mapping from source data to view props. The source may be
   a fixture, a local data file or an API response.
+- A story shows what ships. The route renders one presentational page component (data and callbacks in, no
+  router or app-alias import), and the page's stories render that same component; a story never re-assembles a
+  page from its parts. Each data path has at least one story that runs the real hooks, the generated client and
+  its schema checks against a played backend at the host's lowest seam (fetch, IPC bridge), with the app's own
+  query provider: only the backend is fake. A page or hook a story renders imports nothing through an alias
+  Storybook cannot resolve (use a relative import or configure the alias). *Observed:* a workshop story that
+  rebuilt a page from its parts drifted in order and wording, and wiring that never ran in Storybook was caught
+  only live.
 - Stories carry their design reference (Design panel), and a Compare view or
   the `pair` script shows reference and story side by side. A page is done when
   that comparison is reviewed and every departure is fixed or recorded. A

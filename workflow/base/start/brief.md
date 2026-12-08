@@ -2,7 +2,7 @@
 title: Agent brief
 status: current
 audience: agents and developers in projects using Practice
-last_reviewed: 2026-12-06
+last_reviewed: 2026-12-08
 ---
 
 # Agent brief
@@ -41,6 +41,24 @@ For a React project using its own toolchain, follow the [standalone frontend gui
 - **Never edit the shared layer in place.** `make practice-check` fails on it. A general improvement goes upstream
   ([framework updates](../upstream/framework-updates.md)); a project fact goes into the custom layer; a departure is written as an
   override with the reason and the owner's decision.
+
+## Hard-won rules
+
+Each was learned from a real incident in more than one project; the linked page has the detail.
+
+- **Main is where work lives.** Every branch ends merged, tagged (release and handoff snapshots) or dropped with an
+  `archive/` tag; merged branches are deleted too. A personal machine only mirrors main (`git pull --ff-only`);
+  nothing is left uncommitted there. [Lane lifecycle](../teamwork/lane-lifecycle.md)
+- **Every kept copy has a review date**, not a condition: image archives, rollback and `pre-*` tags, labs. The host
+  keeps the current set and one previous one. [Disk and Docker](../host/disk-and-docker.md#every-kept-copy-has-a-review-date)
+- **Gate what you start.** The credential gate and the revision check run on the exact image ID that `up` starts;
+  a deploy target that builds makes a new image after your gate. Credential files are never tracked; untracking one
+  that a running service reads deletes it at the next pull, so the deploy keeps a copy first.
+  [Docker builds](../host/docker-builds.md)
+- **Check at the source.** `git ls-remote`, not remote-tracking refs that may be stale; the running container, not
+  the build you meant to deploy; the file on disk, not the plan that says it moved.
+- **One command can publish another.** A release that also publishes the practice, a deploy that also rebuilds,
+  a script that also creates branches: name the side effect before you run it and tell whoever owns it.
 
 ## Engineering stance
 

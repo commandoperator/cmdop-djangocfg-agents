@@ -180,3 +180,20 @@ Do not add a global prune command, timer, daemon or application Docker
 socket to accelerate this procedure. Continue using the existing host
 retention policy, exact ordinary retirement commands and live service
 protections.
+
+## Every kept copy has a review date
+
+A kept copy is anything left on the host on purpose: an image archive (`docker save`, OCI tar, restic repository),
+a rollback, `previous`, `pre-*` or `rescue-*` tag, a lab or evidence directory. Each one names a date, not a
+condition: a `review: YYYY-MM-DD` line in its MANIFEST, or the date in the tag name with the receipt that made it.
+"While needed for history" is not a date.
+
+- A rollback copy (archive or tag) retires with the next successful update after which nobody would roll back to
+  it: the host keeps the current set and one previous set (rule 6), nothing older.
+- A lab or evidence directory: 14 days unless its MANIFEST gives another date and the reason.
+- Anything else: 30 days.
+
+On the review date the owner deletes it, or writes a new date and why. Observed 2026-12-08: a 2.2 GB archive of
+superseded dev images kept "while needed for history" outlived two framework updates; a host scan the same day
+found 8 more image archives without a date (7.9 GB), 3 past their expiry, and over 400 MANIFESTs without a date
+across every project.

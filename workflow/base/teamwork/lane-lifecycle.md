@@ -32,6 +32,10 @@ Main is where finished work lives. A branch ends in one of three ways, and the p
    the plan or journal saying why. Before deleting, push a tag `archive/<branch>` if anything in it is
    not in main.
 
+Count branches with `git ls-remote --heads origin`: remote-tracking refs in an old checkout can miss most of
+them (one sweep saw 5 where the server had 244). A branch already fully in main is deleted with the others. A
+script that hands off a build or a release makes an annotated tag, not a branch.
+
 Personal machines (the owner's laptop) only mirror main with fast-forward. Work found there uncommitted
 is saved to a `mac-local/<date>` branch or a patch on the build host, and then follows the same three
 endings. Observed 2026-12-08: 250 unmerged remote branches across 12 repositories, and uncommitted work

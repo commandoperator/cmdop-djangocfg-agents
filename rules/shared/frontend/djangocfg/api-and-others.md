@@ -160,6 +160,19 @@ a listed set of method + path; everything else answers 404.** One contract, two 
   `configureApi({ apiUrl: process.env.DJANGO_INTERNAL_URL })` in server-only code (`instrumentation.ts`, a
   `server-only` module). For the framework handler at `app/api/[...path]/route.ts`, set
   `NEXT_PUBLIC_API_PROXY_URL=/api` so the browser calls the route handler on the same origin.
+- **Server-side calls take the private network, in every stage.** Server rendering and any backend-to-backend
+  call reach Django at `DJANGO_INTERNAL_URL` (a bare `http(s)` origin on the container network, validated: no
+  credentials, no path), **never** through the public origin and the CDN: that path adds the edge round trip and
+  fails in bursts (`ETIMEDOUT`). Production sets it like Stage 3 does; a stage where it is unset renders through
+  the public host and is not a rehearsal of production. *Observed:* about 300 failed SSR fetches in 40 minutes on a
+  production that never set the variable its RC used.
+- **Django knows its renderers.** An internal call carries no `CF-Connecting-IP`, so Django sees the renderer
+  container as the client, and every visitor's server-rendered page lands in **one** IP-keyed throttle bucket
+  (one project logged 48 414 × 429 in a day). The renderer gets a fixed private address (or a service credential)
+  declared in the stage's compose, and that identity is exempt from anonymous throttles or has its own budget
+  (`WEBSITE_THROTTLE_EXEMPT_IPS` or the project's equivalent). The release gate at Stage 3 and 4 checks it: an SSR
+  page renders through the internal origin, Django logs the renderer's address, and a burst of SSR requests returns
+  no 429.
 - **`origin: 'direct'` operations need a public host.** With the API closed, a tag in `direct_origin_tags` resolves to
   a name the browser cannot reach. Either remove the tag (the call goes through the route handler) or point it at the
   gateway host and put its paths on the gateway allow-list, recorded in `@rules/custom/`.

@@ -65,7 +65,9 @@ corrected. A development tree never serves an environment.
   staged credential file (`--staged`). An env file is reported by the names of variables that hold a value,
   never the values. Fix a finding by untracking the file (values to a server-only env file outside the
   checkout, a `*.example` with empty values kept, `.gitignore` updated) or by a line in
-  `@workflow/custom/credential-allow.txt` with the reason. From Practice 3.6.3 a project with tracked
+  `@workflow/custom/credential-allow.txt` with the reason. Untracking a file that a running service reads deletes
+  it from every checkout at the next pull, production included: copy it outside the checkout (or make the release
+  controller keep it) before the commit that untracks it, and prove on a stage checkout that it survives the pull. From Practice 3.6.3 a project with tracked
   credential files fails practice-check until it does one of the two. Observed: tracked `.env.secrets`,
   `.env.prod` and `.env` with set values in three repositories.
 - **A credential found is a credential leaked.** A key or `.env` that reached
