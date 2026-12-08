@@ -1,5 +1,5 @@
 {
-  "version": "3.4.149",
+  "version": "3.4.150",
   "django_cfg": "2.4.185",
   "framework_releases": [
     "npm-v0.1.70",
@@ -141,6 +141,8 @@
     "base/design/wireframes/frames.mjs": "a858c20e981648df42d2ac4db3af0aaff9f5411def1017468206b36e83681c5a",
     "base/design/wireframes/render.mjs": "167ee00e579ca0406abe8e938b5127e406ce671fe1503e104880b15def866006",
     "base/domain-search.md": "5664f55dd3ccdb6d9e4267ab2a363579fa8821c3b27af5c2665924deba6dcbcc",
+    "base/egress-proxy.py": "cc69653d7945857cfad6cfaef5defadc4757746c425b106a9d534e28da8551d8",
+    "base/egress-proxy.test.py": "1b7b13b1117a85341d16f227be1436dbc552560bb5f74186dd49572c76af7b2e",
     "base/external-service-usage-alerts.md": "4a0e20e3601d6919cece545f99a884729b512885fa1fda73894eb39836893883",
     "base/framework-images.py": "7f112239496a0f01048290a61cb12b3eb5d718b76724d6ee379a36923e59fd28",
     "base/framework-images.test.py": "3280ebb0fcf13abe1c66163f6a213d59af2020782c4c7e32d5536532eb55eda6",
@@ -171,7 +173,7 @@
     "base/skills/practice-update/SKILL.md": "3c8cc69e33d28e4511f441443adf15c2a054b4bfb4fa18faeedcf55e43e8f87d",
     "base/skills/run-gate-and-explain/SKILL.md": "b70b277c0f57ca341ec0ed760a558943fa8a70122a263d1d893636811c2f3303",
     "base/skills/upstream-a-lesson/SKILL.md": "f4283733b3125dd3b3c9c11ca99efe4059696e66a8f41402b764841c3a0fd114",
-    "base/stages.md": "a2a274511ccdccfa0a044a0b800147873ae81c2d7bfe13355779dc37897ed842",
+    "base/stages.md": "5136faf6097dd9bdfe21d3b296d95e3e14bdb238768957d9e23240566791b598",
     "base/standalone-frontend.md": "ef40281daf502ceaee5a6cf89cb18a5f959c8864b53cc48b1daea49104c157c8",
     "base/storybook-first.md": "c0e32a9ebdd541e2e785f6e80a76b390682a95d97fb803fec62e671e92ecf2ca",
     "base/storybook-structure.md": "2097eef52431be188c03197083d17bcba812439fdb3baf294f702457e8490113",

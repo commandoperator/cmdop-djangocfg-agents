@@ -104,6 +104,17 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    later than on loopback, and an input sent before hydration is lost. (GitPromo Stage 3 attempt 03,
    2026-12-07: a 390 px menu Enter right after `DOMContentLoaded` opened the menu 0/3 times; after `load`
    it opened 3/3.)
+10. **Stage 2 and later reach the internet only through an allow-list egress.** The application containers sit on an
+   `internal: true` network. One egress container is on that network and on an egress network, and it is the only
+   way out: [`egress-proxy.py`](egress-proxy.py) (stdlib, no decryption). Port 8888 is HTTP CONNECT for clients that
+   honour a proxy; port 443 is TLS passthrough by SNI for clients that ignore proxies, which reach it through
+   `extra_hosts` mapping the provider's name to the proxy's static IP. The client still verifies the real
+   certificate. `EGRESS_ALLOW` lists exact `host:port` pairs (empty refuses to start), committed beside the
+   compose file and named in the stage plan; widening it is a reviewed change. Acceptance includes the deny side:
+   a non-listed `CONNECT` answers 403, and a direct connection from an application container fails. Give each
+   new network an explicit `subnet` (default address pools run out on a shared build host). When recreating a
+   container that others join through `network_mode: service:…`, recreate those joiners too, or they lose their
+   network. Databases, caches and internal services never get an egress route.
 
 ## Who owns what
 
