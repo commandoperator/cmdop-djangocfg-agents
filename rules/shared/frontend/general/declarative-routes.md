@@ -175,6 +175,14 @@ Offer the destination as a button inside a popover or a confirm, so leaving is a
 second, deliberate act. Where the control has no destination to offer, render it
 as a report rather than a dead door — opener-or-nothing, never a disabled link.
 
+## A fragment survives the sign-in
+
+Browsers carry the `#fragment` across a redirect, so a page that sends a signed-out visitor to sign-in hands its
+fragment to the sign-in page. Every fragment that carries data is **named** (`#request=<id>`, `#token=<t>`), never a bare
+value. The sign-in page reads only its own key, keeps any other key and returns it in `next` after the sign-in, and never
+submits a form from a fragment it does not own. Acceptance covers "signed out → link with a fragment → sign in → the
+same item". (2026-12-08: a request id in a bare fragment reached sign-in, was taken as a token and the request was lost.)
+
 ## Registry rules
 
 - Internal JSX MUST NOT contain `to="/…"` or ``to={`/…`}`` literals.

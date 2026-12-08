@@ -1,5 +1,5 @@
 {
-  "version": "3.6.17",
+  "version": "3.6.18",
   "django_cfg": "2.4.195",
   "framework_releases": [
     "npm-v0.1.70",
@@ -29,6 +29,7 @@
     "npm-v2.1.698",
     "npm-v2.1.699",
     "npm-v2.1.700",
+    "npm-v2.1.701",
     "pypi-v2.4.141",
     "pypi-v2.4.142",
     "pypi-v2.4.143",
@@ -277,7 +278,7 @@
     "rules/frontend/general/code-organization-and-naming.md": "a6c3afa274a7ae817655b7ec25949886c7a19dc25c1ce3f068a7a17fa313553b",
     "rules/frontend/general/comments-and-code-narration.md": "0096743c4ffe4be6611f628d4342d36493f6e796c2874591d1fcfc74ba0599f6",
     "rules/frontend/general/components-and-interactions.md": "2358bec1642dfa647ae437024f6a1b27c68982ad7dbc591717ea6c5dde3dae6d",
-    "rules/frontend/general/declarative-routes.md": "c2350a7d76a672a7bdace0397855caa6397dc2a5830b756a0dfa3ddf8724b44e",
+    "rules/frontend/general/declarative-routes.md": "055980dfcbb3e6a6cf82fde62f05cbd9ca56bbc94081ba7568439f444c23d5b9",
     "rules/frontend/general/delivery-and-verification.md": "8227677cf232b23a76a0f800e099d78167f28ea14379566ed16af85baa93f01f",
     "rules/frontend/general/design-system.md": "a2298569a5d1119c5cc923abb33494be401872fa97a9d5d5389a4fddcbb759e1",
     "rules/frontend/general/events-and-notifications.md": "03c51f536ad71a894c07258981253a01bb373b6ae390e5151fd7e716d8be92b8",
