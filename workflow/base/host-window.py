@@ -17,9 +17,11 @@ What it does for a project's own phases (it adds no build logic):
   host-window run --project <mailbox> [--next <mailbox>] --out <lab> --planned-bytes N [--heavy] \
       [--rollback src=dst ...] --phase name=command [...] [--image ref ...]
   host-window retire LIST     # "ID TAG" lines: exact ID, tag still on it, one tag, no container; no force, no prune
+  host-window plan-retire --prefix <repo prefix> --plans <open plan dir> [--toolchain list] [--write list]
+                              # rule-6 proposal: KEEP (container, newest2, open-plan, toolchain) or RETIRE
   host-window status          # heavy holder, reservations, headroom and queue
 """
-import argparse, datetime, fcntl, hashlib, json, os, re, shlex, signal, subprocess, sys, threading, time
+import argparse, datetime, pathlib, fcntl, hashlib, json, os, re, shlex, signal, subprocess, sys, threading, time
 
 CFG = {}
 STATE = LOCK = QUEUE = MAIL = RESV = ADMIT = COORD = DOCKER_FS = DATA_FS = None
@@ -76,6 +78,16 @@ def reservations():
             except OSError:
                 pass
     return out
+
+
+def measured_dip(project, label, last=3):
+    """Largest of the last measured Docker-filesystem dips for this project and job label."""
+    try:
+        rows = [ln.rstrip("\n").split("\t") for ln in open(os.path.join(STATE, "dips.tsv"))]
+    except OSError:
+        return 0
+    dips = [int(r[3]) for r in rows if len(r) == 4 and r[1] == project and r[2] == label]
+    return max(dips[-last:]) if dips else 0
 
 
 def utc(ts=None):
@@ -145,6 +157,12 @@ def cmd_run(a):
     # logs, samples and receipt are private (0600 via os.open below).
     caller_umask = os.umask(0o077)
     os.umask(caller_umask)
+    declared = a.planned_bytes
+    learned = measured_dip(a.project, a.label)
+    if declared > 0 and learned > declared:
+        a.planned_bytes = int(learned * 1.1)
+        print(f"host-window: {a.project}/{a.label} measured a {learned} B dip before; planning {a.planned_bytes} B "
+              f"instead of the declared {declared} B", file=sys.stderr)
     light = (not a.heavy) and 0 < a.planned_bytes <= LIGHT_MAX
     if not a.heavy and a.planned_bytes <= 0:
         print("host-window: give --planned-bytes (light if <= 15 GiB) or --heavy", file=sys.stderr)
@@ -210,7 +228,7 @@ def cmd_run(a):
             print(f"host-window: bad --phase {p!r} (use name=command)", file=sys.stderr)
             return 2
         phases.append((name.strip(), cmd.strip()))
-    rec = {"tool": "host-window", "class": "light" if light else "heavy", "reserved_by_others": others,
+    rec = {"tool": "host-window", "label": a.label, "declared_bytes": declared, "class": "light" if light else "heavy", "reserved_by_others": others,
            "project": a.project, "grant": line, "out": out,
            "floor_var": a.floor, "planned_bytes": a.planned_bytes, "start": utc(),
            "phases": [], "rollback": [], "images": {}, "result": None}
@@ -281,6 +299,10 @@ def cmd_run(a):
     fcntl.flock(fd, fcntl.LOCK_UN)
     os.close(fd)
     released = utc()
+    dip = (rec["var"].get("start") or 0) - (rec["var"].get("min") or 0)
+    if rec["phases"] and dip > 0:
+        with open(os.path.join(STATE, "dips.tsv"), "a") as f:
+            f.write(f"{released}\t{a.project}\t{a.label}\t{dip}\n")
     if light:
         with open(os.path.join(STATE, "light-log.tsv"), "a") as f:
             f.write(f"{released}\t{a.project}\t{a.planned_bytes}\t{rec['var'].get('start')}\t"
@@ -336,6 +358,77 @@ def cmd_retire(a):
     return rc
 
 
+REF_RE = re.compile(r"[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9._-]+|sha256:[0-9a-f]{12,64}|\b[0-9a-f]{12}\b")
+
+
+def classify(images, used, refs, toolchain, keep_newest=2):
+    """Stage rule 6. images: [{"id","repo","tag","created"}]; used: set of full IDs a container uses;
+    refs: set of tags / short IDs named by open plans; toolchain: set of digests or refs pinned by the project.
+    Returns [(decision, reason, image)] with decision KEEP or RETIRE; nothing here removes anything."""
+    by_repo = {}
+    for im in images:
+        by_repo.setdefault(im["repo"], []).append(im)
+    out = []
+    for repo, lst in by_repo.items():
+        tagged = [x for x in lst if x["tag"] not in ("<none>", "")]
+        ids = sorted({i["id"] for i in tagged}, key=lambda i: max(x["created"] for x in tagged if x["id"] == i),
+                     reverse=True)
+        newest = set(ids[:keep_newest])
+        for im in sorted(lst, key=lambda x: x["created"], reverse=True):
+            short = im["id"].split(":")[-1][:12]
+            tag = f'{im["repo"]}:{im["tag"]}'
+            why = []
+            if im["id"] in used:
+                why.append("container")
+            if im["id"] in newest:
+                why.append(f"newest{keep_newest}")
+            if tag in refs or short in refs or im["id"] in refs or f"sha256:{short}" in refs:
+                why.append("open-plan")
+            if im["id"] in toolchain or tag in toolchain or short in toolchain:
+                why.append("toolchain")
+            out.append(("KEEP" if why else "RETIRE", ",".join(why) or "superseded", im))
+    return out
+
+
+def cmd_plan_retire(a):
+    """Propose a rule-6 retire list for the owner to confirm; writes `ID TAG` lines for `retire`."""
+    rows = sh(["docker", "images", "--no-trunc", "--format", "{{json .}}"]).stdout.splitlines()
+    images = []
+    for ln in rows:
+        r = json.loads(ln)
+        if not any(r["Repository"].startswith(p) for p in a.prefix):
+            continue
+        created = sh(["docker", "image", "inspect", "-f", "{{.Created}}", r["ID"]]).stdout.strip()
+        images.append({"id": r["ID"], "repo": r["Repository"], "tag": r["Tag"], "created": created, "size": r["Size"]})
+    used = set(sh(["bash", "-c", "docker ps -aq | xargs -r docker inspect --format '{{.Image}}'"]).stdout.split())
+    refs = set()
+    for d in a.plans:
+        for p in pathlib.Path(d).rglob("*.md"):
+            try:
+                refs.update(REF_RE.findall(p.read_text(errors="ignore")))
+            except OSError:
+                pass
+    toolchain = set()
+    for f in a.toolchain:
+        for ln in open(f):
+            ln = ln.split("#")[0].strip()
+            if ln:
+                toolchain.update(ln.split())
+    res = classify(images, used, refs, toolchain, a.keep)
+    lines = []
+    for decision, why, im in res:
+        print(f"{decision}\t{why}\t{im['id'].split(':')[-1][:12]}\t{im['repo']}:{im['tag']}\t{im['size']}\t{im['created'][:10]}")
+        if decision == "RETIRE" and im["tag"] not in ("<none>", ""):
+            lines.append(f"{im['id']} {im['repo']}:{im['tag']}")
+    if a.write:
+        with open(a.write, "w") as f:
+            f.write("# rule-6 proposal by host-window plan-retire; the owner confirms before retire\n")
+            f.write("\n".join(lines) + ("\n" if lines else ""))
+    print(f"# {sum(1 for d, _, _ in res if d == 'RETIRE')} RETIRE of {len(res)}; open plans scanned: {len(a.plans)}",
+          file=sys.stderr)
+    return 0
+
+
 def cmd_status(a):
     global RESV
     RESV = os.path.join(os.path.dirname(os.path.abspath(a.lock)), "reservations")
@@ -367,11 +460,18 @@ def main():
     r.add_argument("--out", required=True, help="lab dir for logs, samples.tsv, receipt.json")
     r.add_argument("--floor", type=int, default=None)
     r.add_argument("--planned-bytes", type=int, default=0, help="expected peak write on the Docker filesystem (measure it: last window's start-min)")
+    r.add_argument("--label", default="default", help="job kind (e.g. full-gate, receiving); the measured dip is learned per project+label")
     r.add_argument("--heavy", action="store_true", help="force the exclusive heavy class (needs a QUEUE.md grant)")
     r.add_argument("--rollback", action="append", default=[], metavar="SRC=DST")
     r.add_argument("--phase", action="append", default=[], metavar="NAME=COMMAND")
     r.add_argument("--image", action="append", default=[], help="image refs whose IDs go into the receipt")
     r.add_argument("--mail-root", default=None)
+    pr = sub.add_parser("plan-retire", help="propose a rule-6 retire list (prints KEEP/RETIRE with reasons)")
+    pr.add_argument("--prefix", action="append", required=True, help="image repository prefix owned by the project")
+    pr.add_argument("--plans", action="append", default=[], help="open plan directory (e.g. @dev/active); repeat")
+    pr.add_argument("--toolchain", action="append", default=[], help="checked-in toolchain list (digests/refs)")
+    pr.add_argument("--keep", type=int, default=2, help="newest image IDs kept per repository (current + previous)")
+    pr.add_argument("--write", help="write the RETIRE lines as an `ID TAG` list for retire")
     t = sub.add_parser("retire")
     t.add_argument("list")
     sub.add_parser("status")
@@ -382,7 +482,7 @@ def main():
     if a.cmd == "run":
         a.floor = FLOOR if a.floor is None else a.floor
         a.mail_root = a.mail_root or MAIL
-    return {"run": cmd_run, "retire": cmd_retire, "status": cmd_status}[a.cmd](a)
+    return {"run": cmd_run, "retire": cmd_retire, "status": cmd_status, "plan-retire": cmd_plan_retire}[a.cmd](a)
 
 
 if __name__ == "__main__":

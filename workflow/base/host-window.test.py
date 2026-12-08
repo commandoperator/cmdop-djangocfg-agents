@@ -83,6 +83,17 @@ class HostWindowTests(unittest.TestCase):
         self.assertEqual(r.returncode, 3)
         self.assertFalse(marker.exists())
 
+    def test_learns_the_measured_dip(self):
+        (self.d / "state").mkdir(exist_ok=True)
+        (self.d / "state" / "dips.tsv").write_text(f"2026-12-08T00:00:00Z\tp\tfull\t{3 * GIB}\n")
+        r = self.run_tool("run", "--project", "p", "--label", "full", "--planned-bytes", str(GIB),
+                          "--out", str(self.d / "o"), "--phase", "x=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("measured a", r.stderr)
+        rec = json.loads((self.d / "o" / "receipt.json").read_text())
+        self.assertEqual(rec["declared_bytes"], GIB)
+        self.assertGreaterEqual(rec["planned_bytes"], 3 * GIB)
+
     def test_failed_phase_stops_the_rest(self):
         marker = self.d / "never"
         r = self.run_tool("run", "--project", "p", "--planned-bytes", "1000", "--out", str(self.d / "o"),
@@ -90,6 +101,35 @@ class HostWindowTests(unittest.TestCase):
         self.assertEqual(r.returncode, 4)
         self.assertFalse(marker.exists())
         self.assertIn("FAILED phase bad", json.loads((self.d / "o" / "receipt.json").read_text())["result"])
+
+
+class ClassifyTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("host_window", TOOL)
+        cls.hw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.hw)
+
+    def img(self, n, tag, day, repo="app-web"):
+        return {"id": f"sha256:{n * 64}"[:71], "repo": repo, "tag": tag, "created": f"2026-12-0{day}T00:00:00Z"}
+
+    def test_rule_six(self):
+        imgs = [self.img("a", "cur", 8), self.img("b", "prev", 7), self.img("c", "old", 6),
+                self.img("d", "older", 5), self.img("e", "pinned", 4), self.img("f", "gen", 3),
+                self.img("1", "tool", 2), self.img("2", "<none>", 9)]
+        used = {imgs[3]["id"]}
+        refs = {"app-web:pinned"}
+        toolchain = {imgs[6]["id"]}
+        got = {im["tag"]: (d, why) for d, why, im in self.hw.classify(imgs, used, refs, toolchain)}
+        self.assertEqual(got["cur"][0], "KEEP")
+        self.assertEqual(got["prev"][0], "KEEP")
+        self.assertEqual(got["old"], ("RETIRE", "superseded"))
+        self.assertEqual(got["older"], ("KEEP", "container"))
+        self.assertEqual(got["pinned"], ("KEEP", "open-plan"))
+        self.assertEqual(got["gen"][0], "RETIRE")
+        self.assertEqual(got["tool"], ("KEEP", "toolchain"))
+        self.assertEqual(got["<none>"][0], "RETIRE")
 
 
 if __name__ == "__main__":

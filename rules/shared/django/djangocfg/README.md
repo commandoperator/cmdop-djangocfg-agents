@@ -53,7 +53,7 @@ See [`working-with-the-framework.md`](./working-with-the-framework.md).
 | Push events to the browser: declare a topic, publish after commit, test it (no Channels, no Centrifugo) | [`realtime.md`](./realtime.md) |
 | Mark a view public or a sign-in step for the generated client; make a GET refresh on a topic | [`../general/api-contracts-and-codegen.md`](../general/api-contracts-and-codegen.md#what-the-typescript-client-reads-from-a-view) |
 | Ship a change to the generator or the client runtime | [`working-with-the-framework.md`](./working-with-the-framework.md#a-new-generator-or-client-runtime) |
-| Add the site assistant (server half: threads, `RunDriver`, wire, caps) | [`../../frontend/djangocfg/assistant.md`](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/frontend/djangocfg/assistant.md) |
+| Add the site assistant (server half: threads, kinds, caps, visitors, knowledge) | [`assistant.md`](./assistant.md) (stub: where the current docs are, until the full page after Chat Harness V2/V3) |
 
 Related, outside this directory:
 

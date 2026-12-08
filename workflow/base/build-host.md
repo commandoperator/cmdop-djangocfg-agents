@@ -291,7 +291,10 @@ Read-only and network-none gates that write only to their own lab need no
 window.
 
 - **Two classes, one budget.** Every job declares its expected peak write
-  (measure it: the last window's start minus min). A *light* job (up to
+  (measure it: the last window's start minus min). The window tool also learns:
+  it records each run's measured dip per project and job label, and plans
+  with the larger of the declared and the recently measured dip, so an
+  under-declared job does not take a light slot it does not fit. A *light* job (up to
   about 15 GiB, for example one cold image build or a frozen install) needs
   no queue grant: it runs beside others in a small number of light slots
   when free space minus the floor minus every other holder's reservation
@@ -327,7 +330,10 @@ window.
   floor (each phase in its own process group, with the caller's umask),
   writes a private `receipt.json` and mails the release. `retire <list>`
   removes images by exact ID from `ID TAG` lines (tag still on the ID, one
-  tag, no container; no force, no prune); `status` shows holders, headroom
+  tag, no container; no force, no prune); `plan-retire --prefix <repo>
+  --plans <open plan dir> [--toolchain <list>] --write <list>` proposes that
+  list by stage rule 6 (KEEP with the reason: container, newest two, open
+  plan, toolchain; RETIRE otherwise) for the owner to confirm; `status` shows holders, headroom
   and the queue. The project's phases stay its own commands; the tool adds
   no build logic.
 
