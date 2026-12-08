@@ -50,13 +50,15 @@ Each was learned from a real incident in more than one project; the linked page 
   `archive/` tag; merged branches are deleted too. A personal machine only mirrors main (`git pull --ff-only`);
   nothing is left uncommitted there. [Lane lifecycle](../teamwork/lane-lifecycle.md)
 - **Every kept copy has a review date**, not a condition: image archives, rollback and `pre-*` tags, labs. The host
-  keeps the current set and one previous one. [Disk and Docker](../host/disk-and-docker.md#every-kept-copy-has-a-review-date)
+  keeps the current set and one previous one; a release retires the builds, tags and labs it superseded in the same window. [Disk and Docker](../host/disk-and-docker.md#every-kept-copy-has-a-review-date)
 - **Gate what you start.** The credential gate and the revision check run on the exact image ID that `up` starts;
   a deploy target that builds makes a new image after your gate. Credential files are never tracked; untracking one
   that a running service reads deletes it at the next pull, so the deploy keeps a copy first.
   [Docker builds](../host/docker-builds.md)
 - **Check at the source.** `git ls-remote`, not remote-tracking refs that may be stale; the running container, not
   the build you meant to deploy; the file on disk, not the plan that says it moved.
+- **Fast pages come from caches and cheaper queries, not hardware.** Remove calls, then make the rest cheap, then
+  add workers or the edge, each on a measurement; speed is a release gate. [Fast pages](../release/performance.md)
 - **One command can publish another.** A release that also publishes the practice, a deploy that also rebuilds,
   a script that also creates branches: name the side effect before you run it and tell whoever owns it.
 

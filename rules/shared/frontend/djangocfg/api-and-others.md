@@ -173,6 +173,15 @@ a listed set of method + path; everything else answers 404.** One contract, two 
   (`WEBSITE_THROTTLE_EXEMPT_IPS` or the project's equivalent). The release gate at Stage 3 and 4 checks it: an SSR
   page renders through the internal origin, Django logs the renderer's address, and a burst of SSR requests returns
   no 429.
+- **The internal call keeps the public host.** A Django that picks a site, brand or tenant by `Host`, or builds
+  absolute URLs (`build_absolute_uri` for canonical, `og:image`, sitemaps), sees `<project>-django:8000` on an
+  internal call and serves the wrong site with internal links. The renderer sends the public host (and https) in
+  a header that Django accepts only with a valid service signature and only for hosts in its own allow-list,
+  applied before anything reads the host; media and every browser-facing origin stay public. Do not resolve
+  public names to the edge router instead: it serves the CDN's origin certificate, which ordinary TLS does not
+  trust. The release gate checks, per site: a site marker in the SSR HTML, and no internal origin or `http://` in
+  canonical, `og:image` and image URLs. *Observed:* a three-brand portal served one brand on all three through a
+  naive internal origin.
 - **`origin: 'direct'` operations need a public host.** With the API closed, a tag in `direct_origin_tags` resolves to
   a name the browser cannot reach. Either remove the tag (the call goes through the route handler) or point it at the
   gateway host and put its paths on the gateway allow-list, recorded in `@rules/custom/`.

@@ -122,6 +122,7 @@ links and commands to them.
 | [stages.md](release/stages.md) | Hub: one environment per stage per project, owners, roadmap, release checklist, promotion by commit, labs and kept builds |
 | [data-safety.md](release/data-safety.md) | Backups versus the release dump, MANIFEST, restore drills, large data, retention |
 | [site-replacement.md](release/site-replacement.md) | Replacing a live site: the candidate at `new.<domain>`, cutover, search steps |
+| [performance.md](release/performance.md) | Fast pages: cache and cheaper queries before hardware, and the speed gate |
 | [seo.md](release/seo.md) | SEO gate before and after a public release, and its upkeep |
 | [ai-agent-policy.md](release/ai-agent-policy.md) | Telling AI agents a site is off-limits, and what each signal does and does not do |
 
@@ -161,9 +162,10 @@ links and commands to them.
 | `framework.mjs` | framework versions: status, update, finish | [framework-updates.md](upstream/framework-updates.md) |
 | `framework-images.py` | development images and runtime check after a framework update | [framework-updates.md](upstream/framework-updates.md) |
 | `lane-audit.py` | worktree budget, admission, doctor | [lanes.md](teamwork/lanes.md) |
-| `host-footprint.py` | host footprint and retention classes | [build-host.md](host/build-host.md) |
+| `host-footprint.py` | host footprint and retention classes; `kept`: kept copies without a live review date | [build-host.md](host/build-host.md), [disk-and-docker.md](host/disk-and-docker.md#every-kept-copy-has-a-review-date) |
 | `host-window.py` | the shared heavy-write window: classes, admission, floor, priority, retire | [build-host.md](host/heavy-write-window.md#shared-build-host-one-heavy-write-window) |
 | `credential-gate.py` | fails when an image carries credential files or values | [docker-builds.md](host/docker-builds.md#build-context-and-secrets) |
+| `keep-pull.py` | `git pull` that keeps the host-only files in `checkout.keep` (writes the checkout) | [docker-builds.md](host/docker-builds.md#build-context-and-secrets) |
 | `egress-proxy.py` | allow-list egress for Stage 2 and later | [stages.md](release/stages.md#rules) |
 
 **Also here:** [skills/](skills/README.md) (playbooks), [custom-template/](custom-template/README.md) (what a

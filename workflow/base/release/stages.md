@@ -151,6 +151,12 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    more than an hour, its smoke is red, a promotion was refused, or the promoter stopped. Observed: a framework
    stand frozen on a snapshot nine days old, and a release that left with no live check.
 
+## After every release or promotion
+
+Retire what the new version superseded in the same window: candidates, intermediate tags and labs of older
+builds; keep the current set and one rollback with a review date
+([kept copies](../host/disk-and-docker.md#every-kept-copy-has-a-review-date)). The receipt lists what was retired.
+
 ## Who owns what
 
 Learned on a product redesign (2026-11-30 to 12-03): the product chat, the framework chat and the supervisor each built a

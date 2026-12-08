@@ -155,11 +155,17 @@ fails on a mismatch). Any other version is drift, not a second canon.
 `ORVAL_VERSION`, in that same receiving commit. Never bump it on its own. Never run
 `npx orval@latest`.
 
-**MUST** pin Prettier next to Orval as an exact frontend `devDependency` at the version the
-generator pins (3.10.1 with Orval 8.48.0). *Why:* the generator formats the output with
-Prettier from the workspace; under pnpm isolation Orval's optional peer is not reachable, and
-generation stops at the format step (`Cannot find module 'prettier'`). Move it only together
-with the Orval pin.
+**MUST** keep Prettier as an exact frontend `devDependency` (3.10.1 today, the version the
+adopting projects use). *Why:* the generator does not pin Prettier; it loads `prettier` from the
+frontend workspace and formats the output with the frontend's own Prettier config, the same
+formatter the editor and lint use. Under pnpm isolation Orval's optional peer is not reachable,
+and generation stops at the format step (`Cannot find module 'prettier'`). Only Orval is pinned
+by the generator (`generator-pins.json`).
+
+**MUST**, when generation runs in a container: mount the parent folders of the output
+(`openapi/`, the API client folder) read-write, not the leaves, because the generator swaps each
+output in by rename; and set `DJANGO_CFG_GEN_NO_CACHE=1` when the source is read-only, or it
+still writes `openapi/.cache`.
 
 **MUST** treat generation as build-time only:
 - run with `npm_config_verify_deps_before_run=false` and

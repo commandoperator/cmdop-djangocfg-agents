@@ -217,6 +217,164 @@ class FootprintTests(unittest.TestCase):
             self.assertEqual(result.returncode,2)
             self.assertNotIn("capacity_ok",result.stdout)
 
+import os
+
+class KeptCopiesTests(unittest.TestCase):
+    """host-footprint kept: tempfile trees, Docker mocked."""
+
+    def setUp(self):
+        import tempfile, shutil, datetime as dt
+        self.dt = dt
+        self.root = Path(tempfile.mkdtemp(prefix="kept-test."))
+        self.addCleanup(shutil.rmtree, self.root)
+        self.today = dt.date(2026, 12, 8)
+
+    def write(self, rel, text="x"):
+        p = self.root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+        return p
+
+    def build(self):
+        self.write("lab-a/MANIFEST", "Owner: x\n")                         # no review
+        self.write("lab-b/MANIFEST.md", "Purpose\nReview: 2026-12-01\n")   # past
+        self.write("lab-c/MANIFEST", "review: 2027-01-31 rollback set\n")  # live
+        self.write("lab-d/MANIFEST", "next review: 2027-01-31\n")          # not at line start
+        self.write("lab-e/MANIFEST", "review: 2026-12-08\n")               # due today
+        self.write("lab-a/images.tar", "a" * 100)
+        self.write("lab-b/deep/sub/images.oci.tar.zst", "b")
+        self.write("lab-c/sub/keep.tar.gz", "c")                            # governed by live MANIFEST
+        self.write("loose/old.tar", "d")                                    # no MANIFEST up to root
+        self.write("loose/cache.tar.zst", "g")
+        self.write("loose/notes.txt", "h")
+        self.write("lab-c/.git/objects/pack.tar", "e")                      # .git not walked
+        self.write("lab-f/backup/config", "{}")
+        (self.root / "lab-f/backup/data").mkdir(parents=True)
+        (self.root / "lab-f/backup/keys").mkdir()
+        self.write("lab-f/backup/data/00/blob.tar", "f")                    # inside restic repo: not separate
+        self.write("lab-f/MANIFEST", "review: 2026-11-30\n")
+
+    def test_scan_lists_undated_past_and_ungoverned_archives(self):
+        self.build()
+        r = h.scan_kept([str(self.root)], self.today, min_archive_bytes=0)
+        self.assertEqual(h.scan_kept([str(self.root)], self.today)["archives"][0]["kind"], "restic_repo")
+        m = {Path(x["path"]).relative_to(self.root).as_posix(): x for x in r["manifests"]}
+        self.assertEqual(m["lab-a/MANIFEST"]["kind"], "manifest_without_review")
+        self.assertEqual(m["lab-b/MANIFEST.md"]["kind"], "manifest_past_review")
+        self.assertEqual(m["lab-b/MANIFEST.md"]["review"], "2026-12-01")
+        self.assertEqual(m["lab-d/MANIFEST"]["kind"], "manifest_without_review")
+        self.assertEqual(m["lab-e/MANIFEST"]["kind"], "manifest_past_review")
+        self.assertNotIn("lab-c/MANIFEST", m)
+        self.assertGreater(m["lab-a/MANIFEST"]["size_bytes"], 0)
+        a = {Path(x["path"]).relative_to(self.root).as_posix(): x for x in r["archives"]}
+        self.assertEqual(set(a), {"lab-a/images.tar", "lab-b/deep/sub/images.oci.tar.zst",
+                                  "loose/old.tar", "loose/cache.tar.zst", "lab-f/backup"})
+        self.assertEqual(a["lab-a/images.tar"]["reason"], "manifest_without_review")
+        self.assertEqual(a["lab-b/deep/sub/images.oci.tar.zst"]["reason"], "review_past")
+        self.assertEqual(a["loose/old.tar"]["reason"], "no_manifest")
+        self.assertEqual(a["lab-f/backup"]["kind"], "restic_repo")
+        self.assertEqual(r["unreadable"], [])
+
+    def test_today_override_changes_past(self):
+        self.write("lab/MANIFEST", "review: 2026-12-20\n")
+        self.assertEqual(h.scan_kept([str(self.root)], self.today)["manifests"], [])
+        later = h.scan_kept([str(self.root)], self.dt.date(2026, 12, 21))["manifests"]
+        self.assertEqual(later[0]["kind"], "manifest_past_review")
+
+    def test_symlinks_not_followed(self):
+        import tempfile, shutil
+        outside = Path(tempfile.mkdtemp(prefix="kept-outside."))
+        self.addCleanup(shutil.rmtree, outside)
+        (outside / "MANIFEST").write_text("none\n")
+        (outside / "x.tar").write_text("x")
+        os.symlink(outside, self.root / "link")
+        r = h.scan_kept([str(self.root)], self.today, min_archive_bytes=0)
+        self.assertEqual((r["manifests"], r["archives"]), ([], []))
+
+    def test_cli_exit_codes_and_no_content(self):
+        import sys
+        tool = str(Path(__file__).with_name("host-footprint.py"))
+        self.write("lab/MANIFEST", "review: 2027-01-01\nSECRET_CONTENT_MARKER\n")
+        clean = subprocess.run([sys.executable, tool, "kept", "--root", str(self.root), "--no-docker",
+                                "--today", "2026-12-08"], capture_output=True, text=True)
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+        self.write("lab/old.tar", "x")
+        self.write("lab/MANIFEST", "SECRET_CONTENT_MARKER\n")
+        found = subprocess.run([sys.executable, tool, "kept", "--root", str(self.root), "--no-docker",
+                                "--today", "2026-12-08", "--json", "--min-archive-bytes", "0"], capture_output=True, text=True)
+        self.assertEqual(found.returncode, 1, found.stdout + found.stderr)
+        self.assertNotIn("SECRET_CONTENT_MARKER", found.stdout)
+        report = json.loads(found.stdout)
+        self.assertEqual(report["listed"], 2)
+        self.assertFalse(report["deletion_authorized"])
+        missing = subprocess.run([sys.executable, tool, "kept", "--root", str(self.root / "nope"),
+                                  "--no-docker"], capture_output=True, text=True)
+        self.assertEqual(missing.returncode, 2)
+        self.assertEqual(subprocess.run([sys.executable, tool, "kept", "--no-docker"],
+                                        capture_output=True).returncode, 2)  # --root required
+
+    def test_listed_wins_over_incomplete_discovery(self):
+        import sys
+        tool = str(Path(__file__).with_name("host-footprint.py"))
+        self.write("lab/MANIFEST", "no date\n")
+        locked = self.root / "locked"
+        locked.mkdir()
+        os.chmod(locked, 0)
+        self.addCleanup(os.chmod, locked, 0o700)
+        if os.access(locked, os.R_OK):
+            self.skipTest("running as root")
+        r = subprocess.run([sys.executable, tool, "kept", "--root", str(self.root), "--no-docker"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("unreadable", r.stdout)
+        (self.root / "lab/MANIFEST").write_text("review: 2099-01-01\n")
+        r = subprocess.run([sys.executable, tool, "kept", "--root", str(self.root), "--no-docker"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stdout)
+
+    def test_parse_created_nanoseconds(self):
+        a = h.parse_created("2026-12-01T10:00:00.123456789Z")
+        self.assertEqual((a.microsecond, a.utcoffset().total_seconds()), (123456, 0))
+        self.assertIsNotNone(h.parse_created("2026-12-01T10:00:00+02:00"))
+        self.assertIsNone(h.parse_created("yesterday"))
+
+    def test_kept_tags_older_than_newest_of_repo(self):
+        ids = {n: "sha256:" + n * 64 for n in "abcde"}
+        listing = ok_json([
+            {"Repository": "app", "Tag": "latest", "ID": ids["a"]},
+            {"Repository": "app", "Tag": "rollback-20261201", "ID": ids["b"]},
+            {"Repository": "app", "Tag": "previous", "ID": ids["a"]},          # same image as newest: not listed
+            {"Repository": "app", "Tag": "pre-upgrade", "ID": ids["c"]},
+            {"Repository": "app", "Tag": "v1", "ID": ids["c"]},                # ordinary tag: not listed
+            {"Repository": "solo", "Tag": "rescue-x", "ID": ids["d"]},         # only image of repo: not listed
+            {"Repository": "<none>", "Tag": "<none>", "ID": ids["e"]},
+        ])
+        inspect = ok_json([
+            {"Id": ids["a"], "Created": "2026-12-07T10:00:00.999999999Z", "Size": 10},
+            {"Id": ids["b"], "Created": "2026-12-01T10:00:00.5Z", "Size": 20},
+            {"Id": ids["c"], "Created": "2026-11-01T10:00:00Z", "Size": 30},
+            {"Id": ids["d"], "Created": "2026-10-01T10:00:00Z", "Size": 40},
+        ])
+        with mock.patch.object(h, "command", side_effect=[listing, inspect]) as cmd:
+            r = h.kept_tags(2)
+        self.assertEqual(cmd.call_count, 2)
+        self.assertTrue(all(c.args[0][:3] == ["docker", "image", "ls"] or c.args[0][:3] == ["docker", "image", "inspect"]
+                            for c in cmd.call_args_list))
+        self.assertEqual(r["state"], "ok")
+        self.assertEqual([t["image"] for t in r["tags"]], ["app:pre-upgrade", "app:rollback-20261201"])
+        self.assertEqual(r["tags"][1]["size_bytes"], 20)
+
+    def test_docker_unavailable_is_incomplete_not_green(self):
+        failed = {"state": "unknown", "reason": "command_not_installed", "duration_ms": 0}
+        with mock.patch.object(h, "command", return_value=failed):
+            r = h.kept_report([str(self.root)], self.today)
+        self.assertEqual(r["status"], "unknown")
+        self.assertTrue(r["discovery_incomplete"])
+        with mock.patch.object(h, "command") as cmd:
+            r = h.kept_report([str(self.root)], self.today, docker=False)
+            cmd.assert_not_called()
+        self.assertEqual(r["status"], "ok")
+
 
 if __name__ == "__main__":
     unittest.main()

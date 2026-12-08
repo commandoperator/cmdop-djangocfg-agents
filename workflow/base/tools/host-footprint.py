@@ -6,6 +6,13 @@ CMDOP machine agent, Docker garbage collector or authorization to delete.
 No shell, no privileged escalation, no mutations, no Docker prune commands.
 An unknown result is never green. Requires Python 3.11+ stdlib and optional
 local Docker CLI with operator-granted Docker API access.
+
+  host-footprint [--root PATH ...] [--capacity-only] [--reserve PATH FLOOR BYTES ...] [--cache] [--strict]
+  host-footprint kept --root PATH [--root PATH ...] [--today YYYY-MM-DD] [--no-docker] [--json]
+
+`kept` lists kept copies without a live review date (MANIFESTs without or past `review: YYYY-MM-DD`, image
+archives and restic repositories under them, rollback/previous/pre-/rescue- Docker tags older than a newer
+image of the repository): paths and sizes only. Exit 0 none, 1 listed, 2 nothing listed but discovery incomplete.
 """
 from __future__ import annotations
 
@@ -307,7 +314,276 @@ def snapshot(roots: list[str], builders: list[str], *,
     }
 
 
+MANIFEST_NAMES = ("MANIFEST", "MANIFEST.md", "MANIFEST.txt")
+REVIEW_RE = re.compile(r"^review:[ \t]*(\d{4}-\d{2}-\d{2})(?!\d)", re.I | re.M)
+ARCHIVE_SUFFIXES = (".tar", ".tar.gz", ".tgz", ".tar.zst", ".tar.xz")
+PRUNE_DIRS = (".git", "node_modules")
+KEPT_TAG_RE = re.compile(r"rollback|previous|^pre-|^rescue-", re.I)
+MANIFEST_READ_BYTES = 256_000
+MIN_ARCHIVE_BYTES = 1 << 20  # smaller *.tar files are test fixtures and source, not image archives
+
+
+def review_state(manifest: Path, today) -> tuple[str, str | None]:
+    """('dated'|'past'|'undated'|'unreadable', date) for one MANIFEST; an unparseable date is undated."""
+    try:
+        with open(manifest, "rb") as stream:
+            text = stream.read(MANIFEST_READ_BYTES).decode("utf-8", errors="replace")
+    except OSError:
+        return "unreadable", None
+    match = REVIEW_RE.search(text)
+    if not match:
+        return "undated", None
+    try:
+        date = datetime.strptime(match.group(1), "%Y-%m-%d").date()
+    except ValueError:
+        return "undated", None
+    return ("past" if date <= today else "dated"), date.isoformat()
+
+
+def is_archive_name(name: str) -> bool:
+    return name.endswith(ARCHIVE_SUFFIXES) or ".oci.tar" in name
+
+
+def is_restic_repo(names: set[str], path: str) -> bool:
+    return ("config" in names and os.path.isdir(os.path.join(path, "data"))
+            and os.path.isdir(os.path.join(path, "keys"))
+            and not os.path.islink(os.path.join(path, "data")))
+
+
+def tree_usage(path: str, seen: set, errors: list) -> int:
+    """Disk usage (st_blocks) of a tree, symlinks not followed, hard links counted once."""
+    total = 0
+    try:
+        with os.scandir(path) as entries:
+            for entry in entries:
+                try:
+                    st = entry.stat(follow_symlinks=False)
+                except OSError:
+                    errors.append(entry.path)
+                    continue
+                if (st.st_dev, st.st_ino) in seen:
+                    continue
+                seen.add((st.st_dev, st.st_ino))
+                total += getattr(st, "st_blocks", 0) * 512 or st.st_size
+                if entry.is_dir(follow_symlinks=False):
+                    total += tree_usage(entry.path, seen, errors)
+    except OSError:
+        errors.append(path)
+    return total
+
+
+def scan_kept(roots: list[str], today, min_archive_bytes: int = MIN_ARCHIVE_BYTES) -> dict:
+    """MANIFEST review dates and image archives under lab roots. Reads names, sizes and review lines only.
+
+    MANIFEST size_bytes is the disk usage of its directory, excluding .git and node_modules subtrees
+    (not walked) and counting nested MANIFEST directories again.
+    """
+    manifests, archives, errors = [], [], []
+    for root in roots:
+        root = os.path.abspath(root)
+        if not os.path.isdir(root) or os.path.islink(root):
+            errors.append(root)
+            continue
+        seen: set = set()
+        usage: dict[str, int] = {}
+        found_manifest: dict[str, tuple] = {}   # dir -> (manifest path, state, date)
+        dirs_with_archives: list[tuple[str, str, int, str]] = []
+
+        def walk(path: str) -> int:
+            total = 0
+            try:
+                with os.scandir(path) as it:
+                    entries = list(it)
+            except OSError:
+                errors.append(path)
+                return 0
+            names = {e.name for e in entries}
+            for name in MANIFEST_NAMES:
+                if name in names and os.path.isfile(os.path.join(path, name)) \
+                        and not os.path.islink(os.path.join(path, name)):
+                    found_manifest[path] = (os.path.join(path, name),
+                                            *review_state(Path(path, name), today))
+                    break
+            if path != root and is_restic_repo(names, path):
+                size = tree_usage(path, seen, errors)
+                dirs_with_archives.append((path, "restic_repo", size, path))
+                usage[path] = size
+                return size
+            for entry in entries:
+                try:
+                    st = entry.stat(follow_symlinks=False)
+                except OSError:
+                    errors.append(entry.path)
+                    continue
+                if (st.st_dev, st.st_ino) in seen:
+                    continue
+                seen.add((st.st_dev, st.st_ino))
+                own = getattr(st, "st_blocks", 0) * 512 or st.st_size
+                if entry.is_dir(follow_symlinks=False):
+                    total += own
+                    if entry.name not in PRUNE_DIRS:
+                        total += walk(entry.path)
+                elif entry.is_file(follow_symlinks=False):
+                    total += own
+                    if is_archive_name(entry.name) and st.st_size >= min_archive_bytes:
+                        dirs_with_archives.append((entry.path, "image_archive", own, path))
+                else:
+                    total += own
+            usage[path] = total
+            return total
+
+        walk(root)
+        for directory, (manifest, state, date) in sorted(found_manifest.items()):
+            if state in ("undated", "past", "unreadable"):
+                manifests.append({"kind": "manifest_past_review" if state == "past" else
+                                  "manifest_unreadable" if state == "unreadable" else "manifest_without_review",
+                                  "path": manifest, "review": date,
+                                  "size_bytes": usage.get(directory)})
+        for path, kind, size, directory in dirs_with_archives:
+            governing = None
+            probe = directory
+            while True:
+                if probe in found_manifest:
+                    governing = found_manifest[probe]
+                    break
+                if probe == root or os.path.dirname(probe) == probe:
+                    break
+                probe = os.path.dirname(probe)
+            if governing is None:
+                reason, manifest, date = "no_manifest", None, None
+            else:
+                manifest, state, date = governing
+                reason = {"dated": None, "past": "review_past"}.get(state, "manifest_without_review")
+            if reason:
+                archives.append({"kind": kind, "path": path, "size_bytes": size,
+                                 "reason": reason, "manifest": manifest, "review": date})
+    return {"manifests": manifests, "archives": archives, "unreadable": sorted(set(errors))}
+
+
+def parse_created(text: str):
+    """Docker RFC3339 Created (nanoseconds, Z or offset) as an aware datetime, or None."""
+    match = re.fullmatch(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})", text or "")
+    if not match:
+        return None
+    fraction = (match.group(2) or "0")[:6].ljust(6, "0")
+    zone = "+00:00" if match.group(3) == "Z" else match.group(3)
+    try:
+        return datetime.fromisoformat(f"{match.group(1)}.{fraction}{zone}")
+    except ValueError:
+        return None
+
+
+def kept_tags(timeout: float) -> dict:
+    """Rollback-style tags older than a newer image of the same repository. Read-only Docker CLI."""
+    listing = parse_json_lines(command(["docker", "image", "ls", "--no-trunc", "--format",
+                                        '{"Repository":{{json .Repository}},"Tag":{{json .Tag}},"ID":{{json .ID}}}'],
+                                       timeout=timeout), item="image_tags")
+    if listing["state"] != "ok":
+        return {"state": "unknown", "reason": listing.get("reason", "not_available"), "tags": []}
+    rows = [r for r in listing["rows"] if r.get("Repository") not in (None, "", "<none>")
+            and r.get("Tag") not in (None, "", "<none>") and isinstance(r.get("ID"), str)]
+    if not rows:
+        return {"state": "ok", "tags": []}
+    ids = sorted({r["ID"] for r in rows})
+    inspected = parse_json_lines(command(["docker", "image", "inspect", "--format",
+                                          '{"Id":{{json .Id}},"Created":{{json .Created}},"Size":{{json .Size}}}',
+                                          *ids], timeout=timeout), item="image_inspect")
+    if inspected["state"] != "ok":
+        return {"state": "unknown", "reason": inspected.get("reason", "not_available"), "tags": []}
+    meta = {}
+    for row in inspected["rows"]:
+        created = parse_created(row.get("Created"))
+        if not isinstance(row.get("Id"), str) or created is None:
+            return {"state": "unknown", "reason": "invalid_inspect", "tags": []}
+        meta[row["Id"]] = (created, row.get("Size"))
+    if set(ids) - set(meta):
+        return {"state": "unknown", "reason": "image_not_inspected", "tags": []}
+    newest: dict[str, tuple] = {}
+    for r in rows:
+        created = meta[r["ID"]][0]
+        if r["Repository"] not in newest or created > newest[r["Repository"]][0]:
+            newest[r["Repository"]] = (created, r["ID"])
+    tags = []
+    for r in sorted(rows, key=lambda r: (r["Repository"], r["Tag"])):
+        created, size = meta[r["ID"]]
+        top_created, top_id = newest[r["Repository"]]
+        if KEPT_TAG_RE.search(r["Tag"]) and r["ID"] != top_id and created < top_created:
+            tags.append({"kind": "kept_tag", "image": f'{r["Repository"]}:{r["Tag"]}',
+                         "created": created.isoformat(timespec="seconds"),
+                         "newer_created": top_created.isoformat(timespec="seconds"),
+                         "size_bytes": size if isinstance(size, int) else None})
+    return {"state": "ok", "tags": tags}
+
+
+def kept_report(roots: list[str], today, *, docker: bool = True,
+                timeout: float = DEFAULT_TIMEOUT, min_archive_bytes: int = MIN_ARCHIVE_BYTES) -> dict:
+    files = scan_kept(roots, today, min_archive_bytes)
+    tags = kept_tags(timeout) if docker else {"state": "not_requested", "tags": []}
+    listed = len(files["manifests"]) + len(files["archives"]) + len(tags["tags"])
+    incomplete = bool(files["unreadable"]) or tags["state"] == "unknown"
+    return {"schema": 1, "kind": "kept_copies_review_report", "today": today.isoformat(),
+            "roots": [os.path.abspath(r) for r in roots], **files,
+            "docker": {k: v for k, v in tags.items() if k != "tags"}, "tags": tags["tags"],
+            "listed": listed, "discovery_incomplete": incomplete,
+            "status": "unknown" if incomplete else ("listed" if listed else "ok"),
+            "deletion_authorized": False}
+
+
+def kept_main(argv: list[str]) -> int:
+    """host-footprint kept --root PATH [--root PATH ...] [--today YYYY-MM-DD] [--no-docker] [--json]
+
+    Kept copies without a live review date (host/disk-and-docker.md "Every kept copy has a review date"):
+      manifest_without_review / manifest_past_review  MANIFEST, MANIFEST.md or MANIFEST.txt under a root with no
+          `review: YYYY-MM-DD` line at a line start (case-insensitive), or one on or before today;
+      image_archive / restic_repo  *.tar, *.tar.gz, *.tgz, *.tar.zst, *.tar.xz, *.oci.tar* files and restic repositories (config + data/ +
+          keys/) whose nearest MANIFEST (same directory or a parent up to the root) is missing, undated or past;
+      kept_tag  a docker repo:tag whose tag contains rollback/previous or starts with pre-/rescue- and whose image
+          is older (Created) than the newest image of the same repository (skipped with --no-docker).
+    Archive files under --min-archive-bytes (default 1 MiB) are skipped. Symlinks are not followed; .git and node_modules are not walked. Prints kind, size and path, never content.
+    Exit 0 nothing listed, 1 something listed (also when discovery was incomplete; the unreadable paths and
+    docker_unknown are still printed), 2 nothing listed and discovery incomplete (unreadable path, Docker
+    unavailable) or a usage error.
+    """
+    parser = argparse.ArgumentParser(prog="host-footprint kept", description=kept_main.__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--root", action="append", default=[], required=True, help="lab root (repeatable)")
+    parser.add_argument("--today", help="YYYY-MM-DD instead of the current UTC date")
+    parser.add_argument("--no-docker", action="store_true", help="skip docker image tags")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
+    parser.add_argument("--min-archive-bytes", type=int, default=MIN_ARCHIVE_BYTES)
+    args = parser.parse_args(argv)
+    if len(args.root) > 16 or not 0 < args.timeout <= 25:
+        parser.error("at most 16 roots; timeout 0-25 seconds")
+    try:
+        today = (datetime.strptime(args.today, "%Y-%m-%d").date() if args.today
+                 else datetime.now(timezone.utc).date())
+    except ValueError:
+        parser.error("--today must be YYYY-MM-DD")
+    report = kept_report(args.root, today, docker=not args.no_docker, timeout=args.timeout,
+                         min_archive_bytes=args.min_archive_bytes)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        for row in report["manifests"]:
+            print(f'{row["kind"]}\t{row["size_bytes"]}\t{row["path"]}' + (f'\treview {row["review"]}' if row["review"] else ""))
+        for row in report["archives"]:
+            print(f'{row["kind"]}\t{row["size_bytes"]}\t{row["path"]}\t{row["reason"]}')
+        for row in report["tags"]:
+            print(f'{row["kind"]}\t{row["size_bytes"]}\t{row["image"]}\tcreated {row["created"]}')
+        for path in report["unreadable"]:
+            print(f"unreadable\t-\t{path}")
+        if report["docker"]["state"] == "unknown":
+            print(f'docker_unknown\t-\t{report["docker"].get("reason")}')
+        print(f'kept: {report["listed"]} listed, status {report["status"]}')
+    if report["listed"]:
+        return 1
+    return 2 if report["discovery_incomplete"] else 0
+
+
 def main() -> int:
+    if sys.argv[1:2] == ["kept"]:
+        return kept_main(sys.argv[2:])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", action="append", default=[])
     parser.add_argument("--builder", action="append", default=[])
