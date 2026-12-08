@@ -66,7 +66,9 @@ window.
   against the shared reservations, samples, stops the running phase at the
   floor (each phase in its own process group, with the caller's umask),
   writes a private `receipt.json` and mails the release. `retire <list>`
-  removes images by exact ID from `ID TAG` lines (tag still on the ID, one
+  removes images by exact ID from `ID TAG` lines (the list file comes from `mktemp`
+  or the project's own directory, never a fixed `/tmp` name: a write refused on
+  another user's file leaves their list in place, and retire reads it; tag still on the ID, one
   tag, no container; no force, no prune); `plan-retire --prefix <repo>
   --plans <open plan dir> [--toolchain <list>] --write <list>` proposes that
   list by stage rule 6 (KEEP with the reason: container, newest two, open
