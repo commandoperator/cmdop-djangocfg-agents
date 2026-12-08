@@ -1,10 +1,11 @@
 {
-  "version": "3.6.5",
+  "version": "3.6.6",
   "django_cfg": "2.4.188",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
     "npm-v0.1.73",
+    "npm-v0.1.74",
     "npm-v2.1.678",
     "npm-v2.1.679",
     "npm-v2.1.680",
@@ -157,7 +158,7 @@
     "base/release/performance.md": "631f17ac04b3a5b7401fe1bbcfa82fbe341d0cd65b68e01702141da7b1630087",
     "base/release/seo.md": "4177b7818849ef2a69b8a618a8aac5e9d11b2b72d06acb16ec2adfdc6d7d309b",
     "base/release/site-replacement.md": "b17e9b1135b95ddd4bc142c6cd7fdfaff04c3fd52f033613abd789a89b4e1156",
-    "base/release/stages.md": "5e0b439385aa109397b5f10e1f0360a6d737f95b5e039a5275bd64fe513c8ac3",
+    "base/release/stages.md": "d5ffb4a5698c5272f6fdb10fc7fd818c823f12d6ca890b0b3051c65f1cc4f9df",
     "base/session-start.sh": "947b32d0cc55cd9db6ebcd14ed9d55039b0c4dcf553014a3e271568c456e439b",
     "base/skills/README.md": "3de145295daaad71bb374517a4840929e988b0284b4198265e8570d153b1ae18",
     "base/skills/design-directions/SKILL.md": "d8226d2b74fe2d4b126259368c4c4ed295762e89a3570d505bca168cb5e13e81",

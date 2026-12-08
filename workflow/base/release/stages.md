@@ -122,9 +122,16 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    it opened 3/3.)
 10. **Stage 2 and later reach the internet only through an allow-list egress.** The application containers sit on an
    `internal: true` network. One egress container is on that network and on an egress network, and it is the only
-   way out: [`egress-proxy.py`](../tools/egress-proxy.py) (stdlib, no decryption). Port 8888 is HTTP CONNECT for clients that
-   honour a proxy; port 443 is TLS passthrough by SNI for clients that ignore proxies, which reach it through
-   `extra_hosts` mapping the provider's name to the proxy's static IP. The client still verifies the real
+   way out: [`egress-proxy.py`](../tools/egress-proxy.py) (stdlib, no decryption). Port 8888 is HTTP CONNECT. The
+   application names the proxy in its configuration: in a Django-CFG project (2.4.188 and later)
+   `EGRESS__PROXY_URL=http://egress:8888` (`DjangoConfig.egress`), and every outbound client of the framework
+   (chat and LLM features, MCP, OAuth, payments, Telegram, S3, IndexNow, the e-mail gateway) uses it explicitly
+   and ignores ambient proxy variables; compose service names, private addresses and `direct_hosts` go direct.
+   Keep the ambient `HTTP(S)_PROXY`/`NO_PROXY` block for third-party tools (pip, Node). SMTP is not HTTP: give the
+   mail host its own route or use the HTTP e-mail gateway. Port 443 (TLS passthrough by SNI, reached through
+   `extra_hosts` mapping a provider's name to the proxy's static IP) is only for a client that can be given no
+   proxy at all; a project that maps provider names this way and runs Django-CFG 2.4.188 or later moves to the
+   configuration instead. The client still verifies the real
    certificate. `EGRESS_ALLOW` lists exact `host:port` pairs (empty refuses to start), committed beside the
    compose file and named in the stage plan; widening it is a reviewed change. Acceptance includes the deny side:
    a non-listed `CONNECT` answers 403, and a direct connection from an application container fails. Give each
