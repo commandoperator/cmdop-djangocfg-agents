@@ -53,6 +53,17 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    a pushed commit, never from a dirty tree, and stage 4 deploys the same commit that
    passed stage 3. A fix found at stage 3 goes back to the lane, lands on `main`,
    and stage 3 runs again.
+   **`main` is always releasable.** A lane merges into `main` only what can ship: its gates passed and a user
+   sees nothing half-done. Unfinished work is either not wired into the application (it lives in Storybook only)
+   or sits behind a flag that is off. The release candidate is **HEAD of `main` when the release gates
+   start** (the gates need an exact commit). The release lead does not ask other agents which commit; it
+   announces once to everyone: "candidate <sha> = HEAD of main, tag after the gates", and only someone who
+   knows of a problem in `main` answers. What merges during the gates goes to the next release. The candidate
+   changes only on a red gate: the fix goes forward into `main` and the new candidate is the new HEAD. A break
+   in `main` is fixed or reverted forward in `main` by its author; no hand-picked commit list for a release. The one
+   exception is the [hotfix path](docker-builds.md#hotfix-when-main-is-far-ahead) of a fix that already landed
+   on `main`. Serving lines such as a shared Storybook mirror `main` plus pinned external versions; they are
+   not a separate development branch.
    A long-lived stage environment builds from a **git worktree detached at its registered commit**, never from a
    copied source tree. Advancing it is one heavy-write window: a paired database and media backup with a restore
    check, `git checkout --detach <commit>`, `make update-images`, the schema check, `make update-runtime-check`

@@ -59,6 +59,14 @@ laptop that stays free.
   access; a refusal means it is off, so ask the owner);
   a share link to one preview that the owner makes; a browser extension reading
   the owner's already signed-in browser, read-only.
+- **Turning `preview_open` on for an agent** (CMDOP machine 0.1.35+): add the
+  owner's CMDOP MCP connector once at user scope on the machine where the
+  sessions run (`claude mcp add --scope user --transport http cmdop <the
+  owner's contour>/mcp/`), sign in with `/mcp`; the owner allows it on the
+  consent page and then grants the `http` class on that agent's row under
+  Connections. Without `http`, `preview_open` is not listed at all;
+  `previews_list` works with the ordinary grant. The agent may add the
+  connector; the consent and the `http` grant are the owner's.
 - Host browser automation is for **bounded automated checks and batch pictures**
   (browser-mode story tests, MCP test-run, axe, reference pairs, regression
   shots), not another interactive review environment. Ship fonts as webfonts
