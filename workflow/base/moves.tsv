@@ -29,3 +29,17 @@ notion.md	integrations/notion-crm.md	leads into a Notion CRM
 external-service-usage-alerts.md	integrations/service-usage-alerts.md	provider quota and cost alerts
 npm-packages.md	upstream/publishing-packages.md	was already a stub pointing there
 monitoring/	host/monitoring.md	the folder became one page
+credential-gate.py	tools/credential-gate.py	a tool beside its test, out of the page folders (3.6.0)
+credential-gate.test.py	tools/credential-gate.test.py	a tool beside its test, out of the page folders (3.6.0)
+egress-proxy.py	tools/egress-proxy.py	a tool beside its test, out of the page folders (3.6.0)
+egress-proxy.test.py	tools/egress-proxy.test.py	a tool beside its test, out of the page folders (3.6.0)
+framework-images.py	tools/framework-images.py	a tool beside its test, out of the page folders (3.6.0)
+framework-images.test.py	tools/framework-images.test.py	a tool beside its test, out of the page folders (3.6.0)
+framework.mjs	tools/framework.mjs	a tool beside its test, out of the page folders (3.6.0)
+framework.test.mjs	tools/framework.test.mjs	a tool beside its test, out of the page folders (3.6.0)
+host-footprint.py	tools/host-footprint.py	a tool beside its test, out of the page folders (3.6.0)
+host-footprint.test.py	tools/host-footprint.test.py	a tool beside its test, out of the page folders (3.6.0)
+host-window.py	tools/host-window.py	a tool beside its test, out of the page folders (3.6.0)
+host-window.test.py	tools/host-window.test.py	a tool beside its test, out of the page folders (3.6.0)
+lane-audit.py	tools/lane-audit.py	a tool beside its test, out of the page folders (3.6.0)
+lane-audit.test.py	tools/lane-audit.test.py	a tool beside its test, out of the page folders (3.6.0)

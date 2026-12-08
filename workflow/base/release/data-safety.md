@@ -60,7 +60,11 @@ restore of everything.
   group: `database<TAB>schema.table glob<TAB>owned|rederivable<TAB>reason`; a check fails on any table no row
   matches, so a new table is classified when it is created. Until the rebuild proof exists, the whole database
   stays `owned`. The host keeps backing up whole databases; once a project's proof is in, it may leave the data of
-  `rederivable` groups out of the nightly dump (`--exclude-table-data`) while keeping their schema.
+  `rederivable` groups out of the nightly dump (`--exclude-table-data`) while keeping their schema. The host
+  keeps that list as one reviewed file per database (`schema.table<TAB>reason`; a line without a reason stops the
+  backup), filled from the project's own declaration (for example a command that prints the exclusion lines), and
+  updates it only when the project sends a changed list. Observed: about 1 GB of journals nobody references left
+  a 3 GB nightly catalogue dump.
 - **Checking big backups.** Every night only integrity: each archive is readable (`pg_restore --list`, object count
   compared with the previous night) and the backup repository passes its own check of a data subset. The full
   restore drill runs on a rotation, one large database per night and each at least weekly, into a throwaway server of

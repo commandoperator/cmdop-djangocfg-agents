@@ -122,7 +122,7 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    it opened 3/3.)
 10. **Stage 2 and later reach the internet only through an allow-list egress.** The application containers sit on an
    `internal: true` network. One egress container is on that network and on an egress network, and it is the only
-   way out: [`egress-proxy.py`](../egress-proxy.py) (stdlib, no decryption). Port 8888 is HTTP CONNECT for clients that
+   way out: [`egress-proxy.py`](../tools/egress-proxy.py) (stdlib, no decryption). Port 8888 is HTTP CONNECT for clients that
    honour a proxy; port 443 is TLS passthrough by SNI for clients that ignore proxies, which reach it through
    `extra_hosts` mapping the provider's name to the proxy's static IP. The client still verifies the real
    certificate. `EGRESS_ALLOW` lists exact `host:port` pairs (empty refuses to start), committed beside the
@@ -138,6 +138,18 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    One exception: the gateway that publishes the stage's loopback ports needs a non-internal network for the
    port mapping. It may sit on a small separate ingress network when it only proxies to internal service names
    and runs no outbound client; name it in the stage plan.
+11. **A project that releases from `main` often keeps Stage 2 on `main` by itself, and releases only what it
+   saw live there.** This is for the framework, a shared library or any project whose release is cut from `main`
+   several times a week. Its Stage 2 runs from a worktree detached at `origin/main`, separate from every working
+   checkout; Storybook and other serving lines mount the same worktree. A host timer (every few minutes, a light
+   window job) fetches; on a new commit it checks it out, migrates, restarts or reloads and runs the smoke. On a
+   failed migration or smoke the stand returns to the previous commit and records the refusal. Every run writes
+   one state file: commit, previous commit, promoted and smoked times, smoke result with its checks, refusal, a
+   proof that the code runs from the stage tree (the imported file of the package), receipt path. **Release gate:**
+   the stand's commit equals the release candidate (HEAD of `main` when the gates start) and its smoke is green.
+   The host coordinator watches the state file and opens one incident when the stand stays behind `main` for
+   more than an hour, its smoke is red, a promotion was refused, or the promoter stopped. Observed: a framework
+   stand frozen on a snapshot nine days old, and a release that left with no live check.
 
 ## Who owns what
 

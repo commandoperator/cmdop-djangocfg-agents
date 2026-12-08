@@ -184,7 +184,9 @@ function staleMentions(project, base, listFile) {
   const olds = [...moves.keys()].sort((a, b) => b.length - a.length)
     .map((o) => esc(o) + (o.endsWith('/') ? '' : '(?![\\w.-])'));
   const re = new RegExp('(?<![\\w-])(base/)(' + olds.join('|') + ')', 'g');
-  const own = (f) => !/(^|\/)(@agents|node_modules|@rules\/shared)\//.test(f) && !f.startsWith('@workflow/base/') &&
+  // Evidence and closed plans are records of what ran then: their paths stay as they were.
+  const own = (f) => !/(^|\/)(@agents|node_modules|@rules\/shared|evidence|completed|archive)\//.test(f) &&
+    !f.startsWith('@workflow/base/') &&
     f !== INDEX.split(sep).join('/') && !/(^|\/)CHANGELOG\.md$/.test(f) &&
     /(\.(md|mdx|json|mjs|cjs|js|ts|tsx|py|sh|txt|ya?ml|toml)|(^|\/)Makefile[^/]*)$/.test(f);
   const out = [];

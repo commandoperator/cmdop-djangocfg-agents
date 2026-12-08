@@ -312,8 +312,8 @@ The tool needs Python 3.10+ and Git:
 
 ```bash
 make lane-status
-python3 @workflow/base/lane-audit.py --project .
-python3 @workflow/base/lane-audit.py --project . --inventory /private/lane-inventory.json --admit --verify-remote --min-free-gib 10
+python3 @workflow/base/tools/lane-audit.py --project .
+python3 @workflow/base/tools/lane-audit.py --project . --inventory /private/lane-inventory.json --admit --verify-remote --min-free-gib 10
 ```
 
 The last command checks a prospective extra lane; choose the storage
@@ -420,7 +420,7 @@ read-only audit, confirm live remote refs, inspect ignored receipts and
 actual owners/processes, and measure storage on the declared roots:
 
 ```bash
-python3 @workflow/base/lane-audit.py --project . --detail --claims /private/path/claim-snapshot.json
+python3 @workflow/base/tools/lane-audit.py --project . --detail --claims /private/path/claim-snapshot.json
 ```
 
 The script reports counts, branch/head, status/ignored evidence signals
@@ -440,9 +440,9 @@ roots and Git configuration. Default operation is local/read-only.
 
 ```bash
 make lane-doctor
-python3 @workflow/base/lane-audit.py --project . --doctor --verify-remote \
+python3 @workflow/base/tools/lane-audit.py --project . --doctor --verify-remote \
   --remote origin --integration-branch main --patch-equivalence --docker-mounts
-python3 @workflow/base/lane-audit.py --project . --doctor --summary --format markdown
+python3 @workflow/base/tools/lane-audit.py --project . --doctor --summary --format markdown
 ```
 
 Supply the same declared copy paths, claim snapshot and storage floor as

@@ -266,8 +266,8 @@ declared local Docker endpoint, not an application's container.
 
 ```bash
 make host-status
-python3 @workflow/base/host-footprint.py --root /data --root /var
-python3 @workflow/base/host-footprint.py --capacity-only \
+python3 @workflow/base/tools/host-footprint.py --root /data --root /var
+python3 @workflow/base/tools/host-footprint.py --capacity-only \
   --reserve /data 10.5 4294967296 --reserve /var 10.5 5368709120
 ```
 
@@ -345,7 +345,7 @@ window.
   result, start/min/end bytes of both filesystems, phases and a receipt
   path with its SHA-256. Images, volumes and services are left as the
   receipt says; nothing is half-built.
-- **One tool, not per-project wrappers.** [`host-window.py`](../host-window.py)
+- **One tool, not per-project wrappers.** [`host-window.py`](../tools/host-window.py)
   with the host's JSON config (`--config` or `$HOST_WINDOW_CONFIG`: state
   directory, queue file, mail root, coordinator mailbox, floor and its
   reason, Docker and data filesystems, light limit and slots, priority

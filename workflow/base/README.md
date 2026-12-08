@@ -77,9 +77,10 @@ rest; review the diff like any dependency upgrade.
 
 ## Map
 
-Pages are grouped by the question a reader has. Tools (`*.py`, `*.mjs` with their tests) sit at the top level
-for now; `practice.mjs`, `session-start.sh` and `manifest.json` stay there for good. Paths that moved in 3.5.0 are
-listed in [moves.tsv](moves.tsv); `make practice-relink` rewrites a project's links to them.
+Pages are grouped by the question a reader has. Companion tools sit in [tools/](#tools), each beside its test;
+`practice.mjs`, `session-start.sh` and `manifest.json` stay at the top level for good. Every path that moved
+(pages in 3.5.0, tools in 3.6.0) is listed in [moves.tsv](moves.tsv); `make practice-relink` rewrites a project's
+links and commands to them.
 
 **[start/](start/brief.md): beginning work or a project**
 
@@ -144,6 +145,18 @@ listed in [moves.tsv](moves.tsv); `make practice-relink` rewrites a project's li
 |---|---|
 | [notion-crm.md](integrations/notion-crm.md) | Leads into a Notion CRM database, from credentials to monitoring |
 | [service-usage-alerts.md](integrations/service-usage-alerts.md) | Provider quota and cost evidence, owner acknowledgement, safe actions |
+
+<a id="tools"></a>**tools/: companions run by the Makefile or the host** (read-only unless named otherwise)
+
+| Tool | What | Page |
+|---|---|---|
+| `framework.mjs` | framework versions: status, update, finish | [framework-updates.md](upstream/framework-updates.md) |
+| `framework-images.py` | development images and runtime check after a framework update | [framework-updates.md](upstream/framework-updates.md) |
+| `lane-audit.py` | worktree budget, admission, doctor | [lanes.md](teamwork/lanes.md) |
+| `host-footprint.py` | host footprint and retention classes | [build-host.md](host/build-host.md) |
+| `host-window.py` | the shared heavy-write window: classes, admission, floor, priority, retire | [build-host.md](host/build-host.md#shared-build-host-one-heavy-write-window) |
+| `credential-gate.py` | fails when an image carries credential files or values | [docker-builds.md](host/docker-builds.md#build-context-and-secrets) |
+| `egress-proxy.py` | allow-list egress for Stage 2 and later | [stages.md](release/stages.md#rules) |
 
 **Also here:** [skills/](skills/README.md) (playbooks), [custom-template/](custom-template/README.md) (what a
 project's own layer holds), `githooks/`.

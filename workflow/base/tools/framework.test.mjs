@@ -83,8 +83,8 @@ test('CLI runs through the consumer practice directory symlink',t=>{
   const root=mkdtempSync(join(tmpdir(),'framework-entrypoint-'));
   t.after(()=>rmSync(root,{recursive:true,force:true}));
   mkdirSync(join(root,'@workflow'));
-  symlinkSync(fileURLToPath(new URL('.',import.meta.url)),join(root,'@workflow/base'),'dir');
-  const cli=join(root,'@workflow/base/framework.mjs');
+  symlinkSync(fileURLToPath(new URL('..',import.meta.url)),join(root,'@workflow/base'),'dir');
+  const cli=join(root,'@workflow/base/tools/framework.mjs');
   const args=['--project',root,'--py-dir','','--fe-dir',''];
   assert.equal(execFileSync(process.execPath,[cli,...args,'status'],{encoding:'utf8'}).trim(),'framework: SKIPPED (no framework pins)');
   assert.equal(execFileSync(process.execPath,[cli,...args,'python-target','--plan','{"django-cfg":"2.4.140"}'],{encoding:'utf8'}).trim(),'2.4.140');
@@ -93,7 +93,7 @@ test('CLI runs through the consumer practice directory symlink',t=>{
 
 test('Makefile skips solvers for verified current locks and rejects empty CLI output',t=>{
   const f=fixture(t,'2.4.140','2.1.678');
-  const base=fileURLToPath(new URL('.',import.meta.url));
+  const base=fileURLToPath(new URL('..',import.meta.url));
   mkdirSync(join(f.root,'@workflow'));
   symlinkSync(base,join(f.root,'@workflow/base'),'dir');
   const mock=join(f.root,'registry.mjs');
@@ -226,7 +226,7 @@ test('keep-python retains the exact registry-backed lock without reading PyPI',a
 
 test('Makefile keep-Python skips uv entirely and retains its full lock while qualifying npm',t=>{
   const f=fixture(t,'2.4.157','2.1.684');
-  const base=fileURLToPath(new URL('.',import.meta.url));
+  const base=fileURLToPath(new URL('..',import.meta.url));
   mkdirSync(join(f.root,'@workflow'));
   symlinkSync(base,join(f.root,'@workflow/base'),'dir');
   const mock=join(f.root,'registry.mjs');

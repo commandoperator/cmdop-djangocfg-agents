@@ -80,7 +80,7 @@ NODE_AVAILABLE = $(if $(strip $(NODE)),1)
 
 .PHONY: lane-status lane-admit lane-doctor host-status host-audit host-capacity update update-locks update-images update-runtime-preflight update-runtime-check practice-update practice-update-local practice-update-linked practice-sync practice-status practice-check practice-githooks practice-init-templates practice-relink
 FRAMEWORK_ARGS = --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
-FRAMEWORK = $(NODE) @workflow/base/framework.mjs $(FRAMEWORK_ARGS)
+FRAMEWORK = $(NODE) @workflow/base/tools/framework.mjs $(FRAMEWORK_ARGS)
 practice-status:  ## read-only: practice and actual published framework versions
 	@if [ -z "$(NODE_AVAILABLE)" ]; then echo "practice-status: SKIPPED (no node and no DEV_IMAGE)"; echo "framework: SKIPPED"; exit 0; fi; \
 	if $(PRACTICE_REGISTERED) && [ ! -e $(PRACTICE_DIR)/.git ]; then \
@@ -247,13 +247,13 @@ update-locks:  ## align only the declared framework packages with a verified reg
 	$(FRAMEWORK) verify-locks --plan "$$P"
 
 update-runtime-preflight:  ## verify explicit development target before editing dependency locks
-	@$(UPDATE_PYTHON) @workflow/base/framework-images.py preflight --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
+	@$(UPDATE_PYTHON) @workflow/base/tools/framework-images.py preflight --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 
 update-runtime-check:  ## read-only installed dependency drift; no build/start/refresh
-	@$(UPDATE_PYTHON) @workflow/base/framework-images.py check --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
+	@$(UPDATE_PYTHON) @workflow/base/tools/framework-images.py check --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 
 update-images:  ## rebuild selected dev images, refresh mounted dependencies and verify installed versions
-	@$(UPDATE_PYTHON) @workflow/base/framework-images.py update --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
+	@$(UPDATE_PYTHON) @workflow/base/tools/framework-images.py update --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 
 practice-init-templates:  ## first setup: materialize project-owned guides and board from the installed base
 	@[ -n "$(NODE_AVAILABLE)" ] || { echo "practice-init-templates: Node or DEV_IMAGE required"; exit 1; }
@@ -279,13 +279,13 @@ practice-githooks:  ## install the practice git hooks for this clone (wrappers i
 # copy roots, claim snapshot and storage floor; never auto-delete.
 LANE_AUDIT_ARGS ?=
 lane-status:  ## inspect local Git lane capacity and claim/evidence gaps
-	@$(UPDATE_PYTHON) @workflow/base/lane-audit.py --project . --summary $(LANE_AUDIT_ARGS)
+	@$(UPDATE_PYTHON) @workflow/base/tools/lane-audit.py --project . --summary $(LANE_AUDIT_ARGS)
 
 lane-admit:  ## check a prospective extra lane (does not create it)
-	@$(UPDATE_PYTHON) @workflow/base/lane-audit.py --project . --admit --verify-remote $(LANE_AUDIT_ARGS)
+	@$(UPDATE_PYTHON) @workflow/base/tools/lane-audit.py --project . --admit --verify-remote $(LANE_AUDIT_ARGS)
 
 lane-doctor:  ## inspect refs, evidence and optional remote/runtime state (read-only)
-	@$(UPDATE_PYTHON) @workflow/base/lane-audit.py --project . --doctor $(LANE_AUDIT_ARGS)
+	@$(UPDATE_PYTHON) @workflow/base/tools/lane-audit.py --project . --doctor $(LANE_AUDIT_ARGS)
 
 # Host-only read-only footprint, not a task-lane guard or cleanup command.
 # Set project-specific paths/builders in the custom layer. Capacity checks
@@ -294,10 +294,10 @@ HOST_STATUS_ARGS ?=
 HOST_AUDIT_ARGS ?=
 HOST_CAPACITY_ARGS ?=
 host-status:  ## bounded host filesystem and Docker metadata snapshot
-	@$(UPDATE_PYTHON) @workflow/base/host-footprint.py $(HOST_STATUS_ARGS)
+	@$(UPDATE_PYTHON) @workflow/base/tools/host-footprint.py $(HOST_STATUS_ARGS)
 
 host-audit:  ## deeper optional host sample with explicit BuildKit cache records
-	@$(UPDATE_PYTHON) @workflow/base/host-footprint.py --cache $(HOST_STATUS_ARGS) $(HOST_AUDIT_ARGS)
+	@$(UPDATE_PYTHON) @workflow/base/tools/host-footprint.py --cache $(HOST_STATUS_ARGS) $(HOST_AUDIT_ARGS)
 
 host-capacity:  ## measure explicit device floor + planned writes (no Docker query)
-	@$(UPDATE_PYTHON) @workflow/base/host-footprint.py --capacity-only --require-reserve $(HOST_CAPACITY_ARGS)
+	@$(UPDATE_PYTHON) @workflow/base/tools/host-footprint.py --capacity-only --require-reserve $(HOST_CAPACITY_ARGS)
