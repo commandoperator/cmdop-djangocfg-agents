@@ -153,6 +153,12 @@ a listed set of method + path; everything else answers 404.** One contract, two 
 - **The list is code, reviewed like a migration**: method + path pattern per entry, kept next to the handler (or
   in the gateway labels), each entry tied to a screen that needs it. A new browser call is a new entry; an entry no
   screen uses is removed.
+- **An entry limits values, not only names.** A list entry that allows known query parameter names still returns
+  everything when a value is empty: the filter drops an empty `?ids=` and the lookup becomes the whole list. The
+  handler validates each value (required ones present, types and counts bounded, each parameter once, page and
+  page size capped), rebuilds the upstream query from the validated values instead of forwarding the query string,
+  and answers 404 to anything else, so an outside probe can watch it. (2026-12-08: `?ids=` empty returned a whole
+  catalogue through a site proxy.)
 - **The route handler forwards, it does not trust.** It forwards `Authorization` (the session is a Bearer token from
   the generated store) and a fixed allow-list of request headers (`Content-Type`, `Accept`, `Accept-Language`,
   `If-None-Match`); it **does not pass the browser's cookies** through to Django; it strips client-sent

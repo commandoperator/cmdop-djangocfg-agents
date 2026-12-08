@@ -49,9 +49,12 @@ window.
   receipt says; nothing is half-built.
 - **Read the answer, not only the exit code.** `retire` proves each removal with a
   `removed <tag> <id>` line; a list of bare IDs exits 0 and removes nothing, so check
-  for those lines (or that the tags are gone). A retry loop retries only on rc 75
-  (window busy); any other code is a refusal to read and fix, never a reason to
-  run again two minutes later. (2026-12-08: a retire that removed nothing was
+  for those lines (or that the tags are gone). The window owns three exit codes: 75
+  (lock or slots busy), 76 (no grant) and 3 (`/var` headroom short); a phase never
+  exits with one of them, because the window passes a phase's code through. One
+  bounded wait loop in the project's window wrapper (callers write none) retries 75,
+  and 3 only when the window log shows no failed phase; any other code is a refusal
+  to read and fix, never a reason to run again two minutes later. (2026-12-08: a retire that removed nothing was
   reported done, and a gate refused for running from a worktree was retried ten times.)
 - **Archives from a Mac.** A tar made on macOS carries `._*` resource files and
   the Mac's uid. Create it with `COPYFILE_DISABLE=1 tar --no-xattrs`, extract with
