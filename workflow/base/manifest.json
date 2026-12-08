@@ -1,5 +1,5 @@
 {
-  "version": "3.4.152",
+  "version": "3.4.153",
   "django_cfg": "2.4.185",
   "framework_releases": [
     "npm-v0.1.70",
@@ -161,7 +161,7 @@
     "base/lane-audit.test.py": "75842b758686a2bfac355e545b6f13153d9f7d1dd0fb677ef05be9cc67774ca9",
     "base/monitoring/README.md": "3c0da15e0f5845a975186d9b196991b7b14b6a68327230786d46da2408e29a17",
     "base/multi-agent-lanes.md": "94d93b71352b23b819fce7bbbe999db8a85430cbf264796f9c3974f74e6c271b",
-    "base/new-project.md": "2d50ec2be7dce26d1dd73081c5f8fcd233b3d8c643ebf49d068c6cf1f97d4abb",
+    "base/new-project.md": "24a9e916d7775f67aa495890da56cd9694dc4d420e10cd797262d4bb019c1d89",
     "base/notion.md": "f65c021709551a9fb4f2250ffaf212198d4dc073cb7eb41e24290dc7f457aa11",
     "base/npm-packages.md": "e85ef1e801c082ce9ca5ae0e7e1744c08b841c1fbf0bf8e40ebeb66dac58fdad",
     "base/plans-and-journal.md": "dd1a384f291bd05013fbf8084ab5b514e8bfcd78d35d50f21c4c8c518042a64b",

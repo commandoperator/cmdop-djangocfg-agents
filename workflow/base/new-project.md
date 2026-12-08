@@ -76,10 +76,13 @@ workspace follow the steps below.
    any inapplicable stage and its reason in the project's stage table.
 7. **Gates.** Add `practice.mjs check --project .` (or `make practice-check`) to the project's gates beside
    the applicable type-check, tests and story suite. Run them once per batch on the host.
-8. **Second factor.** A Django-CFG project pins
+8. **Sign-in and the authenticator.** Sign-in by a one-time code sent to the
+   email is mandatory and universal in every Django-CFG project: never disable,
+   bypass or make it optional. Separately, the authenticator app (TOTP,
+   `TwoFactorConfig`) is pinned
    `two_factor = TwoFactorConfig(enabled=True, enforcement="optional")` with a
-   one-line reason: TOTP is each user's own choice and required of nobody,
-   staff included. Strict staff Admin MFA (`AdminAccessConfig`) stays off.
-   `required`, `admin_only` or Admin MFA need the owner's decision for that
-   project, recorded in its guide. A project that already enforces keeps its
-   setting until the owner changes it; never relax it as a cleanup.
+   one-line reason: each user's own choice, required of nobody, staff
+   included. Strict staff Admin MFA (`AdminAccessConfig`) stays off.
+   TOTP `required`, `admin_only` or Admin MFA need the owner's decision for
+   that project, recorded in its guide. A project that already enforces keeps
+   its setting until the owner changes it; never relax it as a cleanup.
