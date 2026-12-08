@@ -99,6 +99,11 @@ Develop the UI in Storybook before wiring it to live data:
   run them (render, play function, axe) as their first tool.
 - Accessibility checks block on baseline stories. They find what review and
   unit tests miss.
+- A play function waits for what it asserts: content inside a Sheet, Popover or
+  Dialog is checked with `await waitFor(() => expect(el).toBeVisible())`, not a
+  bare `expect` right after the click (the portal animates in). A reflow or
+  zoom matrix sets its conditions (200% font size, width) before the story
+  loads, for example with `page.addInitScript`, not after the play has run.
 - One version line for Storybook, its addons, Vitest and Playwright, upgraded
   together.
 - Light, dark and system themes. The theme toolbar offers all three and starts

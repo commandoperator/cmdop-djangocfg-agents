@@ -112,7 +112,9 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    itself, and needs several consecutive passes. A single probe seconds after `healthy` is not a gate,
    and an automatic rollback on such a probe is a false failure. Record the samples in the receipt.
    Use [`tools/wait-routed.py`](../tools/wait-routed.py) `URL... --deadline 90 --passes 3` instead of a script
-   of your own (three projects wrote one before it existed).
+   of your own (three projects wrote one before it existed). Every probe after the swap goes through it or the
+   same converge loop, page and content checks included, not only the health URL: a page check fired once right
+   after a green health wait still meets the edge gap (2026-12-08: a good candidate rolled back on one page 404).
    (GitPromo Stage 3, 2026-12-06: a one-shot probe ~3 s after healthy saw the edge 404 and rolled back
    a good candidate.)
 
@@ -159,6 +161,11 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    The host coordinator watches the state file and opens one incident when the stand stays behind `main` for
    more than an hour, its smoke is red, a promotion was refused, or the promoter stopped. Observed: a framework
    stand frozen on a snapshot nine days old, and a release that left with no live check.
+12. **A cheap check never waits for the release.** A check that runs in seconds and needs no service
+   (generated-client drift, contract or version stamps, schema snapshots) runs in every commit's gate, not only
+   in the release job. A test that SKIPs when its input is missing is not coverage: the gate that owns the
+   check runs it with the input present, and a SKIP in that gate fails it. (2026-12-08: a drift found only at
+   release time had been in `main` for days behind a skipped test.)
 
 ## After every release or promotion
 

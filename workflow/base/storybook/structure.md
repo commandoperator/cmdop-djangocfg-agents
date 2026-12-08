@@ -56,8 +56,11 @@ A regrouping is a change like any other, done in one lane and checked:
    baseline ID still exists and that no extra or duplicate ID appeared.
 3. Look stories up by exact ID in maps and tests, never by title prefix: a
    prefix lookup is what breaks when titles move.
-4. Check the built index (count, groups, largest group), render one story from
-   every group in a browser, and screenshot the sidebar with the roots in order.
+4. Restart the dev Storybook after adding, moving or renaming story files: its
+   importer map is built at start, so a new file can be listed in the index and
+   still fail to load. Then check the built index (count, groups, largest group),
+   render one story from every group in a browser, and screenshot the sidebar
+   with the roots in order.
 5. Publish a revision-qualified private review link ([previews](../host/build-host.md));
    earlier review links stay open until their reviews close.
 
