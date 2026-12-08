@@ -91,6 +91,10 @@ In [Security and dependency maintenance](security-and-dependencies.md#continuous
    codegen and migrations only where the release notes require them. Review the
    diff and commit the update separately, then use the project's own deployment
    process. One project goes first; the others follow once it is green.
+6. **Take it the same day.** A framework release is taken once its publication admission has passed and goes through
+   Stage 2, the release candidate and production like any release, the same working day. "Take it with the next
+   regular release" is not a plan: the project falls behind the version baseline and misses the fixes other projects
+   already rely on. Several releases that arrive while one is in flight go together as the newest one.
 
 **End of `make update`: codegen, gates, receipt.** `make update` ends with
 `update-finish` (`framework-finish.py`). The project declares its steps once in

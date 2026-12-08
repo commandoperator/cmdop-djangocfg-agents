@@ -88,6 +88,13 @@ were dropped on purpose and are not coming back.
   field error. `fieldErrors` maps each field to its messages. `isAuthError` is
   401, `isPermissionError` is 403 only. Branch on `instanceof APIError` or on
   `error.name`.
+- **A screen tells refusals apart by their code, not their status.** Two refusals
+  with one status (403 "needs a second factor" and 403 "not the owner") differ
+  only in the body's machine code and details. Read them from `APIError.response`
+  / `details` and parse the details with their schema. A project's own wrapper over
+  the client (an IPC bridge, a retry or toast layer) keeps the code and the details;
+  it never reduces an error to status and message. (2026-12-08: two wrappers in one
+  product dropped them, and the screens could not say which refusal it was.)
 - **Zod is soft.** A response that misses its schema dispatches the
   `zod-validation-error` window event (`onValidationError`), and the call
   returns the data as the server sent it; `ErrorTrackingProvider` and devtools

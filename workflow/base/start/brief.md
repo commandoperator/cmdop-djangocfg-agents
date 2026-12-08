@@ -27,7 +27,7 @@ For a React project using its own toolchain, follow the [standalone frontend gui
   the web and not memory. An empty `@agents` means a fresh clone: `git submodule update --init
   @agents`.
 - **Current:** `make practice-status` at session start (a hook runs it); on `BEHIND`, `make practice-update`, review,
-  commit on its own.
+  commit on its own. A "Practice X released" mail is taken in the same working pass, not left to pile up.
 - **Security and currency:** check due status at every session start/resume.
   [Continuous security and dependency maintenance](../upstream/security-and-dependencies.md#continuous-security-and-dependency-maintenance-mandatory)
   requires daily advisory triage, at least weekly complete dependency/runtime/image/host
@@ -92,6 +92,14 @@ When the owner is away, keep working through the plan until it is done: the plan
 review and refine the plan as you go, and stop only on a decision that is the owner's (write it into the plan as the
 exact question). Sub-agents get separate paths and do not run builds; builds and tests run once, at the end. Report
 at the end, briefly: done, verified, skipped, blocked, next ([working rules](../teamwork/working-rules.md#reports)).
+
+**An approved task runs to its end.** Once the owner has approved a task (a release, a rollout, an update), it goes
+through every stage it needs, production included, without asking again between stages. The only stops are the owner's
+decisions listed below and anything the project's custom layer adds; if the custom layer needs the owner's go for
+production, ask for it once, at the start, for the whole path. When a step waits on something outside the session (the
+build window, a quota, another team's answer), tell the owner in one line what it waits for and until when, and go on
+with other items. (GitPromo, 2026-12-08: an approved rollout asked "RC and production?" twice, and five framework
+releases sat as "next regular release".)
 
 ## What is never done without the owner
 
