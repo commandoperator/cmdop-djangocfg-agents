@@ -74,6 +74,11 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    The rest goes when a new one is published. An image is also kept while an **open** plan pins it as its rollback
    or release candidate. A receipt or a closed plan that only records an image ID as history does not keep the
    image; the receipt keeps the ID as text. Remove by exact image ID, never by prune, and record the bytes freed.
+   Pinned toolchain images (code generators, native SDK builders, linters) that the project lists by digest in a
+   checked-in toolchain list are kept like a current build; the stage table names the list (for example
+   `deploy/toolchain-images.txt`). A tool must not hide its pin inside a script where retention cannot see it.
+   A build-only image (codegen, toolbox) has no rollback: the previous ID left untagged by a rebuild is removed by
+   exact ID in the same window, unless a container or an open plan uses it.
 7. **Before a heavy build**, the build host's storage preflight; the project's custom layer names the command and the
    free-space floor ([concurrency](concurrency.md)).
 
