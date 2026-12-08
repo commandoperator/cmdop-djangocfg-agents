@@ -175,10 +175,20 @@ database consoles, the API schema and docs of a closed API, and any side service
 - **Django refuses the admin on public hosts** even if a router appears by mistake: `admin_access.allowed_networks`
   can restrict the caller network. Set `operator_access.hosts` for shared staff routes and
   `admin_access.hosts` if the admin uses a different private host. Guarded routes answer 404 on public hosts.
+- **A private admin keeps the standard path `/admin/`.** Once the tunnel and the host guard close it, a secret
+  path protects nothing and costs configuration, a warning and confusion in checks. Owner, 2026-12-08: all our
+  private admins use the admin path. The guard (`admin_access.hosts` naming only the private host) is what keeps
+  `/admin/` at 404 on every public host; Django's W011 about the default path is expected on such a deployment.
+  A project that moves from a secret path keeps the old path answering 404, not redirecting.
+- **Verify the private path through the real tunnel link**, signed in through the workspace, never with a request
+  that sets the private `Host` header by hand: the tunnel may forward another host to the application, and only
+  the real link shows it. The CMDOP preview reaches the application with the loopback host of the published port, so `admin_access.hosts` lists the preview host plus `localhost` and `127.0.0.1` (loopback cannot reach Django through the public proxy). Guard by host, not by network: preview requests carry the edge address in `X-Forwarded-For`, so `admin_access.allowed_networks` set to loopback or the gateway would refuse the preview. *Observed 2026-12-08:* a forged-Host check answered 302 while the real link gave 404.
 - **Without CMDOP** the same rule holds with another private path the owner chooses (a zero-trust access proxy, an
   SSH forward for a one-off); the choice is recorded in `@rules/custom/`. Never a public login page in front of it.
 - **Check from outside before release**: every public host answers 404 for the admin path, the schema path and the
-  dashboards; `docker ps` on the server shows no Traefik router label on an operator container; DNS has no name
+  dashboards. Every host routed to the same Django counts, the MCP and other secondary hosts too: a guard or router
+  written for the API host does not cover them (*observed 2026-12-08* in two projects: the MCP host served the
+  production admin login); `docker ps` on the server shows no Traefik router label on an operator container; DNS has no name
   for an operator surface.
 
 Run `cfg exposure check` from the build host with the public site and gateway origins and the

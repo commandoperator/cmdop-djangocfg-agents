@@ -1,6 +1,6 @@
 {
-  "version": "3.6.7",
-  "django_cfg": "2.4.189",
+  "version": "3.6.8",
+  "django_cfg": "2.4.190",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -73,10 +73,11 @@
     "pypi-v2.4.186",
     "pypi-v2.4.187",
     "pypi-v2.4.188",
-    "pypi-v2.4.189"
+    "pypi-v2.4.189",
+    "pypi-v2.4.190"
   ],
   "files": {
-    "base/README.md": "de549b663abb0b373962ae2eab739912bab67d2aaacc1941c2981cc07d0ec511",
+    "base/README.md": "e748e812e072e2f683e7bc49bdf2a101d99989423abe2a2b5b06678f265a3075",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
     "base/custom-template/Makefile.practice": "fd0b6b3a52577987daaa37b1929a5b0148c5884820f5cff125b04e1f6575b7f6",
     "base/custom-template/README.md": "6bfcba4980b25838c8e8a5c0add2bd056428486456183188a92cab79e3f049ff",
@@ -205,6 +206,8 @@
     "base/tools/lane-audit.py": "63fc2056675a821b63a6902431a283e94b8c8911b994e89034a8f62966ca35a4",
     "base/tools/lane-audit.test.py": "75842b758686a2bfac355e545b6f13153d9f7d1dd0fb677ef05be9cc67774ca9",
     "base/tools/seo-check.py": "d7a773ea104810de0741ba000f3a2e7171d0a4a63860f32ae154928047c07fbd",
+    "base/tools/stack-versions.py": "eb0b11c8bcc9715790aa8a9450d448ff1eaae8c5980fd401944f9760119841e7",
+    "base/tools/stack-versions.test.py": "342af46d17ebdad3510cdda4fc2f4990ea9dde6b25bbd0125a8c891292b560c1",
     "base/upstream/contributing.md": "78bcfed7f214043c7cb8f65e7c28dac70c5cf703229423b10fd82364021f7039",
     "base/upstream/development-runtime.md": "d993c5d3c87e994606d41e765a64ef6c6d14c57717ca38bbcad028d6ceb3aa06",
     "base/upstream/framework-updates.md": "4864c2a17d15910b9b75de1dbfa5962963c976aa01a0edd3f88941d915f98fe5",
@@ -221,7 +224,7 @@
     "rules/django/djangocfg/assistant.md": "2dca154e3a58350f6ef501089001e31241a419d045cb7ea294a36e62f9d0014c",
     "rules/django/djangocfg/capability-map.md": "50d7788fe4eaf0b62938e328406d70e4cb7a499c1f69e2d04c1460274f05dd3f",
     "rules/django/djangocfg/realtime.md": "95c5723a24837966bb8ee45412c1df8a8a874f843656a75ad728b7b70d9f9c71",
-    "rules/django/djangocfg/working-with-the-framework.md": "1f5e63ed163487cd32ee041975811ba252217bd514f58d95ba56eb079da68a4f",
+    "rules/django/djangocfg/working-with-the-framework.md": "3cd45a8f3ddbc5b0fc439ddcaf433d26b3c3fe01c1c469f4b079217551adbc37",
     "rules/django/general/README.md": "3bb8e9fc08297f2cc129a2b643f72632be3ab6a6e3c454d24ff68d10a7e1d77f",
     "rules/django/general/agent-ready-development.md": "6867e11bd9b83fb1f55d2d7fe6c2df1fd6411d1bfa2e3c2dc466a98ac0be1ff1",
     "rules/django/general/api-contracts-and-codegen.md": "09552872fbcbc4c395aac3ca6b0c3a8000688b0603a5498084fcd9fd7535c4db",
@@ -234,7 +237,7 @@
     "rules/django/general/nested-apps-and-super-apps.md": "a45d817509d12fd3af01d7cb142273330afd9d031b2076c4d911d637585ddd46",
     "rules/django/general/observability-and-incidents.md": "953eac2d5b37c7600e62db368f5e178d51641e07249dfb685c9e19e42c37648d",
     "rules/django/general/python-code-quality.md": "8553b040870ae99d77a3fe8bf7cff03eba6b3a9a6a13a8456a3e8e9e25bad804",
-    "rules/django/general/security-and-tenancy.md": "e79f792d4596acce83de1985aa9a1f7d6fae214ef449232c5da6e75008db21dd",
+    "rules/django/general/security-and-tenancy.md": "4b1bbb74c16c3816f61da85c21df704d2a8f6636678542f39fe645724607874d",
     "rules/django/general/services-errors-and-integrations.md": "ad8d80652ab9742a6d1c269a236a69cf87fa4e541fc53207ce03ffe4e79eee94",
     "rules/django/general/testing-and-verification.md": "0b66da0a2aaf12ea379ccefb94ffec84470274cea008ffe5b4789de8d77a2351",
     "rules/frontend/djangocfg/README.md": "ccd16a393e707eebe3ebea0f2a177a3ea2a690b2ad0614aff47c23f16bd1a07b",
@@ -269,7 +272,7 @@
     "rules/frontend/general/localisation.md": "a8d8dc08ad24660f14151369f9a0c186a234116557b17c7f4bea6a0f57970c73",
     "rules/frontend/general/navigation-layout-and-responsive.md": "208fbd388af748ec4f4018ede78dbf97c89987c0102be6fa7fa00d443a4aaa3b",
     "rules/frontend/general/product-ux.md": "e94d99689d21fa102662f667b1f61829c9f4de28cc4c4c33b4fe976486d8c3f3",
-    "rules/frontend/general/seo-and-indexing.md": "a7a3c834dd2910cc9a9c977b48cb73f188aadf8462b6475491c79f18e30af90b",
+    "rules/frontend/general/seo-and-indexing.md": "2ff0852c072f5f8bd998e209989f70386080285560895a63b0cf9699d58e2112",
     "rules/frontend/general/state-and-data.md": "7f39ad6fc9933f45787b188ba067f8133d1effd46251a386b8cf1fe61a14fb09",
     "rules/frontend/general/stylesheets-and-class-lists.md": "0ec2a4a4b01d0cb80c92fcaa0ad1a6860a0bd6d8152fcde15cef8a189f892536",
     "rules/frontend/general/tokens-themes-and-styles.md": "679fcd022d6eb3f5b2b943db45a1208dcdb3606396d257c8fb1ad3194e3bafe4",

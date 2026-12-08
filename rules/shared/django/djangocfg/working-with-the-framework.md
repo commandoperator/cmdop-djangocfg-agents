@@ -58,6 +58,34 @@ symptom is a framework command that vanished (`Unknown command: 'gen'` from
 `make gen-ts`) or a fix that "stopped working"; `make install-local` restores it.
 Run `make install` when returning to PyPI is what you actually want.
 
+## The environment equals the lock
+
+The lock is the only source of versions. A green run on other versions is a false gate.
+
+- **Build every environment from the lock**: images with `uv sync --frozen --no-dev`, local and CI with
+  `uv sync --frozen`, Node with `pnpm install --frozen-lockfile`. Never `pip install` a version by hand into a
+  project environment. `uv pip install .` and `pip install -r` resolve afresh and ignore the lock: every image
+  of the project counts, side services (parsers, crawlers, FastAPI workers) included, and each has its own
+  `uv.lock`. *Observed 2026-12-08:* two projects' parser images resolved pydantic at build time with no lock.
+- **A gate runs through `uv run` or `make test`** (they sync), or after
+  `uv sync --frozen --inexact --all-extras --check` exits 0. A bare `.venv/bin/python` without that check is not a
+  gate. The one exception is the editable framework above (`make install-local`): it is for developing the
+  framework, never the run that releases a project.
+- **Stage 2 smoke prints what the application actually runs** (django-cfg, pydantic, pydantic-settings, Django)
+  and compares it with the lock; a mismatch is red.
+- **pydantic and pydantic-settings move as a pair** (2.14 with settings below 2.15 breaks at start).
+
+*Observed 2026-12-08:* the framework's own tests ran two hours on pydantic 2.13 while the lock said 2.14: a bare
+`.venv/bin/python` never syncs.
+
+## Version baseline
+
+Every project takes the current baseline in its next ordinary release (Production follows its own Stage 2); a
+project below it says why in its plan. Practices updates this line after a framework release.
+
+**Baseline (2026-12-08):** django-cfg 2.4.189 or later, pydantic 2.14.4 with pydantic-settings 2.16.4, Django
+6.1.4, Python 3.12 or later (3.13 is in use). Moving from Django 5.2 is its own task, not part of an ordinary release.
+
 ## Logs, caches and generated code
 
 - **Logging** is `logging.getLogger(__name__)`. `get_logger`, `DjangoLogger` and

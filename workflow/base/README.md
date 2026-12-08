@@ -166,6 +166,7 @@ links and commands to them.
 | `host-window.py` | the shared heavy-write window: classes, admission, floor, priority, retire | [build-host.md](host/heavy-write-window.md#shared-build-host-one-heavy-write-window) |
 | `credential-gate.py` | fails when an image carries credential files or values | [docker-builds.md](host/docker-builds.md#build-context-and-secrets) |
 | `keep-pull.py` | `git pull` that keeps the host-only files in `checkout.keep` (writes the checkout) | [docker-builds.md](host/docker-builds.md#build-context-and-secrets) |
+| `stack-versions.py` | read-only fleet report: Python dependency versions each running container uses vs its project lock vs the version baseline; flags below-baseline, lock-mismatch, bad pairs, containers without a project | [working-with-the-framework.md](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/djangocfg/working-with-the-framework.md) |
 | `egress-proxy.py` | allow-list egress for Stage 2 and later | [stages.md](release/stages.md#rules) |
 
 **Also here:** [skills/](skills/README.md) (playbooks), [custom-template/](custom-template/README.md) (what a

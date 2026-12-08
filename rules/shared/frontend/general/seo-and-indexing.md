@@ -120,13 +120,20 @@ Check: the production host serves no `noindex` and the robots.txt of production,
 
 1. A cacheable public page sends no `Set-Cookie`, does not redirect by reader, and says `s-maxage`, never
    `no-store`; error statuses and RSC requests are never cached at the edge.
-2. A long edge TTL needs a purge on deploy; otherwise cap it (about an hour for docs).
+   A site-wide `Cache-Control` in `next.config` `headers()` silently overrides the `s-maxage` Next sets on ISR
+   pages: send `no-store` only on the routes that need it (private sections, files, API), never on `/:path*`. A
+   response that carries both `x-nextjs-cache` and `no-store` is this mistake.
+2. A long edge TTL needs a purge on deploy; otherwise cap it (about an hour for docs). Cap Next's `expireTime`
+   too (one day, `86400`): its default of a year becomes a `stale-while-revalidate` of a year, and the edge obeys it.
 3. On a first-load path import from a subpath, not a barrel that re-exports a heavy engine.
 4. Targets: TTFB under 300 ms on an edge hit; mobile LCP under 2.5 s and INP under 200 ms in field data; TBT under
    300 ms in the lab. Judge by field data, use the lab to find the cause, repeat a run before believing it.
 
 Check: `curl -s -o /dev/null -D - URL` twice with GET: MISS then HIT with a rising `age`; Search Console Core Web
-Vitals after a release.
+Vitals after a release. Where the edge challenges scripts (bot protection answers 403 with `cf-mitigated`), never
+change the user agent or bypass the challenge: the proof is the origin's own headers (`s-maxage`, no `no-store`, no
+`Set-Cookie`, requested over the private network) plus the zone analytics cache status for that path over the last
+hour, read with the project's read-only analytics token.
 
 ## Analytics
 
