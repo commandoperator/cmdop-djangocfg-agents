@@ -1,0 +1,389 @@
+#!/usr/bin/env python3
+"""host-window: one shared heavy-write window on a build host used by several projects.
+
+Practice companion (build-host.md, "Shared build host: one heavy-write window").
+Everything host-specific comes from a JSON config (--config, or $HOST_WINDOW_CONFIG):
+  {"state_dir": ".../capacity", "queue": ".../QUEUE.md", "mail_root": ".../agents-mail",
+   "coordinator": "<mailbox>", "floor": <bytes on the Docker filesystem>, "floor_reason": "...",
+   "docker_fs": "/var", "data_fs": "/data", "light_max": <bytes>, "light_slots": 3}
+
+What it does for a project's own phases (it adds no build logic):
+  - light job (planned <= light_max): no queue grant, one of light_slots;
+  - heavy job: an open queue line for the project (the coordinator's grant) + the one exclusive lock;
+  - both: atomic admission on free - floor - other reservations (2x planned for light, 1x for heavy),
+    2 s sampling of both filesystems, abort of the running phase (own process group) below the floor,
+    rollback tags before the phases, receipt.json (0600), release mail to the next holder + coordinator.
+
+  host-window run --project <mailbox> [--next <mailbox>] --out <lab> --planned-bytes N [--heavy] \
+      [--rollback src=dst ...] --phase name=command [...] [--image ref ...]
+  host-window retire LIST     # "ID TAG" lines: exact ID, tag still on it, one tag, no container; no force, no prune
+  host-window status          # heavy holder, reservations, headroom and queue
+"""
+import argparse, datetime, fcntl, hashlib, json, os, re, shlex, signal, subprocess, sys, threading, time
+
+CFG = {}
+STATE = LOCK = QUEUE = MAIL = RESV = ADMIT = COORD = DOCKER_FS = DATA_FS = None
+FLOOR = LIGHT_MAX = LIGHT_SLOTS = None
+
+
+def load_config(path):
+    global CFG, STATE, LOCK, QUEUE, MAIL, RESV, ADMIT, COORD, DOCKER_FS, DATA_FS, FLOOR, LIGHT_MAX, LIGHT_SLOTS
+    path = path or os.environ.get("HOST_WINDOW_CONFIG")
+    if not path:
+        sys.exit("host-window: give --config or HOST_WINDOW_CONFIG (host JSON)")
+    CFG = json.load(open(os.path.expanduser(path)))
+    STATE = os.path.expanduser(CFG["state_dir"])
+    LOCK = os.path.join(STATE, "heavy-write.lock")
+    QUEUE = os.path.expanduser(CFG["queue"])
+    MAIL = os.path.expanduser(CFG.get("mail_root", ""))
+    RESV = os.path.join(STATE, "reservations")
+    ADMIT = os.path.join(STATE, "admission.lock")
+    COORD = CFG.get("coordinator", "")
+    DOCKER_FS = CFG.get("docker_fs", "/var")
+    DATA_FS = CFG.get("data_fs", DOCKER_FS)
+    FLOOR = int(CFG["floor"])
+    LIGHT_MAX = int(CFG.get("light_max", 15 * 1024 ** 3))
+    LIGHT_SLOTS = int(CFG.get("light_slots", 3))
+
+
+EXIT_BUSY, EXIT_NO_GRANT, EXIT_FLOOR = 75, 76, 3
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def reservations():
+    out = []
+    os.makedirs(RESV, exist_ok=True)
+    for n in os.listdir(RESV):
+        p = os.path.join(RESV, n)
+        try:
+            r = json.load(open(p))
+        except (OSError, ValueError):
+            continue
+        if alive(int(r.get("pid", 0))):
+            out.append(r)
+        else:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+    return out
+
+
+def utc(ts=None):
+    return datetime.datetime.fromtimestamp(ts or time.time(), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def avail(path):
+    st = os.statvfs(path)
+    return st.f_bavail * st.f_frsize
+
+
+def sh(cmd):
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def granted(queue, project):
+    """An open queue line (not DONE) that names the project."""
+    try:
+        lines = open(queue).read().splitlines()
+    except OSError:
+        return None
+    for ln in lines:
+        m = re.match(r"\s*\d+[a-z]?\.\s+([a-z0-9-]+):\s*(.*)", ln)
+        if m and m.group(1) == project and not m.group(2).startswith("DONE"):
+            return ln.strip()
+    return None
+
+
+class Sampler(threading.Thread):
+    def __init__(self, floor, interval=2.0):
+        super().__init__(daemon=True)
+        self.floor, self.interval = floor, interval
+        self.samples, self.stop_ev, self.breach = [], threading.Event(), None
+        self.on_breach = None
+
+    def take(self):
+        s = (time.time(), avail(DOCKER_FS), avail(DATA_FS))
+        self.samples.append(s)
+        if s[1] < self.floor and self.breach is None:
+            self.breach = s
+            if self.on_breach:
+                self.on_breach(s)
+        return s
+
+    def run(self):
+        while not self.stop_ev.is_set():
+            self.take()
+            self.stop_ev.wait(self.interval)
+
+    def summary(self, idx):
+        vals = [s[idx] for s in self.samples]
+        return {"start": vals[0], "min": min(vals), "end": vals[-1]} if vals else {}
+
+
+def image_id(ref):
+    r = sh(["docker", "image", "inspect", ref, "--format", "{{.Id}}"])
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def cmd_run(a):
+    global RESV, STATE
+    STATE = os.path.dirname(os.path.abspath(a.lock))
+    RESV = os.path.join(STATE, "reservations")
+    out = os.path.abspath(a.out)
+    os.makedirs(out, exist_ok=True)
+    # Phases inherit the caller's umask (a stage checkout may need group modes); only our own
+    # logs, samples and receipt are private (0600 via os.open below).
+    caller_umask = os.umask(0o077)
+    os.umask(caller_umask)
+    light = (not a.heavy) and 0 < a.planned_bytes <= LIGHT_MAX
+    if not a.heavy and a.planned_bytes <= 0:
+        print("host-window: give --planned-bytes (light if <= 15 GiB) or --heavy", file=sys.stderr)
+        return 2
+    line = "light (no queue grant needed)" if light else granted(a.queue, a.project)
+    if not line:
+        print(f"host-window: no open grant for '{a.project}' in {a.queue}; ask the coordinator", file=sys.stderr)
+        return EXIT_NO_GRANT
+    # Admission is atomic: check the shared budget and register under one short lock.
+    os.makedirs(RESV, exist_ok=True)
+    afd = os.open(a.admit or os.path.join(STATE, "admission.lock"), os.O_RDWR | os.O_CREAT, 0o664)
+    fcntl.flock(afd, fcntl.LOCK_EX)
+    fd = None
+    try:
+        if light:
+            for i in range(1, LIGHT_SLOTS + 1):
+                cand = os.open(os.path.join(os.path.dirname(a.lock), f"light-{i}.lock"), os.O_RDWR | os.O_CREAT, 0o664)
+                try:
+                    fcntl.flock(cand, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fd = cand
+                    break
+                except BlockingIOError:
+                    os.close(cand)
+            if fd is None:
+                print(f"host-window: all {LIGHT_SLOTS} light slots busy; retry later", file=sys.stderr)
+                return EXIT_BUSY
+        else:
+            fd = os.open(a.lock, os.O_RDWR | os.O_CREAT, 0o664)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print("host-window: heavy-write lock busy", file=sys.stderr)
+                return EXIT_BUSY
+        res = reservations()
+        others = sum(int(r.get("planned", 0)) for r in res)
+        if light and not any(r.get("class") == "heavy" for r in res):
+            # A legacy slot script may hold the heavy lock without a reservation: assume 25 GiB for it.
+            probe = os.open(a.lock, os.O_RDWR | os.O_CREAT, 0o664)
+            try:
+                fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(probe, fcntl.LOCK_UN)
+            except BlockingIOError:
+                others += 25 * 1024 ** 3
+            finally:
+                os.close(probe)
+        head = avail(DOCKER_FS) - a.floor - others
+        need = a.planned_bytes * (2 if light else 1)
+        if head < need:
+            print(f"host-window: /var headroom {head} B (free - floor - reserved {others}) < needed {need} B; wait",
+                  file=sys.stderr)
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            return EXIT_FLOOR
+        resv_path = os.path.join(RESV, f"{a.project}-{os.getpid()}.json")
+        json.dump({"project": a.project, "pid": os.getpid(), "planned": a.planned_bytes,
+                   "class": "light" if light else "heavy", "start": utc()}, open(resv_path, "w"))
+    finally:
+        fcntl.flock(afd, fcntl.LOCK_UN)
+        os.close(afd)
+    phases = []
+    for p in a.phase:
+        name, _, cmd = p.partition("=")
+        if not name or not cmd:
+            print(f"host-window: bad --phase {p!r} (use name=command)", file=sys.stderr)
+            return 2
+        phases.append((name.strip(), cmd.strip()))
+    rec = {"tool": "host-window", "class": "light" if light else "heavy", "reserved_by_others": others,
+           "project": a.project, "grant": line, "out": out,
+           "floor_var": a.floor, "planned_bytes": a.planned_bytes, "start": utc(),
+           "phases": [], "rollback": [], "images": {}, "result": None}
+    current = {"proc": None}
+    sampler = Sampler(a.floor)
+
+    def breach(s):
+        p = current["proc"]
+        if p and p.poll() is None:
+            try:
+                os.killpg(p.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+
+    sampler.on_breach = breach
+    first = sampler.take()
+    rc = 0
+    if first[1] - a.planned_bytes < a.floor:
+        rec["result"] = f"PREFLIGHT_BELOW_FLOOR /var {first[1]} - planned {a.planned_bytes} < {a.floor}"
+        rc = EXIT_FLOOR
+    else:
+        sampler.start()
+        for spec in a.rollback:
+            src, _, dst = spec.partition("=")
+            sid = image_id(src)
+            if not sid:
+                rec["rollback"].append({"src": src, "dst": dst, "error": "source missing"})
+                continue
+            if not image_id(dst):
+                sh(["docker", "tag", src, dst])
+            rec["rollback"].append({"src": src, "dst": dst, "id": image_id(dst)})
+        for name, cmd in phases:
+            ph = {"name": name, "cmd": cmd, "start": utc(), "var_start": avail(DOCKER_FS)}
+            with os.fdopen(os.open(os.path.join(out, f"{name}.log"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as log:
+                current["proc"] = subprocess.Popen(cmd, shell=True, stdout=log, stderr=subprocess.STDOUT,
+                                                   start_new_session=True, preexec_fn=lambda: os.umask(caller_umask))
+                prc = current["proc"].wait()
+            ph.update(end=utc(), var_end=avail(DOCKER_FS), rc=prc)
+            rec["phases"].append(ph)
+            if sampler.breach:
+                rec["result"] = f"ABORTED_FLOOR in {name}: /var {sampler.breach[1]} < {a.floor}"
+                rc = EXIT_FLOOR
+                break
+            if prc != 0:
+                rec["result"] = f"FAILED phase {name} rc={prc}"
+                rc = prc if 0 < prc < 256 else 1
+                break
+        sampler.stop_ev.set()
+        sampler.join(timeout=5)
+        sampler.take()
+    for ref in a.image:
+        rec["images"][ref] = image_id(ref)
+    rec["var"], rec["data"] = sampler.summary(1), sampler.summary(2)
+    rec["samples"] = len(sampler.samples)
+    rec["end"] = utc()
+    rec["result"] = rec["result"] or "OK"
+    with os.fdopen(os.open(os.path.join(out, "samples.tsv"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        for t, v, d in sampler.samples:
+            f.write(f"{int(t)}\t{v}\t{d}\n")
+    rpath = os.path.join(out, "receipt.json")
+    with os.fdopen(os.open(rpath, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        json.dump(rec, f, indent=2)
+    digest = hashlib.sha256(open(rpath, "rb").read()).hexdigest()
+    try:
+        os.unlink(resv_path)
+    except OSError:
+        pass
+    fcntl.flock(fd, fcntl.LOCK_UN)
+    os.close(fd)
+    released = utc()
+    if light:
+        with open(os.path.join(STATE, "light-log.tsv"), "a") as f:
+            f.write(f"{released}\t{a.project}\t{a.planned_bytes}\t{rec['var'].get('start')}\t"
+                    f"{rec['var'].get('min')}\t{rec['var'].get('end')}\t{rec['result']}\t{rpath}\n")
+    if a.next and not light:
+        body = (f"from: {a.project}\nto: {a.next}, {COORD}\nkind: handoff\npriority: urgent\n\n"
+                f"{a.project} RELEASES heavy-write.lock at {released} (host-window; flock -n free). "
+                f"Next holder per QUEUE.md: {a.next}.\n\n"
+                f"Result: {rec['result']}\n"
+                f"/var start {rec['var'].get('start')} B, min {rec['var'].get('min')} B, end {rec['var'].get('end')} B; "
+                f"floor {a.floor}.\n/data start {rec['data'].get('start')} B, min {rec['data'].get('min')} B, "
+                f"end {rec['data'].get('end')} B.\n"
+                f"Phases: " + ", ".join(f"{p['name']} rc={p['rc']}" for p in rec["phases"]) + "\n"
+                f"Receipt: {rpath} sha256 {digest}\n")
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M")
+        for box in (a.next, COORD):
+            d = os.path.join(a.mail_root, box, "inbox")
+            if os.path.isdir(d):
+                p = os.path.join(d, f"{stamp}-{a.project}-window-released.md")
+                if not os.path.exists(p):
+                    with open(p, "w") as f:
+                        f.write(body)
+                    os.chmod(p, 0o664)
+    print(json.dumps({"result": rec["result"], "receipt": rpath, "sha256": digest,
+                      "var": rec["var"], "released": released}))
+    return rc
+
+
+def cmd_retire(a):
+    """Rule 6 removal by exact ID: tag still points at ID, one tag, no containers; no -f, no prune."""
+    rc = 0
+    before = avail(DOCKER_FS)
+    for raw in open(a.list):
+        parts = raw.split()
+        if len(parts) < 2 or raw.lstrip().startswith("#"):
+            continue
+        iid, tag = parts[0], parts[1]
+        now = image_id(tag)
+        full = image_id(iid)
+        if not full or not now or now != full:
+            print(f"skip {tag}: points at {now}, expected {iid}")
+            continue
+        tags = sh(["docker", "image", "inspect", full, "--format", "{{len .RepoTags}}"]).stdout.strip()
+        ctr = sh(["docker", "ps", "-aq", "--filter", f"ancestor={full}"]).stdout.split()
+        if tags != "1" or ctr:
+            print(f"skip {tag} {iid}: tags={tags} containers={len(ctr)}")
+            continue
+        r = sh(["docker", "image", "rm", tag])
+        state = "failed" if r.returncode else ("tag-only" if image_id(full) else "removed")
+        rc = rc or (1 if r.returncode else 0)
+        print(f"{state} {tag} {iid}")
+    print(f"/var {before} -> {avail(DOCKER_FS)} delta {avail(DOCKER_FS) - before}")
+    return rc
+
+
+def cmd_status(a):
+    global RESV
+    RESV = os.path.join(os.path.dirname(os.path.abspath(a.lock)), "reservations")
+    r = sh(["bash", "-c", f"lsof -t {shlex.quote(a.lock)} 2>/dev/null | xargs -r ps -o pid=,etime=,args= -p"])
+    print("heavy lock holder:", r.stdout.strip() or "free")
+    res = reservations()
+    for x in res:
+        print(f"reservation: {x['class']} {x['project']} pid {x['pid']} planned {x['planned']} since {x['start']}")
+    reserved = sum(int(x.get("planned", 0)) for x in res)
+    print(f"/var {avail(DOCKER_FS)} B free, floor {FLOOR}, reserved {reserved}, "
+          f"headroom {avail(DOCKER_FS) - FLOOR - reserved} B; /data {avail(DATA_FS)} B free")
+    try:
+        print(open(a.queue).read())
+    except OSError:
+        print("no queue file")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", default=None, help="host JSON (or $HOST_WINDOW_CONFIG)")
+    ap.add_argument("--lock", default=None, help="heavy lock (default: <state_dir>/heavy-write.lock)")
+    ap.add_argument("--queue", default=None)
+    ap.add_argument("--admit", default=None, help="admission lock (default: beside --lock)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--project", required=True)
+    r.add_argument("--next", help="mailbox of the next holder (QUEUE.md); omit to release silently")
+    r.add_argument("--out", required=True, help="lab dir for logs, samples.tsv, receipt.json")
+    r.add_argument("--floor", type=int, default=None)
+    r.add_argument("--planned-bytes", type=int, default=0, help="expected peak write on the Docker filesystem (measure it: last window's start-min)")
+    r.add_argument("--heavy", action="store_true", help="force the exclusive heavy class (needs a QUEUE.md grant)")
+    r.add_argument("--rollback", action="append", default=[], metavar="SRC=DST")
+    r.add_argument("--phase", action="append", default=[], metavar="NAME=COMMAND")
+    r.add_argument("--image", action="append", default=[], help="image refs whose IDs go into the receipt")
+    r.add_argument("--mail-root", default=None)
+    t = sub.add_parser("retire")
+    t.add_argument("list")
+    sub.add_parser("status")
+    a = ap.parse_args()
+    load_config(a.config)
+    a.lock = a.lock or LOCK
+    a.queue = a.queue or QUEUE
+    if a.cmd == "run":
+        a.floor = FLOOR if a.floor is None else a.floor
+        a.mail_root = a.mail_root or MAIL
+    return {"run": cmd_run, "retire": cmd_retire, "status": cmd_status}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

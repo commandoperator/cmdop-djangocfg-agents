@@ -59,6 +59,11 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    (MATCH) and the stage gates. Rollback is the previous commit, the rollback image tags and a dependency-volume
    refresh, plus the backup restore only if the schema moved. No per-release exchange scripts. A code advance and a
    framework update may share the window when neither migrations nor Dockerfiles change.
+   The stage worktree is prepared once so a checkout can be mounted and built as is: a sparse set that excludes
+   tracked secrets (`.env*` except examples, key and certificate files, provider key JSON), so they never reach a
+   bind mount or a build context; the mountpoint directories that nested mounts need (media, staticfiles);
+   and group modes for containers that run as a non-owner uid (`umask 0002`, `g+rwX`, setgid directories). A
+   stopped service is started again with `compose up --no-build` before the runtime check.
 3. **The plan says the stage.** The plan of the task carries `Stage: <n> <name>` beside its Next action and moves it
    when an exit is green, with the evidence ([plans and journal](plans-and-journal.md)). The board shows tasks by stage,
    so it is visible where work waits.
@@ -114,7 +119,14 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    a non-listed `CONNECT` answers 403, and a direct connection from an application container fails. Give each
    new network an explicit `subnet` (default address pools run out on a shared build host). When recreating a
    container that others join through `network_mode: service:…`, recreate those joiners too, or they lose their
-   network. Databases, caches and internal services never get an egress route.
+   network. Databases, caches and internal services never get an egress route. Harden the egress container:
+   `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, a small memory limit, a static `ipv4_address` on the
+   internal network and `net.ipv4.ip_unprivileged_port_start=0` to bind 443 without root. Containers in
+   `network_mode: service:X` share X's hosts file, so the `extra_hosts` mapping goes on X. The proxy logs one
+   line per decision.
+   One exception: the gateway that publishes the stage's loopback ports needs a non-internal network for the
+   port mapping. It may sit on a small separate ingress network when it only proxies to internal service names
+   and runs no outbound client; name it in the stage plan.
 
 ## Who owns what
 

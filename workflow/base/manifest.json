@@ -1,5 +1,5 @@
 {
-  "version": "3.4.150",
+  "version": "3.4.151",
   "django_cfg": "2.4.185",
   "framework_releases": [
     "npm-v0.1.70",
@@ -72,7 +72,7 @@
     "base/README.md": "8cb5c5fbfc7975b4e83cc17d9d48b971f29a0ed8abb173eff09b29c227371c65",
     "base/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/brief.md": "52b5f1d1d8bc4031abe138f0df1fbcde0364ae7b7f77676e0e6227b807c2435f",
-    "base/build-host.md": "a7e4a2d25dff7e8ef669c44af712271aac89895a1a136cf61c3a4e0d0b36c394",
+    "base/build-host.md": "e7c9a2482b81a88ec6dd76e3af7db6d886795450128513754d5a5fd9143947e0",
     "base/cmdop-public-repositories.md": "b89b66c8044100ad376833b1fe5c2815ad6d983bec56ad452d9ebdd8f7cea069",
     "base/concurrency.md": "d66c28f2183c1000549aad0cfb43f04888f97bf7b9b723697c5ae1ab6616639d",
     "base/contributing-upstream.md": "d05514d8ef5041036e32ea47087bbb925df90304162ca6c6600c0a11f4c3cbff",
@@ -155,6 +155,8 @@
     "base/hooks.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
     "base/host-footprint.py": "4a1eea9da232842d6cc3468870e662dc7253d893a9098489c3cf4be49cdfb0e6",
     "base/host-footprint.test.py": "1d60e8eaefe8be4bcb161cddb4645799a550c89937d4dd5060536bc26762c166",
+    "base/host-window.py": "0cdb658a0934ff389e8a1ff4158c7a97435db548a3ab1577b7236f7330ba7f0c",
+    "base/host-window.test.py": "486855eb7d69835021f82843d50476842123df6be03228a15c53cc0e106caf26",
     "base/lane-audit.py": "63fc2056675a821b63a6902431a283e94b8c8911b994e89034a8f62966ca35a4",
     "base/lane-audit.test.py": "75842b758686a2bfac355e545b6f13153d9f7d1dd0fb677ef05be9cc67774ca9",
     "base/monitoring/README.md": "3c0da15e0f5845a975186d9b196991b7b14b6a68327230786d46da2408e29a17",
@@ -173,7 +175,7 @@
     "base/skills/practice-update/SKILL.md": "3c8cc69e33d28e4511f441443adf15c2a054b4bfb4fa18faeedcf55e43e8f87d",
     "base/skills/run-gate-and-explain/SKILL.md": "b70b277c0f57ca341ec0ed760a558943fa8a70122a263d1d893636811c2f3303",
     "base/skills/upstream-a-lesson/SKILL.md": "f4283733b3125dd3b3c9c11ca99efe4059696e66a8f41402b764841c3a0fd114",
-    "base/stages.md": "5136faf6097dd9bdfe21d3b296d95e3e14bdb238768957d9e23240566791b598",
+    "base/stages.md": "a2b4cc211b15aedc6dcd9bea0cfc09d85b44780836d527b0a32d67f7b500c7a6",
     "base/standalone-frontend.md": "ef40281daf502ceaee5a6cf89cb18a5f959c8864b53cc48b1daea49104c157c8",
     "base/storybook-first.md": "c0e32a9ebdd541e2e785f6e80a76b390682a95d97fb803fec62e671e92ecf2ca",
     "base/storybook-structure.md": "2097eef52431be188c03197083d17bcba812439fdb3baf294f702457e8490113",

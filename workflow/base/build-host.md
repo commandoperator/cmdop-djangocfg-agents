@@ -315,17 +315,21 @@ window.
   result, start/min/end bytes of both filesystems, phases and a receipt
   path with its SHA-256. Images, volumes and services are left as the
   receipt says; nothing is half-built.
-- **One tool, not per-project wrappers.** The host's custom layer names
-  one window tool, for example
-  `<host>-window run --project <mailbox> --next <mailbox> --out <lab>
-  --phase name=command ... [--rollback src=dst] [--image ref]
-  [--planned-bytes N]`. It checks the grant in the queue, holds the lock,
-  samples, aborts on the floor (each phase in its own process group),
-  writes `receipt.json` and mails the release. Its `retire <list>`
-  removes images by exact ID from `ID TAG` lines (tag still points at the
-  ID, one tag, no container; no force, no prune). Its `status`
-  shows the holder and the queue. The project's phases stay its own
-  commands; the tool adds no build logic.
+- **One tool, not per-project wrappers.** [`host-window.py`](host-window.py)
+  with the host's JSON config (`--config` or `$HOST_WINDOW_CONFIG`: state
+  directory, queue file, mail root, coordinator mailbox, floor and its
+  reason, Docker and data filesystems, light limit and slots). The host may
+  install it under a short name with its config. Run
+  `host-window run --project <mailbox> [--next <mailbox>] --out <lab>
+  --planned-bytes N [--heavy] [--rollback src=dst] --phase name=command ...
+  [--image ref]`. It checks the class and the grant, admits atomically
+  against the shared reservations, samples, stops the running phase at the
+  floor (each phase in its own process group, with the caller's umask),
+  writes a private `receipt.json` and mails the release. `retire <list>`
+  removes images by exact ID from `ID TAG` lines (tag still on the ID, one
+  tag, no container; no force, no prune); `status` shows holders, headroom
+  and the queue. The project's phases stay its own commands; the tool adds
+  no build logic.
 
 ## Docker during development: clean as you go
 
