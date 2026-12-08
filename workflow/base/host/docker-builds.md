@@ -60,6 +60,14 @@ corrected. A development tree never serves an environment.
   `--revision <commit>` at Stage 3 and 4: the image must name that commit in
   `org.opencontainers.image.revision`. A label inherited from a base image, or none, fails. Observed in three
   projects: a missing revision label, a missing source label, and a base image's revision on a project image.
+- **The same check runs on the tree.** `credential-gate --tree .` lists tracked files (`git ls-files`) with
+  the image rules and the same allow file; `make practice-check` runs it, and the pre-commit hook refuses a
+  staged credential file (`--staged`). An env file is reported by the names of variables that hold a value,
+  never the values. Fix a finding by untracking the file (values to a server-only env file outside the
+  checkout, a `*.example` with empty values kept, `.gitignore` updated) or by a line in
+  `@workflow/custom/credential-allow.txt` with the reason. From Practice 3.6.3 a project with tracked
+  credential files fails practice-check until it does one of the two. Observed: tracked `.env.secrets`,
+  `.env.prod` and `.env` with set values in three repositories.
 - **A credential found is a credential leaked.** A key or `.env` that reached
   an image, a tracked file or git history is treated as compromised: the
   owner rotates it at the provider first; then it leaves the tree, the image

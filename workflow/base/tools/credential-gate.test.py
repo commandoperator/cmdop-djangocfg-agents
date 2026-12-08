@@ -102,5 +102,73 @@ class DockerRoundTrip(unittest.TestCase):
             shutil.rmtree(d)
 
 
+
+class Tree(unittest.TestCase):
+    """--tree and --staged: tracked or staged credential files fail, names only, allow file honoured."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        g = ["git", "-C", self.dir, "-c", "user.email=t@t", "-c", "user.name=t"]
+        self.git = lambda *a: subprocess.run([*g, *a], check=True, capture_output=True)
+        self.git("init", "-q")
+        files = {
+            "api/.env.secrets": "DEBUG=1\nAPI_KEY=abc123-real\nexport DB_PASSWORD='p'\nEMPTY_TOKEN=\n",
+            "api/.env.example": "API_KEY=\n",
+            "deploy/id_rsa": "x",
+            "frontend/node_modules/pkg/test.pem": "x",
+            "README.md": "hi",
+        }
+        for path, text in files.items():
+            Path(self.dir, path).parent.mkdir(parents=True, exist_ok=True)
+            Path(self.dir, path).write_text(text)
+        self.git("add", "-f", ".")
+        self.git("commit", "-qm", "c")
+
+    def run_gate(self, *args):
+        out = subprocess.run([sys.executable, str(TOOL), *args], capture_output=True, text=True, cwd=self.dir)
+        return out.returncode, out.stdout
+
+    def test_tree_finds_tracked_credentials_by_name_only(self):
+        rc, out = self.run_gate("--tree", self.dir)
+        self.assertEqual(rc, 1)
+        self.assertIn("tree: api/.env.secrets (env file; sets API_KEY, DB_PASSWORD)", out)
+        self.assertIn("tree: deploy/id_rsa (key or certificate file)", out)
+        self.assertNotIn(".env.example", out)
+        self.assertNotIn("node_modules", out)
+        self.assertNotIn("abc123", out)
+        self.assertNotIn("EMPTY_TOKEN", out)
+
+    def test_allow_file_and_clean_exit(self):
+        allow = Path(self.dir, "allow.txt")
+        allow.write_text("tree: api/.env.secrets # fixture\ntree: deploy/* # fixture\n")
+        rc, out = self.run_gate("--tree", self.dir, "--allow", str(allow))
+        self.assertEqual((rc, out), (0, ""))
+
+    def test_staged_only_sees_what_is_staged(self):
+        rc, _ = self.run_gate("--staged")
+        self.assertEqual(rc, 0, "nothing staged")
+        Path(self.dir, "new.pem").write_text("x")
+        self.git("add", "new.pem")
+        rc, out = self.run_gate("--staged")
+        self.assertEqual(rc, 1)
+        self.assertEqual(out.strip(), "staged: new.pem (key or certificate file)")
+
+    def test_modes_are_exclusive(self):
+        rc, _ = self.run_gate("--tree", "--staged")
+        self.assertEqual(rc, 2)
+
+
+    def test_bare_path_allow_and_staged_subdir(self):
+        allow = Path(self.dir, "allow.txt")
+        allow.write_text("api/new.key # fixture, matches the hook and the tree check\n")
+        Path(self.dir, "api/new.key").write_text("x")
+        self.git("add", "api/new.key")
+        rc, out = self.run_gate("--staged", str(Path(self.dir, "api")))
+        self.assertEqual((rc, out.strip()), (1, "staged: new.key (key or certificate file)"))
+        rc, out = self.run_gate("--staged", "--allow", str(allow))
+        self.assertEqual((rc, out), (0, ""))
+
+
 if __name__ == "__main__":
     unittest.main()

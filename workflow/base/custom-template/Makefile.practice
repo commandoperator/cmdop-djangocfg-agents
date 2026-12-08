@@ -78,6 +78,11 @@ PRACTICE_TAG_CHECK = if [ -z $(call practice_quote,$(PRACTICE_SRC)) ] && $(PRACT
 # Quote a complete Make value when passing it as one shell argument.
 practice_quote = '$(subst ','"'"',$(1))'
 # Resolve the physical local source with the shell: GNU Make's realpath splits whitespace into multiple paths.
+# Credential files tracked in Git (tools/credential-gate.py --tree): names only; allowed paths in CREDENTIAL_ALLOW.
+CREDENTIAL_ALLOW ?= @workflow/custom/credential-allow.txt
+PRACTICE_CREDENTIAL_CHECK = if command -v python3 >/dev/null 2>&1; then \
+	python3 @workflow/base/tools/credential-gate.py --tree . $$([ -f "$(CREDENTIAL_ALLOW)" ] && echo --allow "$(CREDENTIAL_ALLOW)"); \
+	else echo "practice-check: credential-gate SKIPPED (no python3)"; fi
 PRACTICE_BASE = $(if $(PRACTICE_SRC),$(shell CDPATH= cd -P -- $(call practice_quote,$(PRACTICE_SRC)) 2>/dev/null && pwd -P),$(CURDIR)/$(PRACTICE_DIR)/workflow/base)
 PRACTICE_UPDATER := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../practice.mjs)
 SKIP_EXIT = $(if $(PRACTICE_STRICT),1,0)
@@ -280,6 +285,7 @@ practice-check:  ## gate: the vendored base and rules match the lock; INDEX.md c
 	@if [ -z "$(NODE_AVAILABLE)" ]; then echo "practice-check: SKIPPED (no node and no DEV_IMAGE): not a pass, and nothing else runs it"; exit $(SKIP_EXIT); fi; \
 	$(NODE) @workflow/base/practice.mjs check --project . || exit 1; \
 	$(FRAMEWORK) verify-generator || exit 1; \
+	$(PRACTICE_CREDENTIAL_CHECK) || exit 1; \
 	$(PRACTICE_TAG_CHECK)
 
 practice-relink:  ## rewrite this project's links to base pages that moved (base/moves.tsv); review the diff (CHECK=1: list only)

@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
-"""credential-gate: fail when a Docker image carries credentials. Read-only, prints names only.
+"""credential-gate: fail when a Docker image or a Git checkout carries credentials. Read-only, prints names only.
 
   credential-gate [--allow FILE] [--revision COMMIT] IMAGE...
+  credential-gate [--allow FILE] --tree [DIR]     # files tracked in Git under DIR (default .)
+  credential-gate [--allow FILE] --staged [DIR]   # files staged for the next commit under DIR (the pre-commit hook)
+
+Tree and staged modes apply the same file rules to `git ls-files` / the staged paths (added, copied, modified,
+renamed), paths relative to DIR: a tracked .env file, key, certificate or service-account file is a finding; for an
+env file the finding also names the variables that look secret and have a value. Values are never printed. An
+allow-file pattern matches the finding key (`tree: PATH`, `staged: PATH`) or the bare PATH, so one allow file
+serves the hook and the tree check.
 
 Looks at three places without starting the application:
   - the image filesystem (docker create + export, listed as a tar stream, never extracted):
@@ -107,6 +115,65 @@ def load_allow(path):
     return pats
 
 
+def env_names(text):
+    """Secret-looking variable names given a value in an env file's text (names only)."""
+    out = []
+    for ln in text.splitlines():
+        s = ln.strip()
+        if not s or s.startswith("#"):
+            continue
+        if s.startswith("export "):
+            s = s[7:].lstrip()
+        name, sep, value = s.partition("=")
+        name, value = name.strip(), value.strip().strip("\"'")
+        if sep and value and name not in PUBLIC_NAMES and SECRET_NAME.search(name):
+            out.append(name)
+    return sorted(set(out))
+
+
+def git_paths(root, staged=False):
+    """Paths tracked under root, or staged for commit under root (relative to root)."""
+    cmd = ["git", "-C", root, "diff", "--cached", "--relative", "--name-only", "-z", "--diff-filter=ACMR"] if staged \
+        else ["git", "-C", root, "ls-files", "-z"]
+    r = subprocess.run(cmd, capture_output=True)
+    if r.returncode != 0:
+        raise ToolError(f"{root}: not a Git checkout ({r.stderr.decode(errors='replace').strip()[:160]})")
+    return [x for x in r.stdout.decode(errors="replace").split("\0") if x]
+
+
+def read_blob(root, path, staged):
+    """The file's content as committed next (staged) or on disk (tree); empty when unreadable."""
+    if staged:
+        top = subprocess.run(["git", "-C", root, "show", f":./{path}"], capture_output=True)
+        return top.stdout.decode(errors="replace") if top.returncode == 0 else ""
+    try:
+        with open(os.path.join(root, path), errors="replace") as f:
+            return f.read(1_000_000)
+    except OSError:
+        return ""
+
+
+def check_tree(root=".", staged=False):
+    findings = []
+    label = "staged" if staged else "tree"
+    for path in git_paths(root, staged):
+        why = bad_path(path)
+        if not why or why == "git metadata":
+            continue
+        if why == "env file":
+            names = env_names(read_blob(root, path, staged))
+            if names:
+                why = f"env file; sets {', '.join(names)}"
+        findings.append(f"{label}: {path} ({why})")
+    return findings
+
+
+def allowed(finding, allow):
+    key = finding.split(" (", 1)[0]
+    keys = (key, key.split(": ", 1)[1]) if key.startswith(("tree: ", "staged: ")) else (key,)
+    return any(fnmatch.fnmatch(k, p) for k in keys for p in allow)
+
+
 def docker(*args, **kw):
     return subprocess.run(["docker", *args], capture_output=True, **kw)
 
@@ -182,22 +249,28 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--allow", help="project allow file: pattern # reason")
     ap.add_argument("--revision", help="the commit every image must name in org.opencontainers.image.revision")
-    ap.add_argument("images", nargs="+")
+    ap.add_argument("--tree", nargs="?", const=".", metavar="DIR", help="check files tracked in Git under DIR")
+    ap.add_argument("--staged", nargs="?", const=".", metavar="DIR", help="check files staged for the next commit under DIR")
+    ap.add_argument("images", nargs="*")
     a = ap.parse_args(argv)
+    modes = sum([bool(a.images), a.tree is not None, a.staged is not None])
+    if modes != 1:
+        ap.error("give IMAGE..., or --tree [DIR], or --staged [DIR] (exactly one)")
     try:
         allow = load_allow(a.allow)
-        found = []
-        for image in a.images:
-            for f in check(image, a.revision):
-                key = f.split(" (", 1)[0]
-                if not any(fnmatch.fnmatch(key, p) for p in allow):
-                    found.append(f)
+        if a.images:
+            raw, what = [f for image in a.images for f in check(image, a.revision)], f"{len(a.images)} image(s)"
+        else:
+            staged = a.staged is not None
+            root = a.staged if staged else a.tree
+            raw, what = check_tree(root, staged=staged), f"{'staged' if staged else 'tree'} {root}"
+        found = [f for f in raw if not allowed(f, allow)]
     except ToolError as e:
         print(f"credential-gate: {e}", file=sys.stderr)
         return 2
     for f in found:
         print(f)
-    print(f"credential-gate: {len(a.images)} image(s), {len(found)} finding(s)", file=sys.stderr)
+    print(f"credential-gate: {what}, {len(found)} finding(s)", file=sys.stderr)
     return 1 if found else 0
 
 

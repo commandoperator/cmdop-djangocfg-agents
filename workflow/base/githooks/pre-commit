@@ -5,6 +5,8 @@
 #   - edits of the copied shared rules (`<kind>/@rules/shared/`) unless the same commit is a practice update
 #     (it stages @workflow/practice.lock) or the staged files equal the release in @agents: shared rules change
 #     upstream, then a release;
+#   - a staged credential file: .env*, key, certificate or service-account file (tools/credential-gate.py --staged;
+#     allowed paths with a reason in @workflow/custom/credential-allow.txt);
 #   - with `leak-scan` in @workflow/custom/githooks.conf: an added line that looks like a private key or token.
 # PRACTICE_HOOKS_SKIP=1 skips it for one command (the owner's call; say so in the commit).
 [ -n "$PRACTICE_HOOKS_SKIP" ] && exit 0
@@ -44,6 +46,18 @@ if printf '%s\n' "$staged" | grep -qE '(^|/)(package\.json|pnpm-lock\.yaml)$'; t
     out=$(node "$fw" verify-generator --project "$dir" --py-dir "${py:-.}" --fe-dir "${fe:-.}" 2>&1) || {
       echo "practice: $out"; echo "  (checked on the staged working tree; PRACTICE_HOOKS_SKIP=1 skips, say so in the commit)"; exit 1; }
   fi
+fi
+
+# Credential files: refuse a staged .env, key, certificate or service-account file (names only, never values).
+gate="$dir/@workflow/base/tools/credential-gate.py"
+if [ -f "$gate" ] && command -v python3 >/dev/null 2>&1; then
+  allow="$dir/@workflow/custom/credential-allow.txt"
+  if [ -f "$allow" ]; then out=$(python3 "$gate" --staged "$dir" --allow "$allow" 2>&1)
+  else out=$(python3 "$gate" --staged "$dir" 2>&1); fi || {
+    echo "practice: the commit adds a credential file (credential-gate):"
+    printf '%s\n' "$out" | sed 's/^/  /'
+    echo "  unstage it (git restore --staged PATH), or list the path with a reason in @workflow/custom/credential-allow.txt"
+    echo "  PRACTICE_HOOKS_SKIP=1 skips, say so in the commit"; exit 1; }
 fi
 
 conf="$dir/@workflow/custom/githooks.conf"
