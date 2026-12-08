@@ -1,6 +1,6 @@
 {
-  "version": "3.4.147",
-  "django_cfg": "2.4.184",
+  "version": "3.4.148",
+  "django_cfg": "2.4.185",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -64,7 +64,8 @@
     "pypi-v2.4.181",
     "pypi-v2.4.182",
     "pypi-v2.4.183",
-    "pypi-v2.4.184"
+    "pypi-v2.4.184",
+    "pypi-v2.4.185"
   ],
   "files": {
     "base/README.md": "8cb5c5fbfc7975b4e83cc17d9d48b971f29a0ed8abb173eff09b29c227371c65",
@@ -169,7 +170,7 @@
     "base/skills/practice-update/SKILL.md": "3c8cc69e33d28e4511f441443adf15c2a054b4bfb4fa18faeedcf55e43e8f87d",
     "base/skills/run-gate-and-explain/SKILL.md": "b70b277c0f57ca341ec0ed760a558943fa8a70122a263d1d893636811c2f3303",
     "base/skills/upstream-a-lesson/SKILL.md": "f4283733b3125dd3b3c9c11ca99efe4059696e66a8f41402b764841c3a0fd114",
-    "base/stages.md": "8ca19b1d7ad969036009e3febc013c12d23e070816512207ab7a9fef4c430f39",
+    "base/stages.md": "a2a274511ccdccfa0a044a0b800147873ae81c2d7bfe13355779dc37897ed842",
     "base/standalone-frontend.md": "ef40281daf502ceaee5a6cf89cb18a5f959c8864b53cc48b1daea49104c157c8",
     "base/storybook-first.md": "c0e32a9ebdd541e2e785f6e80a76b390682a95d97fb803fec62e671e92ecf2ca",
     "base/storybook-structure.md": "2097eef52431be188c03197083d17bcba812439fdb3baf294f702457e8490113",
@@ -191,7 +192,7 @@
     "rules/django/djangocfg/working-with-the-framework.md": "1f5e63ed163487cd32ee041975811ba252217bd514f58d95ba56eb079da68a4f",
     "rules/django/general/README.md": "3bb8e9fc08297f2cc129a2b643f72632be3ab6a6e3c454d24ff68d10a7e1d77f",
     "rules/django/general/agent-ready-development.md": "6867e11bd9b83fb1f55d2d7fe6c2df1fd6411d1bfa2e3c2dc466a98ac0be1ff1",
-    "rules/django/general/api-contracts-and-codegen.md": "84858f6aab55ee50e96a6c76b24728374b63b402e09a20f707946e2c73da0e16",
+    "rules/django/general/api-contracts-and-codegen.md": "dd4ebb19a481a3b38dea9930e17a62b30fb108519a193106fead4ffc5949860a",
     "rules/django/general/architecture-and-ownership.md": "b9e9d53c875421197ada6351736e47a9567084dbe556a1a1d7b52af2fa8c904d",
     "rules/django/general/configs-layer.md": "b7363f8bce2fe109f41eb3d7613b555f2a96f848c9e245b08a3c1c1ec29e2184",
     "rules/django/general/documentation-governance.md": "371f1fb98b90f990c4e1d5be865f732bc262c196506320f5c30ad9d86423ee3d",

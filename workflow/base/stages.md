@@ -53,6 +53,12 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    a pushed commit, never from a dirty tree, and stage 4 deploys the same commit that
    passed stage 3. A fix found at stage 3 goes back to the lane, lands on `main`,
    and stage 3 runs again.
+   A long-lived stage environment builds from a **git worktree detached at its registered commit**, never from a
+   copied source tree. Advancing it is one heavy-write window: a paired database and media backup with a restore
+   check, `git checkout --detach <commit>`, `make update-images`, the schema check, `make update-runtime-check`
+   (MATCH) and the stage gates. Rollback is the previous commit, the rollback image tags and a dependency-volume
+   refresh, plus the backup restore only if the schema moved. No per-release exchange scripts. A code advance and a
+   framework update may share the window when neither migrations nor Dockerfiles change.
 3. **The plan says the stage.** The plan of the task carries `Stage: <n> <name>` beside its Next action and moves it
    when an exit is green, with the evidence ([plans and journal](plans-and-journal.md)). The board shows tasks by stage,
    so it is visible where work waits.

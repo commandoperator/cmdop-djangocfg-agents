@@ -155,6 +155,12 @@ fails on a mismatch). Any other version is drift, not a second canon.
 `ORVAL_VERSION`, in that same receiving commit. Never bump it on its own. Never run
 `npx orval@latest`.
 
+**MUST** pin Prettier next to Orval as an exact frontend `devDependency` at the version the
+generator pins (3.10.1 with Orval 8.48.0). *Why:* the generator formats the output with
+Prettier from the workspace; under pnpm isolation Orval's optional peer is not reachable, and
+generation stops at the format step (`Cannot find module 'prettier'`). Move it only together
+with the Orval pin.
+
 **MUST** treat generation as build-time only:
 - run with `npm_config_verify_deps_before_run=false` and
   `pnpm_config_verify_deps_before_run=false`;
@@ -165,7 +171,11 @@ fails on a mismatch). Any other version is drift, not a second canon.
 **Docker-only consumers** (no host venv) generate in a build-only stage of their own
 Dockerfile or compose profile. The stage uses Node 22.18+ with pnpm, plus the project's locked
 Python dependencies via `uv sync --frozen`. It is used only by `make gen` and never shipped:
-bind-mount the repository read-only except the output directory. **NEVER** add Node to the
+bind-mount the repository read-only except the output directories. Mount each output's
+**parent** read-write (for example `openapi/` and the client's `api/` folder), not the leaf: the generator
+stages beside the output and swaps it in by rename, so a leaf bind mount fails. Ignore its
+`.cache/` and stage folders in Git, and set `DJANGO_CFG_GEN_NO_CACHE=1` for `gen --check` so every
+check regenerates instead of trusting a cache. **NEVER** add Node to the
 Django runtime image for generation. Django-CFG publishes no shared generator image; until it
 decides on one, each consumer owns its builder stage.
 
