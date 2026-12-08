@@ -3,7 +3,7 @@
 A new version of a public site never replaces the live one in one step. It is
 published first at **`https://new.<domain>`**, looked at there by the owner and
 the agents, and only then takes over the main hostname. A private preview
-([build host and previews](build-host.md)) is a short-lived share for review
+([build host and previews](../host/build-host.md)) is a short-lived share for review
 during development; `new.<domain>` is the standing staging address of the
 release candidate.
 

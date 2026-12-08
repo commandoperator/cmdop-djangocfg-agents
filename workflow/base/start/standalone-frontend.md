@@ -84,7 +84,7 @@ Next.js owns its App Router host. Keep router, file and network access behind th
 host adapter. Verify actual routing and server integration in the application tests.
 A project using Next-specific Storybook features can use its compatible framework
 adapter. Record the chosen runner, commands and private preview in
-`@workflow/custom/stages.md`. Use the project's one [Storybook workbench](storybook-first.md)
+`@workflow/custom/stages.md`. Use the project's one [Storybook workbench](../storybook/README.md)
 for visual and interaction review.
 
 For the independently locked app, run the following in a clean checkout. The
@@ -108,7 +108,7 @@ root, and invoke the declared root scripts or select the app with `--workspace`.
 npm lockfile. The shared full-framework `make update` path validates pnpm and
 `pnpm-lock.yaml`. Keep application dependency updates and frozen npm installs
 in the npm project's own workflow. For projects using the full framework, see
-[Framework updates](framework-updates.md).
+[Framework updates](../upstream/framework-updates.md).
 
 ## Publishing an example
 

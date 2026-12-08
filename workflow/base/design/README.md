@@ -7,11 +7,11 @@ pages, references and decisions live in its own design folder
 [`custom-template/design/`](../custom-template/design/README.md).
 
 The design owns **structure and look**; existing code supplies **parts**; the
-story is where the two meet ([Storybook first](../storybook-first.md)).
+story is where the two meet ([Storybook first](../storybook/README.md)).
 
 ## Stages
 
-The numbers below identify design milestones. The wider [delivery stages](../stages.md#the-line) call design Stage 0 and the Storybook handoff Stage 1. Each design milestone ends with its gate. A later discovery sends work back to the stage
+The numbers below identify design milestones. The wider [delivery stages](../release/stages.md#the-line) call design Stage 0 and the Storybook handoff Stage 1. Each design milestone ends with its gate. A later discovery sends work back to the stage
 that owns the problem; do not regenerate what it did not touch.
 
 | # | Stage | What it produces | Gate |
@@ -67,7 +67,7 @@ later picture starts from that image, never from a text description again ([mast
 - **Never invent.** Sample values in a reference are not data; a capability
   the product does not have is marked as proposed.
 - **One owner per rule.** A decision lands in the guide or spec that owns it,
-  quoted and dated ([design guides](../design-guides.md)); not in a chat, not
+  quoted and dated ([design guides](guides-upkeep.md)); not in a chat, not
   twice.
 - **Checkpoint at turns.** A finished phase, a reversed architecture, a failed
   hypothesis or an owner decision that changes the process gets a checkpoint

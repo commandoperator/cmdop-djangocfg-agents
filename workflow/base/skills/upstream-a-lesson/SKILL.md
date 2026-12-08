@@ -5,8 +5,8 @@ description: Move a lesson learned in one project into the shared practice or fr
 
 # Upstream a lesson
 
-Read: [product work returns upstream](../../work-returns-upstream.md) and
-[framework updates](../../framework-updates.md) (proposing a change).
+Read: [product work returns upstream](../../upstream/work-returns-upstream.md) and
+[framework updates](../../upstream/framework-updates.md) (proposing a change).
 
 ## Steps
 

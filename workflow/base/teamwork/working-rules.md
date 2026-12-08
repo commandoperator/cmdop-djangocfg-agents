@@ -8,7 +8,7 @@ last_reviewed: 2026-12-01
 
 # Working rules
 
-How every session works, whatever the task. The cycle ([README](README.md))
+How every session works, whatever the task. The cycle ([README](../README.md))
 says what to do in order; this page says how to do each part well. A project
 adds its own facts in `@workflow/custom/` and never restates these rules there.
 
@@ -16,7 +16,7 @@ adds its own facts in `@workflow/custom/` and never restates these rules there.
 
 1. The owner's explicit decision, quoted and dated.
 2. The project's custom layer, for the project's own facts and for an override
-   it writes out explicitly ([framework updates](framework-updates.md#base-and-custom-together)).
+   it writes out explicitly ([framework updates](../upstream/framework-updates.md#base-and-custom-together)).
 3. This base.
 
 Rule strength: **MUST** is a gate and the work stops if it fails. **SHOULD**

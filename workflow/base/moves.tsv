@@ -1,0 +1,31 @@
+# old path (under workflow/base/)	new path	why
+brief.md	start/brief.md	first read for every agent
+new-project.md	start/new-project.md	starting a project
+standalone-frontend.md	start/standalone-frontend.md	starting a React project with its own toolchain
+domain-search.md	start/choosing-a-domain.md	starting a project: its name
+working-rules.md	teamwork/working-rules.md	how every session works
+working-together.md	teamwork/working-together.md	owners and work across projects
+multi-agent-lanes.md	teamwork/lanes.md	worktrees and claims
+concurrency.md	teamwork/concurrency.md	locks and budgets
+plans-and-journal.md	teamwork/plans-and-journal.md	plans, journal, unattended runs
+hooks.md	teamwork/hooks-and-permissions.md	which layer reaches every writer
+build-host.md	host/build-host.md	work on the build host, previews
+docker-builds.md	host/docker-builds.md	images, credential gate, hotfix path
+monitoring/README.md	host/monitoring.md	hourly host checks
+stages.md	release/stages.md	the way to production
+data-safety.md	release/data-safety.md	backups, dumps, restore drills
+site-replacement.md	release/site-replacement.md	replacing a live site
+seo.md	release/seo.md	the SEO gate around a public release
+ai-agent-policy.md	release/ai-agent-policy.md	telling AI agents a site is off-limits
+storybook-first.md	storybook/README.md	story-first development
+storybook-structure.md	storybook/structure.md	Storybook sections and pages
+design-guides.md	design/guides-upkeep.md	keeping design guides alive
+framework-updates.md	upstream/framework-updates.md	taking releases, proposing changes
+work-returns-upstream.md	upstream/work-returns-upstream.md	closing a batch another product could use
+contributing-upstream.md	upstream/contributing.md	public Issues and PRs
+publishing-packages.md	upstream/publishing-packages.md	a project's own npm and PyPI packages
+cmdop-public-repositories.md	upstream/public-repositories.md	public repositories and pins
+notion.md	integrations/notion-crm.md	leads into a Notion CRM
+external-service-usage-alerts.md	integrations/service-usage-alerts.md	provider quota and cost alerts
+npm-packages.md	upstream/publishing-packages.md	was already a stub pointing there
+monitoring/	host/monitoring.md	the folder became one page

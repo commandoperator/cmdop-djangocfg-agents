@@ -5,7 +5,7 @@ description: Run one named gate once (practice-check, a doctor group, the story 
 
 # Run a gate and explain it
 
-Use the [status definitions](../../working-rules.md#statuses-that-are-never-mixed) and the [report format](../../working-rules.md#reports).
+Use the [status definitions](../../teamwork/working-rules.md#statuses-that-are-never-mixed) and the [report format](../../teamwork/working-rules.md#reports).
 
 1. Identify the acceptance criterion and any exclusions in the owning plan. Run the named gate **once**, using the project's command and designated host. Record the exact command, target (revision or live environment), time, host, exit code and output or evidence location.
 2. Read the whole output. Report the counts and one table row for each non-pass check. Include the check name, exact reported state, output or evidence, effect on the criterion, owner, and next action or question. Identify a required check missing from the output as NOT RUN if its omission is known, or UNKNOWN if its result cannot be determined.

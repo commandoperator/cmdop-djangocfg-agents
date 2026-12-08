@@ -27,7 +27,7 @@
 # DJANGOCFG_PY latest: align published Python; keep: retain the exact existing registry lock (no uv solver)
 # DJANGOCFG_NPM latest: align published core and independent package versions; keep: preserve explicit npm pins
 # PNPM         pinned pnpm command on the build host (or a project-specific container command)
-# FRAMEWORK_RUNTIME path to the explicit development Compose mapping (see framework-updates.md).
+# FRAMEWORK_RUNTIME path to the explicit development Compose mapping (see upstream/framework-updates.md).
 #                   none is an explicit opt-out only for a project with no Docker runtime.
 # UPDATE_PYTHON host Python >=3.11 for Compose coordination; Docker must be owned by this project.
 # PRACTICE_STRICT 1: a SKIP (no node, no DEV_IMAGE) fails; default: it prints "not a pass" and exits 0, because the
@@ -78,7 +78,7 @@ NODE = $(if $(HOST_NODE),node,$(if $(DEV_IMAGE),docker run --rm --pull=never -u 
 # Test availability without putting the command and its quoted arguments inside another shell string.
 NODE_AVAILABLE = $(if $(strip $(NODE)),1)
 
-.PHONY: lane-status lane-admit lane-doctor host-status host-audit host-capacity update update-locks update-images update-runtime-preflight update-runtime-check practice-update practice-update-local practice-update-linked practice-sync practice-status practice-check practice-githooks practice-init-templates
+.PHONY: lane-status lane-admit lane-doctor host-status host-audit host-capacity update update-locks update-images update-runtime-preflight update-runtime-check practice-update practice-update-local practice-update-linked practice-sync practice-status practice-check practice-githooks practice-init-templates practice-relink
 FRAMEWORK_ARGS = --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 FRAMEWORK = $(NODE) @workflow/base/framework.mjs $(FRAMEWORK_ARGS)
 practice-status:  ## read-only: practice and actual published framework versions
@@ -91,8 +91,8 @@ practice-status:  ## read-only: practice and actual published framework versions
 
 practice-update: $(if $(PRACTICE_SRC),practice-update-local,practice-update-linked)  ## take the latest practice only
 	@if [ -n "$(PRACTICE_GITHOOKS)" ]; then $(MAKE) --no-print-directory -f "$(firstword $(MAKEFILE_LIST))" practice-githooks; fi
-	@if [ -f @workflow/base/cmdop-public-repositories.md ]; then \
-		echo "review changes to your public repository paths and pins in @workflow/base/cmdop-public-repositories.md"; fi
+	@if [ -f @workflow/base/upstream/public-repositories.md ]; then \
+		echo "review changes to your public repository paths and pins in @workflow/base/upstream/public-repositories.md"; fi
 	@echo "review the practice diff, then commit it on its own"
 
 practice-update-local:  # internal: copy from a maintainer source
@@ -264,6 +264,12 @@ practice-check:  ## gate: the vendored base and rules match the lock; INDEX.md c
 	@if [ -z "$(NODE_AVAILABLE)" ]; then echo "practice-check: SKIPPED (no node and no DEV_IMAGE): not a pass, and nothing else runs it"; exit $(SKIP_EXIT); fi; \
 	$(NODE) @workflow/base/practice.mjs check --project . || exit 1; \
 	$(PRACTICE_TAG_CHECK)
+
+practice-relink:  ## rewrite this project's links to base pages that moved (base/moves.tsv); review the diff (CHECK=1: list only)
+	@[ -n "$(NODE_AVAILABLE)" ] || { echo "practice-relink: Node or DEV_IMAGE required"; exit 1; }
+	@# The file list comes from the host: Node in a dev image has no git.
+	@list=.practice-relink.list; git ls-files -z > "$$list" || { rm -f "$$list"; echo "practice-relink: git ls-files failed"; exit 1; }; \
+	$(NODE) @workflow/base/practice.mjs relink --project . --files "$$list" $(if $(filter 1,$(CHECK)),--check); rc=$$?; rm -f "$$list"; exit $$rc
 
 practice-githooks:  ## install the practice git hooks for this clone (wrappers in the hooks folder; the hooks stay in @agents)
 	sh $(call practice_quote,$(PRACTICE_BASE)/githooks/install.sh)

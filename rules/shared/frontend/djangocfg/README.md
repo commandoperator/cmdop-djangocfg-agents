@@ -40,7 +40,7 @@ in the project’s `@rules/custom/djangocfg-local/`.
 | Kanban, data grid, chat, player, maps, editors, MCP install | [widgets](widgets.md) |
 | **A site assistant (server + browser), from scratch** | [The site assistant, A to Z](assistant.md) |
 | Generated Django client (React Query hooks, query keys, errors, origin), auth, storage keys, i18n, analytics | [api and the rest](api-and-others.md) |
-| A lead form whose rows reach a Notion CRM: the form calls only the project API, never Notion | [`notion.md`](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/notion.md) (workflow base) |
+| A lead form whose rows reach a Notion CRM: the form calls only the project API, never Notion | [`notion.md`](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/integrations/notion-crm.md) (workflow base) |
 | **Maintaining and releasing a shared package** | [Editing and publishing](editing-and-publishing.md) |
 | **Shipping a change to the generator or the client runtime** | [Editing and publishing](editing-and-publishing.md#a-new-generator-or-client-runtime) |
 

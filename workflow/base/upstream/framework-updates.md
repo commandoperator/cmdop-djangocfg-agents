@@ -61,12 +61,17 @@ pending verification, never a reason to publish the same version again:
   receipt; no practice downgrade or duplicate package release. Offline/unavailable registry reads print `SKIPPED`,
   never a false pass or a dependency change. The agent takes the update in its
   own lane before new work. Review the changed paths for the project's installation
-  mode and configured skill links with the [Practice update checklist](skills/practice-update/SKILL.md).
+  mode and configured skill links with the [Practice update checklist](../skills/practice-update/SKILL.md).
   Framework dependency pins and locks have their own update step.
+- **Pages that move:** a release that moves base pages lists every old and new
+  path in `moves.tsv`. After `make practice-update`, run `make practice-relink`:
+  it rewrites the project's own links and mentions of moved pages (never the
+  vendored layers or the generated INDEX), and `practice-check` notes any that
+  remain. Review its diff with the update and commit them together.
 - **Checked:** `practice.mjs check` fails when the submodule is not on the
   release tag, has local changes, or a copied rule was edited.
 
-For every Practice release, the maintainer [reviews the public repository map](cmdop-public-repositories.md#review-the-map-on-every-practice-update). Receiving projects use the same guide for linked and copied updates and review the incoming map in full on first installation. They verify any migration they take against their own dependencies.
+For every Practice release, the maintainer [reviews the public repository map](public-repositories.md#review-the-map-on-every-practice-update). Receiving projects use the same guide for linked and copied updates and review the incoming map in full on first installation. They verify any migration they take against their own dependencies.
 
 | Considered | Why not, or what changed |
 |---|---|
@@ -158,8 +163,8 @@ credible advisory, recheck the relevant dependencies and runtime.
   owner qualifies and publishes reusable fixes; consumer owners take
   them in their existing stages.
 
-Host owners also follow [build-host maintenance](build-host.md#security-maintenance-on-the-host)
-and the existing [lane and resource lifecycle](multi-agent-lanes.md#lifecycle-and-retirement).
+Host owners also follow [build-host maintenance](../host/build-host.md#security-maintenance-on-the-host)
+and the existing [lane and resource lifecycle](../teamwork/lanes.md#lifecycle-and-retirement).
 Review resource hygiene at entry/exit, weekly and after large batches;
 over-budget worktrees or disk pressure must advance qualified retirement,
 never authorize deletion of unique data or rollback resources.
@@ -168,7 +173,7 @@ never authorize deletion of unique data or rollback resources.
 
 1. Read the [Python changelog](https://github.com/commandoperator/cmdop-djangocfg/blob/main/CHANGELOG.md)
    and [frontend changelog](https://github.com/commandoperator/cmdop-djangocfg/blob/main/docker-cfg/frontend/CHANGELOG.md).
-   When the Practice changes, [review the old and incoming public repository maps for your installation mode](cmdop-public-repositories.md#review-the-map-on-every-practice-update) and verify any changed repository paths or pins your project uses.
+   When the Practice changes, [review the old and incoming public repository maps for your installation mode](public-repositories.md#review-the-map-on-every-practice-update) and verify any changed repository paths or pins your project uses.
 2. `make update` takes the current practice, resolves exact stable versions
    from the public registries, and updates the framework pins and locks only.
    PyPI is authoritative when an older practice manifest names an older Python
@@ -478,7 +483,7 @@ restart or prune.
 
 ## Framework release completion (maintainers)
 
-Before publishing the Practice tag for a Python or npm release, [review the public repository map](cmdop-public-repositories.md#review-the-map-on-every-practice-update) and record the result in the owning release plan.
+Before publishing the Practice tag for a Python or npm release, [review the public repository map](public-repositories.md#review-the-map-on-every-practice-update) and record the result in the owning release plan.
 
 The framework's normal PyPI release and npm core release commands on the build
 host finish by verifying exact registry versions from the immutable public tag,
@@ -514,10 +519,10 @@ product deployment or bypass an applicable safety check to shorten a release.
 ## Proposing a change
 
 When the framework is the right owner (a bug, a missing prop, a rule, a
-workbench script, a lesson), start with [public upstream intake](contributing-upstream.md).
+workbench script, a lesson), start with [public upstream intake](contributing.md).
 Outside the canonical framework development environment use public GitHub
 Issues/PRs, regardless of hosting. The steps below apply only to authorized
-canonical-source maintainers, within the [lane budget](multi-agent-lanes.md):
+canonical-source maintainers, within the [lane budget](../teamwork/lanes.md):
 
 1. **Branch the framework source** on the build host (`<project>/<topic>`),
    never the vendored copy or `node_modules`.

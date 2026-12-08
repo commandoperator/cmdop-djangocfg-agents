@@ -28,7 +28,7 @@ in the product.
 1. **Classify** each new piece in the batch's checkpoint: `general` or
    `product`. When unsure, it is product until a second product needs it
    (design-system admission test).
-2. **Move it to its owner** through [public upstream intake](contributing-upstream.md)
+2. **Move it to its owner** through [public upstream intake](contributing.md)
    when outside canonical development, or authorized canonical-source work
    ([framework updates](framework-updates.md)), not a copy: code to its package in the framework
    source, a rule to this shared rules tree, a workbench pattern to the

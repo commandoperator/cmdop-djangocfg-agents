@@ -76,7 +76,7 @@ source, evidence and writer claims with the real receiving owner before
 transferring them. Preserve live claims of other writers; silence, a stale
 message or an old commit is not transfer authority. A returning agent
 reads current claims and the reconciled handoff before writing. The
-[stage exit rules](stages.md#rules), security, recovery, required independent
+[stage exit rules](../release/stages.md#rules), security, recovery, required independent
 checks and owner-only decisions still apply. A genuine missing prerequisite
 holds only its affected transaction, not unrelated work. No new
 coordinator, mailbox, task board, timer or environment follows from a
@@ -228,7 +228,7 @@ build/signing/rollback receipts, processes/locks and the current owner.
 Preserve unique commits in verified reachable refs or verified backups;
 hash and preserve private ignored receipts separately. A missing proof
 means KEEP. Check the backup can be read before retirement. Follow
-[data safety](data-safety.md) and [build host retention](build-host.md).
+[data safety](../release/data-safety.md) and [build host retention](../host/build-host.md).
 A linked tree is removed with ordinary `git worktree remove` after review
 and authorization. Never use force for ordinary retirement, dirty, locked,
 active, unknown, primary or independent checkouts. Git's native removal
@@ -561,14 +561,14 @@ plans and commits, retention/backup. Use one coordination surface for
 active claims; migrate/archive the fallback messages when Board is
 adopted. No requirement to install CMDOP or reach a particular host
 before contributing. External framework contributions use
-[public GitHub Issues and PRs](contributing-upstream.md), not internal
+[public GitHub Issues and PRs](../upstream/contributing.md), not internal
 coordination channels.
 
 ## Coding claims, handoffs and completion
 
 A coding message must identify the actual work context so its recipient
 can locate and verify the same work rather than create another checkout.
-Use the [handoff template](custom-template/CODING-HANDOFF.md) for claims,
+Use the [handoff template](../custom-template/CODING-HANDOFF.md) for claims,
 handoffs, completion and requests that transfer a write claim. Record the
 stable repo identity and credential-free Git source address, authorized
 execution machine, actual checked-out project path, checkout kind

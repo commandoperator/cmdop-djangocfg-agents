@@ -4,7 +4,7 @@ When copying this checklist from the project guide into a roadmap plan, adjust t
 `@workflow/base/` relative to that plan and open them from their final location.
 
 Tick each row with its evidence: a commit, a URL, a command and its output. A row that does not apply says why.
-The order follows the [stages](../stages.md); the search rows follow [site replacement](../site-replacement.md).
+The order follows the [stages](../release/stages.md); the search rows follow [site replacement](../release/site-replacement.md).
 
 ## Stages 0–2: built and integrated
 
@@ -19,17 +19,17 @@ The order follows the [stages](../stages.md); the search rows follow [site repla
 - [ ] Built from commit `<sha>` of `main`, clean tree; the same commit is the one stage 4 will deploy.
 - [ ] Served at `https://new.<domain>` (or the staging host) by the shared Traefik labels; no nginx in front.
 - [ ] After every recreate, the route gate polled until the router converged (edge 404 retried, app answers fail fast,
-  consecutive passes), not one probe right after `healthy` ([stages](../stages.md#rules), rule 8).
-- [ ] Browser journey steps start after `load` or the hydration marker, not after `DOMContentLoaded` ([stages](../stages.md#rules), rule 9).
+  consecutive passes), not one probe right after `healthy` ([stages](../release/stages.md#rules), rule 8).
+- [ ] Browser journey steps start after `load` or the hydration marker, not after `DOMContentLoaded` ([stages](../release/stages.md#rules), rule 9).
 - [ ] Isolated data: no production database, no real leads, payments or emails from forms.
 - [ ] `x-robots-tag: noindex` on `new.` from the edge rule; nothing noindex or `Disallow` baked into the build.
 - [ ] `new.` is in no sitemap, no Search Console, no link from the live site; canonical points to itself or is absent.
 - [ ] Search baseline written (clicks, indexed pages, top URLs) and the redirect map checked on staging paths.
 - [ ] Performance and the forms checked on staging.
-- [ ] Data way back written in the plan ([data safety](../data-safety.md)): reversible migration tried once on a copy,
+- [ ] Data way back written in the plan ([data safety](../release/data-safety.md)): reversible migration tried once on a copy,
   or forward-fix only; new databases and media folders registered in the host backup; its last restore test green
   for this project's databases (snapshot id and time recorded).
-- [ ] AI agent policy as the plan decides ([AI agent policy](../ai-agent-policy.md)): with `deny`, robots.txt,
+- [ ] AI agent policy as the plan decides ([AI agent policy](../release/ai-agent-policy.md)): with `deny`, robots.txt,
   headers, `tdmrep.json` and the visible notice checked from outside; the terms-of-service clause is the owner's.
 - [ ] The owner (or a reviewer session) looked at it and said go.
 

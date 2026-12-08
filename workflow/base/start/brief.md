@@ -9,7 +9,7 @@ last_reviewed: 2026-12-06
 
 Read this first in any project that carries the practice (`@agents`). It says how the pieces fit, so the
 agent knows where to look and what to change, whatever the product. The rules themselves are in
-[working rules](working-rules.md); this page is the map and the stance.
+[working rules](../teamwork/working-rules.md); this page is the map and the stance.
 
 ## How it is put together
 
@@ -29,17 +29,17 @@ For a React project using its own toolchain, follow the [standalone frontend gui
 - **Current:** `make practice-status` at session start (a hook runs it); on `BEHIND`, `make practice-update`, review,
   commit on its own.
 - **Security and currency:** check due status at every session start/resume.
-  [Continuous security and dependency maintenance](framework-updates.md#continuous-security-and-dependency-maintenance-mandatory)
+  [Continuous security and dependency maintenance](../upstream/framework-updates.md#continuous-security-and-dependency-maintenance-mandatory)
   requires daily advisory triage, at least weekly complete dependency/runtime/image/host
   review, and prompt qualified security fixes. Use the existing plan and monitoring
   cycle; check the actual installed versions, not just locks.
-- **At every new or resumed session:** follow the [multi-agent entry/exit contract](multi-agent-lanes.md#every-agents-entry-and-exit-contract): read neighboring claims/messages, actual branch/worktree and Docker inventory, help reconcile abandoned work, and claim only a disjoint scope. At most three worktrees including primary; one environment per stage. Integrate tested work into main and retire qualified residue. External framework changes use [public Issues/PRs](contributing-upstream.md).
+- **At every new or resumed session:** follow the [multi-agent entry/exit contract](../teamwork/lanes.md#every-agents-entry-and-exit-contract): read neighboring claims/messages, actual branch/worktree and Docker inventory, help reconcile abandoned work, and claim only a disjoint scope. At most three worktrees including primary; one environment per stage. Integrate tested work into main and retire qualified residue. External framework changes use [public Issues/PRs](../upstream/contributing.md).
 - **Storybook:** if the product uses it, verify its
-  [one running main-backed workbench and private preview](storybook-first.md#one-project-one-running-storybook)
+  [one running main-backed workbench and private preview](../storybook/README.md#one-project-one-running-storybook)
   at entry and closure. Consolidate accepted stories into that catalog;
   do not start a server per lane or agent.
 - **Never edit the shared layer in place.** `make practice-check` fails on it. A general improvement goes upstream
-  ([framework updates](framework-updates.md)); a project fact goes into the custom layer; a departure is written as an
+  ([framework updates](../upstream/framework-updates.md)); a project fact goes into the custom layer; a departure is written as an
   override with the reason and the owner's decision.
 
 ## Engineering stance
@@ -64,7 +64,7 @@ quality of the result matters more than collecting input.
 When the owner is away, keep working through the plan until it is done: the plan's Next action decides the order,
 review and refine the plan as you go, and stop only on a decision that is the owner's (write it into the plan as the
 exact question). Sub-agents get separate paths and do not run builds; builds and tests run once, at the end. Report
-at the end, briefly: done, verified, skipped, blocked, next ([working rules](working-rules.md#reports)).
+at the end, briefly: done, verified, skipped, blocked, next ([working rules](../teamwork/working-rules.md#reports)).
 
 ## What is never done without the owner
 

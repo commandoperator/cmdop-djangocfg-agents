@@ -611,7 +611,7 @@ def main():
             print("framework: Docker runtime SKIPPED (explicit non-Docker project)")
             return
         path = root / args.config
-        require(path.is_file(), "configure the owned development runtime in " + args.config + " (see framework-updates.md)")
+        require(path.is_file(), "configure the owned development runtime in " + args.config + " (see upstream/framework-updates.md)")
         before = observation_inputs(root,path,args.py_dir,args.fe_dir) if args.action=="check" else None
         document = read_json(path)
         mappings = [mapping for _, mapping in stage_mappings(document)]

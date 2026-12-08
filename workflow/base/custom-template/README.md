@@ -7,14 +7,14 @@ they need goes upstream.
 | Topic | Write here |
 |---|---|
 | Hosts and paths | build host, checkout path, dev container name, ports |
-| Stages | `stages.md` from [the template](stages.md): the environment, command and exit of every [stage](../stages.md); the roadmap plan copies [release-checklist.md](release-checklist.md) before stage 4 |
+| Stages | `stages.md` from [the template](stages.md): the environment, command and exit of every [stage](../release/stages.md); the roadmap plan copies [release-checklist.md](release-checklist.md) before stage 4 |
 | Previews | exposure names and who opens them |
 | Brand and art | where the art direction lives; generated graphics |
 | Design guides | where the project's guides live |
 | Data | API sources, fixtures, what is mocked and the API asks |
 | Host route | how agents reach the build host: CMDOP machine tools first, SSH as the named fallback |
 | Gates | the exact commands for type-check, tests, story suite, `make practice-check` |
-| Update | `make update` (from `Makefile.practice`): registry-verified locks plus the explicit development runtime in `framework-runtime.json`; see [framework updates](../framework-updates.md) |
+| Update | `make update` (from `Makefile.practice`): registry-verified locks plus the explicit development runtime in `framework-runtime.json`; see [framework updates](../upstream/framework-updates.md) |
 | Release | the project's release and deploy steps, and who runs them |
 | Framework | which project takes a framework release first; open merge requests and their local workarounds |
 | Monitors | production logs, SEO, scheduled runs |
@@ -40,13 +40,13 @@ file too.
    The submodule is initialised only when it is empty (a fresh clone): an update on every start races on the
    git index where several agents share a checkout, and resets a submodule moved on purpose.
    The example also denies edits of the shared layer and reads of the owner's
-   credential files ([hooks](../hooks.md)).
+   credential files ([hooks](../teamwork/hooks-and-permissions.md)).
    The hook is opt-in: `practice-update` never writes `.claude/`;
    `practice-check` prints a note when no hook calls `session-start.sh`.
 3. Link `@workflow/INDEX.md` from the root `CLAUDE.md` or `AGENTS.md`.
 4. Optional: `PRACTICE_GITHOOKS=1` in the Makefile, then `make practice-githooks` once
    per clone (and on the build host's checkout): the practice git hooks reach
-   every writer that commits ([hooks](../hooks.md#the-practice-git-hooks)).
+   every writer that commits ([hooks](../teamwork/hooks-and-permissions.md#the-practice-git-hooks)).
 5. Optional: `PRACTICE_SKILLS=claude,agents` in the Makefile: `practice-update`
    links the practice skills into `.claude/skills/` and `.agents/skills/`
    (commit the links); the project's own skills sit beside them
@@ -54,7 +54,7 @@ file too.
 
 ## Updating Practice
 
-On each update, [compare the public repository map across the two Practice tags](../cmdop-public-repositories.md#review-the-map-on-every-practice-update) and check any changed paths or pins your project uses.
+On each update, [compare the public repository map across the two Practice tags](../upstream/public-repositories.md#review-the-map-on-every-practice-update) and check any changed paths or pins your project uses.
 
 For a linked installation, the default update chooses the highest stable
 `vX.Y.Z` tag advertised by the installed submodule's origin. An explicit

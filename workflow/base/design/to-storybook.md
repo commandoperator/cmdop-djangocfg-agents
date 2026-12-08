@@ -1,6 +1,6 @@
 # From an accepted reference to a story
 
-The hand-off follows [Storybook first](../storybook-first.md) and the
+The hand-off follows [Storybook first](../storybook/README.md) and the
 workbench runbook (`WORKBENCH.md`); this page adds what the design flow
 requires of it.
 
@@ -32,7 +32,7 @@ page to references (visual concepts first, then mid fidelity, then the
 wireframe), and a source-text test fails when a page story has none. The
 `pair` script and the Compare view put reference and story side by side.
 
-The owner picks in Storybook too (where it sits in the tree: [sections and pages](../storybook-structure.md)): a `Reference/Backward design` story per
+The owner picks in Storybook too (where it sits in the tree: [sections and pages](../storybook/structure.md)): a `Reference/Backward design` story per
 surface shows the current screen beside each generated one, with their
 numbered ideas, so the pick happens where the build will be compared. A
 product without a Design panel adds `@storybook/addon-designs` and maps each

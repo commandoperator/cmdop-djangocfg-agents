@@ -18,9 +18,9 @@ Subscribed projects pin a release in `@agents` and record it in
 `@workflow/practice.lock`. Run `make practice-update` to update the pinned
 release and the projected `@rules/shared` directory. Run
 `make practice-check` to verify the tag, lock, generated index and shared
-files. A [standalone React or Next.js project](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/standalone-frontend.md)
+files. A [standalone React or Next.js project](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/start/standalone-frontend.md)
 can use this profile with its own package manager and backend. Its pinned setup guide
-is `@workflow/base/standalone-frontend.md` at the project root. Start with the general
+is `@workflow/base/start/standalone-frontend.md` at the project root. Start with the general
 task table below. The sibling [Django-CFG catalogue](../djangocfg/README.md) applies
 when choosing or using those packages. Keep project-specific rules in the local
 `custom/` directory beside the projected `shared/`, and workflows in `@workflow/custom/`.
@@ -51,8 +51,8 @@ when choosing or using those packages. Keep project-specific rules in the local
 | Verifying a change, definition of done | [Delivery and verification](delivery-and-verification.md) |
 | Comments and doc comments | [Comments and code narration](comments-and-code-narration.md) |
 | Agent instructions, skills, delegation | [Agent-ready development](agent-ready-development.md) |
-| Plans, the batch journal, workarounds, scheduled runs with nobody watching | Moved to the workflow base: `@workflow/base/plans-and-journal.md` |
-| Closing a batch that produced something another product could use | Moved to the workflow base: `@workflow/base/work-returns-upstream.md` |
+| Plans, the batch journal, workarounds, scheduled runs with nobody watching | Moved to the workflow base: `@workflow/base/teamwork/plans-and-journal.md` |
+| Closing a batch that produced something another product could use | Moved to the workflow base: `@workflow/base/upstream/work-returns-upstream.md` |
 | Using the Django-CFG reference workbench (dev container, MCP, story tests, reference beside the story) | [`apps/storybook/WORKBENCH.md`](https://github.com/commandoperator/cmdop-djangocfg/blob/main/docker-cfg/frontend/apps/storybook/WORKBENCH.md) in the framework frontend |
 
 Read the **whole page**, not a match inside it. A search returns the lines that

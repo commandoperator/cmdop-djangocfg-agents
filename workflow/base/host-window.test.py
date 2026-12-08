@@ -26,11 +26,11 @@ class HostWindowTests(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.d)
 
-    def write_cfg(self, floor):
+    def write_cfg(self, floor, **extra):
         self.cfg.write_text(json.dumps({
             "state_dir": str(self.d / "state"), "queue": str(self.d / "QUEUE.md"),
             "mail_root": str(self.d / "mail"), "coordinator": "coord", "floor": floor,
-            "docker_fs": str(self.d), "data_fs": str(self.d), "light_max": 15 * GIB, "light_slots": 2}))
+            "docker_fs": str(self.d), "data_fs": str(self.d), "light_max": 15 * GIB, "light_slots": 2, **extra}))
 
     def run_tool(self, *args):
         return subprocess.run([sys.executable, str(TOOL), "--config", str(self.cfg), *args],
@@ -74,6 +74,42 @@ class HostWindowTests(unittest.TestCase):
             mails = list((self.d / "mail" / box / "inbox").iterdir())
             self.assertEqual(len(mails), 1)
             self.assertIn("RELEASES heavy-write.lock", mails[0].read_text())
+
+    def test_priority_waiter_goes_first(self):
+        self.write_cfg(floor=0, priority_projects=["fw"], priority_wait_s=600)
+        (self.d / "QUEUE.md").write_text("# q\n1. hv: heavy -> x\n2. fw: heavy -> x\n")
+        (self.d / "state").mkdir(exist_ok=True)
+        holder = subprocess.Popen(["flock", str(self.d / "state" / "heavy-write.lock"), "sleep", "30"], start_new_session=True)
+        try:
+            import time
+            for _ in range(50):
+                busy = subprocess.run(["flock", "-n", str(self.d / "state" / "heavy-write.lock"), "true"]).returncode
+                if busy:
+                    break
+                time.sleep(0.1)
+            r = self.run_tool("run", "--project", "fw", "--heavy", "--out", str(self.d / "o"), "--phase", "a=true")
+            self.assertEqual(r.returncode, 75)
+            self.assertTrue((self.d / "state" / "waiting" / "fw.wait").exists())
+        finally:
+            os.killpg(holder.pid, 9)
+            holder.wait()
+        r = self.run_tool("run", "--project", "hv", "--heavy", "--out", str(self.d / "o"), "--phase", "a=true")
+        self.assertEqual(r.returncode, 75)
+        self.assertIn("priority project(s) waiting", r.stderr)
+        r = self.run_tool("run", "--project", "fw", "--heavy", "--out", str(self.d / "o2"), "--phase", "a=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse((self.d / "state" / "waiting" / "fw.wait").exists())
+        r = self.run_tool("run", "--project", "hv", "--heavy", "--out", str(self.d / "o3"), "--phase", "a=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_stale_priority_mark_does_not_block(self):
+        self.write_cfg(floor=0, priority_projects=["fw"], priority_wait_s=1)
+        w = self.d / "state" / "waiting"
+        w.mkdir(parents=True)
+        (w / "fw.wait").write_text("x\n")
+        os.utime(w / "fw.wait", (0, 0))
+        r = self.run_tool("run", "--project", "hv", "--heavy", "--out", str(self.d / "o"), "--phase", "a=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_headroom_refuses_before_any_phase(self):
         self.write_cfg(floor=self.free - 2 * GIB)

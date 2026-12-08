@@ -27,7 +27,7 @@ laptop that stays free.
   session; a guest gets a time-limited share link to one preview. A public
   exposure is a deliberate, separate switch and never carries an MCP endpoint.
 - One preview per dev server and port; list before adding. The canonical
-  [Storybook](storybook-first.md#one-project-one-running-storybook) keeps
+  [Storybook](../storybook/README.md#one-project-one-running-storybook) keeps
   its one private preview as the shared workbench. Retire obsolete
   Storybook exposures with their superseded services; close temporary
   noncanonical previews when their review ends. A preview is development
@@ -88,7 +88,7 @@ laptop that stays free.
   story plays, axe or other browser assertions, deterministic reference
   pairs and screenshots, responsive or end-to-end regressions. The stage plan
   names the need and the runner (`Browser automation:` row of the project's
-  [stage table](custom-template/stages.md)): the workbench's pinned runner,
+  [stage table](../custom-template/stages.md)): the workbench's pinned runner,
   or `none` with the reason. A remote interactive review does not waive a
   required automated gate, and an automated gate does not replace the look.
 - **One runner.** Reuse the pinned Playwright Chromium in the one canonical
@@ -159,7 +159,7 @@ machine. Details: `WORKBENCH.md`, section 5.
 
 ## The dev image: shared, built per project
 
-A [standalone frontend](standalone-frontend.md) can use its own verified Node image on the build host.
+A [standalone frontend](../start/standalone-frontend.md) can use its own verified Node image on the build host.
 Pin the Node toolchain, install from the project's lockfile and run the workbench and gates with that toolchain.
 When the host has no Node, set `DEV_IMAGE` to the local project image that supplies it.
 
@@ -204,7 +204,7 @@ failed to find the current suite" while Vite fills its deps cache. Run it once
 more before reading anything into it.
 
 Something missing from the shared Django-CFG image is a framework gap: report it upstream
-([framework updates](framework-updates.md)). Do not fork the Dockerfile.
+([framework updates](../upstream/framework-updates.md)). Do not fork the Dockerfile.
 
 ## Node on a host without node
 
@@ -221,7 +221,7 @@ and exits 0, because nothing else runs it; `PRACTICE_STRICT=1` makes it fail
 
 ## Security maintenance on the host
 
-Apply [continuous security and dependency maintenance](framework-updates.md#continuous-security-and-dependency-maintenance-mandatory)
+Apply [continuous security and dependency maintenance](../upstream/framework-updates.md#continuous-security-and-dependency-maintenance-mandatory)
 to the actual build and serving hosts. The host operator owns OS security
 updates, kernel and system library maintenance, container engine/runtime,
 reverse proxy, database/client packages and base-image refresh. Check
@@ -243,17 +243,17 @@ existing lifecycle below; never use global prune to meet a capacity target.
 
 ## Disk on the host
 
-Use [multi-agent lanes](multi-agent-lanes.md) for the default three-worktree
+Use [multi-agent lanes](../teamwork/lanes.md) for the default three-worktree
 cap, admission checks, and read-only hourly/weekly evidence triage.
 
 - Gates and builds refuse when free space on the data disk is below the floor
   the project's custom layer names; free space first, then run.
 - Cleaning follows the owner's retention through the platform's own command.
-  For checkouts, the [lane lifecycle](multi-agent-lanes.md) requires reviewed
+  For checkouts, the [lane lifecycle](../teamwork/lanes.md) requires reviewed
   unique refs, ignored receipts and ownership before retirement; merged or
   idle alone is insufficient. Heavy artifacts live in the project's own data
   location.
-- Product agents clean their own scoped resources. A host operator with an explicit cross-project cleanup assignment follows the [monitoring and incident procedure](monitoring/README.md#act-during-the-same-pass) for proven reproducible artifacts. Preserve project data and rollback. Use exact resource identities.
+- Product agents clean their own scoped resources. A host operator with an explicit cross-project cleanup assignment follows the [monitoring and incident procedure](monitoring.md#act-during-the-same-pass) for proven reproducible artifacts. Preserve project data and rollback. Use exact resource identities.
 
 ## Read-only host footprint and storage preflight
 
@@ -326,6 +326,15 @@ window.
   custom layer, with the scope, the expected write and the minutes. The
   coordinator keeps one queue file with the order and the next holder for
   each item. A free lock is not a grant.
+- **Priority projects.** The host config may name priority projects
+  (`priority_projects`, with the reason): the shared framework and runtime
+  whose releases every consumer waits for. Their heavy line goes directly
+  after the current holder, ahead of every other waiting line; a running
+  job is never interrupted. When a priority project finds the lock busy,
+  the window tool records a waiting mark, and until it runs (or the mark is
+  older than `priority_wait_s`, default 30 minutes) no other project's heavy
+  run takes the free lock. Between two priority projects, the order of
+  their queue lines decides.
 - **Hold.** Take the lock with `flock -n` only (never wait or retry), check
   free space against the floor plus the planned write before the first
   write, sample the Docker and data filesystems every 2 s, and stop the
@@ -336,10 +345,11 @@ window.
   result, start/min/end bytes of both filesystems, phases and a receipt
   path with its SHA-256. Images, volumes and services are left as the
   receipt says; nothing is half-built.
-- **One tool, not per-project wrappers.** [`host-window.py`](host-window.py)
+- **One tool, not per-project wrappers.** [`host-window.py`](../host-window.py)
   with the host's JSON config (`--config` or `$HOST_WINDOW_CONFIG`: state
   directory, queue file, mail root, coordinator mailbox, floor and its
-  reason, Docker and data filesystems, light limit and slots). The host may
+  reason, Docker and data filesystems, light limit and slots, priority
+  projects and their wait). The host may
   install it under a short name with its config. Run
   `host-window run --project <mailbox> [--next <mailbox>] --out <lab>
   --planned-bytes N [--heavy] [--rollback src=dst] --phase name=command ...
@@ -374,7 +384,11 @@ image tags (a rollback tag per deploy, qa, pilot and experiment tags), 170 stopp
   are removed by exact name.
 - **Build cache** is shared and capped by the host's own timer. `--no-cache` adds a full set of layers: use it only
   where the practice asks (a framework update), not by default.
-- **End of every task**: list your stopped containers, tags and volumes (`docker ps -a --filter
+- **Dev servers run on demand.** A dev server, watcher or Storybook that nobody has opened for a day is stopped
+  and started again when needed; only the environments in the stage table stay up. Observed: a documentation dev
+  server held about half a CPU core for nine days and a long-lived dev container about 6.5 GB of memory, unseen.
+  Its start command is in the project's custom layer, so stopping it loses nothing.
+- **End of every task**: list your running dev servers and your stopped containers, tags and volumes (`docker ps -a --filter
   name=<project>`, `docker images "<project>*"`, `docker volume ls --filter name=<project>`), remove what the task
   made and no longer needs, and name what you removed in the final message.
 - **Before a heavy build** check the Docker disk too, not only the data disk. Below the floor: clean your own first;
@@ -398,7 +412,7 @@ If inspection fails, the flag is missing, or the reported value is anything othe
 
 ## Fast, bounded retirement batches
 
-Reuse the [lane lifecycle](multi-agent-lanes.md#lifecycle-and-retirement)
+Reuse the [lane lifecycle](../teamwork/lanes.md#lifecycle-and-retirement)
 for source and claim evidence. Take one fresh inventory for a cohort, not
 one expensive full-host scan per candidate. Include stopped as well as
 running containers and exact image, volume, mount, builder and rollback
@@ -477,7 +491,7 @@ Exposing a port, widening the access policy, tokens, deploys, releases and
 pushes.
 
 For projects that rely on metered providers, use the optional
-[quota and cost-warning practice](external-service-usage-alerts.md) in
+[quota and cost-warning practice](../integrations/service-usage-alerts.md) in
 the existing operator review. Provider alerts are distinct from Git,
 disk and Docker capacity; do not launch a separate per-app monitor.
 

@@ -1,7 +1,7 @@
 # Data safety: dumps, restore proof and the way back
 
 Owner, 2026-12-03. A release can be rolled back in one command only for code: the previous image is kept
-([stages](stages.md), [build host](build-host.md)). Data has no such tag. A migration that ran, an import that wrote,
+([stages](stages.md), [build host](../host/build-host.md)). Data has no such tag. A migration that ran, an import that wrote,
 a media folder that was rewritten stay changed after the image goes back. This page is what every project does so
 that a release never depends on luck with its data.
 

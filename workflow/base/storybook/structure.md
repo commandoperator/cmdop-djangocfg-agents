@@ -6,7 +6,7 @@ rejected renders and adapters, and nobody could find a screen without search.
 Regrouped by the tree below (same stories, same IDs) it became 142 groups,
 the largest 19, and every screen is reached in three clicks. This page is that
 tree as a rule for every product Storybook. How stories are written:
-[Storybook first](storybook-first.md). A package library's Storybook (the
+[Storybook first](README.md). A package library's Storybook (the
 framework's own) is ordered by package, then component, and is not covered here.
 
 ## The roots, in this order
@@ -58,7 +58,7 @@ A regrouping is a change like any other, done in one lane and checked:
    prefix lookup is what breaks when titles move.
 4. Check the built index (count, groups, largest group), render one story from
    every group in a browser, and screenshot the sidebar with the roots in order.
-5. Publish a revision-qualified private review link ([previews](build-host.md));
+5. Publish a revision-qualified private review link ([previews](../host/build-host.md));
    earlier review links stay open until their reviews close.
 
 ## Review links to a Storybook

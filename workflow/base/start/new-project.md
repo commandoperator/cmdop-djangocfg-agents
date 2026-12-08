@@ -1,6 +1,6 @@
 # Starting a project
 
-If the project needs a public name, use [Choosing a domain name](domain-search.md) to compare available options with the owner.
+If the project needs a public name, use [Choosing a domain name](choosing-a-domain.md) to compare available options with the owner.
 
 A React or Next.js application with its own package manager can start in its own
 repository. Use the [standalone frontend setup](standalone-frontend.md) for its
@@ -16,7 +16,7 @@ workspace follow the steps below.
    `@dev/README.md` from the project's root `AGENTS.md` or `CLAUDE.md`. The installer requires the INDEX
    reference even though it generates the target later. Preserve existing root
    instructions. When using both clients, have `CLAUDE.md` import `@AGENTS.md`
-   and give it a direct route to the board and INDEX as well. [Client hooks](hooks.md)
+   and give it a direct route to the board and INDEX as well. [Client hooks](../teamwork/hooks-and-permissions.md)
 2. **Practice.** Add the practice repository (public, own version) as a git
    submodule and take its newest release:
    `git submodule add https://github.com/commandoperator/cmdop-djangocfg-agents.git @agents`,
@@ -28,7 +28,7 @@ workspace follow the steps below.
    without Node can pass `DEV_IMAGE=<existing project dev image>` on the
    first Make invocation. Run it from the project directory, including when
    the directory name contains spaces. Pass a local `PRACTICE_SRC` with spaces
-   as one quoted Make argument. [Build host](build-host.md)
+   as one quoted Make argument. [Build host](../host/build-host.md)
    - In the project's Makefile, set the practice variables and
      `-include @workflow/base/custom-template/Makefile.practice` (`-include`:
      a fresh clone has an empty submodule until it is initialised). Do not
@@ -46,7 +46,7 @@ workspace follow the steps below.
 3. **Project guide, board and plan.** From the project root, run
    `make practice-init-templates` once. For a UI project, run
    `make practice-init-templates PRACTICE_DESIGN=1` to include the
-   [design workspace](design/README.md). This creates the local
+   [design workspace](../design/README.md). This creates the local
    `@workflow/custom/` and `@dev/` files, names the board contract
    `@dev/CLAUDE.md`, and rewrites relative links for those locations.
    The Makefile and Claude settings example stay in the installed base.
@@ -64,15 +64,15 @@ workspace follow the steps below.
    component when present. Run the recorded project check from that directory
    and record its result in the plan.
 5. **Storybook workbench.** If the product uses Storybook, designate its one main-backed
-   [canonical workbench](storybook-first.md#one-project-one-running-storybook)
+   [canonical workbench](../storybook/README.md#one-project-one-running-storybook)
    in its stage table. Use the shared dev image
-   ([build host](build-host.md#the-dev-image-shared-built-per-project)),
+   ([build host](../host/build-host.md#the-dev-image-shared-built-per-project)),
    harness with MCP, story suite and reference beside the story
    (`WORKBENCH.md`). Reuse its browser tooling for automated checks.
    *Check:* one running catalog, current integrated source, `/mcp` answers
    and the suite passes once.
 6. **Preview.** For a project with a dev preview, its operator uses the
-   [build host guide](build-host.md). Check the private route end to end. Record
+   [build host guide](../host/build-host.md). Check the private route end to end. Record
    any inapplicable stage and its reason in the project's stage table.
 7. **Gates.** Add `practice.mjs check --project .` (or `make practice-check`) to the project's gates beside
    the applicable type-check, tests and story suite. Run them once per batch on the host.
@@ -87,6 +87,6 @@ workspace follow the steps below.
    that project, recorded in its guide. A project that already enforces keeps
    its setting until the owner changes it; never relax it as a cleanup.
 9. **Docker and data.** Before the first Stage 3, run the
-   [Docker builds checklist](docker-builds.md#checklist) and fill the stage
+   [Docker builds checklist](../host/docker-builds.md#checklist) and fill the stage
    table's `Deploy checkout:`, `Hotfix path:` and `Data classes:` rows
-   ([large data](data-safety.md#large-data)).
+   ([large data](../release/data-safety.md#large-data)).

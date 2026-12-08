@@ -22,7 +22,7 @@ call to a provider is not.
 
 ## Rules
 
-The [worktree budget](multi-agent-lanes.md) bounds new task checkouts, not
+The [worktree budget](lanes.md) bounds new task checkouts, not
 independent lightweight work. Serialize lane admission/claim/create only;
 do not turn the cap into a machine-wide execution lock.
 

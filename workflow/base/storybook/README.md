@@ -3,10 +3,10 @@
 | Page | What |
 |---|---|
 | this page | Story-first development: states, references, widths, MCP, themes, locales |
-| [storybook-structure.md](storybook-structure.md) | Sections and pages: the roots and their order, grouping by job, moving stories without breaking IDs, review links |
-| [design/to-storybook.md](design/to-storybook.md) | From an accepted reference to a story: precedence, typed mocks, the done gate |
-| [build-host.md](build-host.md) | Private previews of the dev server and Storybook |
-| [Standalone frontend](standalone-frontend.md) | Project-owned React/Vite workbench and application adapter |
+| [storybook-structure.md](structure.md) | Sections and pages: the roots and their order, grouping by job, moving stories without breaking IDs, review links |
+| [design/to-storybook.md](../design/to-storybook.md) | From an accepted reference to a story: precedence, typed mocks, the done gate |
+| [build-host.md](../host/build-host.md) | Private previews of the dev server and Storybook |
+| [Standalone frontend](../start/standalone-frontend.md) | Project-owned React/Vite workbench and application adapter |
 | `docker-cfg/frontend/apps/storybook/WORKBENCH.md` | Django-CFG workbench runbook: dev image, harness, MCP, Compare, typed mocks, versions |
 
 ## One project, one running Storybook
@@ -20,7 +20,7 @@ integrate the relevant story sources through its existing supported
 workspace or pinned source inputs, not additional running Storybooks.
 Independent products keep their own workbench.
 
-- The project's [stage table](stages.md#the-projects-table) names the
+- The project's [stage table](../release/stages.md#the-projects-table) names the
   real owner, canonical source, one launch/update command, catalog,
   loopback port and private preview. All agents use this same workbench.
   Its served source is a clean, committed integration branch (normally
@@ -64,11 +64,11 @@ tests or axe gate. Keep required browser coverage; do not remove
 Chromium merely to reduce image size.
 
 Interactive review versus browser automation, and the one-runner rule:
-[build-host.md](build-host.md#how-an-agent-looks-at-what-is-being-built).
+[build-host.md](../host/build-host.md#how-an-agent-looks-at-what-is-being-built).
 
 ## Story-first development
 
-For a new visual direction, begin in [delivery Stage 0, Design](design/README.md#stages). Generate high-fidelity screens from the researched brief and record the selected direction.
+For a new visual direction, begin in [delivery Stage 0, Design](../design/README.md#stages). Generate high-fidelity screens from the researched brief and record the selected direction.
 Derive the guide and SVG wireframes from that pick. Build the story against the accepted final reference.
 If the task already has an accepted visual reference for the affected states, use it directly.
 
@@ -120,9 +120,9 @@ image. Run it from the Storybook app, so playwright resolves from that app:
 `cd apps/storybook && node ../../@workflow/base/storybook/pair.mjs --story <id> --ref <image> --out pair.png`. When the reference is a live HTML page served by the same Storybook, pass the
 project's story→screen map instead of `--ref`: `--screens <screens.json> --theme dark`
 (shape in the file's header).
-The design flow that produces the references: [design/](design/README.md).
+The design flow that produces the references: [design/](../design/README.md).
 
 Use the adopted workbench's runbook for its renderer, development image and test commands.
 The Django-CFG workbench uses `docker-cfg/frontend/apps/storybook/WORKBENCH.md`. A
-[standalone frontend](standalone-frontend.md) records those commands in its own stage table.
+[standalone frontend](../start/standalone-frontend.md) records those commands in its own stage table.
 Page composition and card anatomy are covered by the shared design-system rules.

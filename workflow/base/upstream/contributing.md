@@ -61,6 +61,6 @@ the framework or edits generated/shared copies in place.
 
 Internal contributors with authorized access may coordinate through
 their existing owning plan and the single internal coordination channel
-([multi-agent lanes](multi-agent-lanes.md)). The public intake remains
+([multi-agent lanes](../teamwork/lanes.md)). The public intake remains
 available regardless of where those maintainers work. Do not invent a
 second public feedback repository.

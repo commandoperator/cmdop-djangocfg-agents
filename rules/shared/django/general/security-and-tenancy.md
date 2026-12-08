@@ -162,7 +162,7 @@ database consoles, the API schema and docs of a closed API, and any side service
 - **It is reached through the machine's private tunnel**: the container is labelled
   `cmdop.preview.name=<name>` (and `cmdop.preview.port=<port>` when it publishes several), its port published on
   `127.0.0.1` only, and the team opens it through the private preview address of the server's machine, signed in
-  through the workspace ([previews](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/build-host.md#reviewing-a-private-preview-not-a-port)).
+  through the workspace ([previews](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/host/build-host.md#reviewing-a-private-preview-not-a-port)).
   A guest gets a time-limited share link to that one surface. Adding the label on a production machine is the
   machine owner's decision, like any exposure.
 - **Authenticated private transport plus ordinary application authorization.** The tunnel decides who may reach

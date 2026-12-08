@@ -10,7 +10,7 @@ last_reviewed: 2026-12-04
 
 How a public site we build is found, indexed and kept indexed, by search engines and by AI search. Every section
 ends with the check that proves it. The release gate, the schedule and Search Console triage are in the workflow page
-[SEO: release gate and upkeep](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/seo.md);
+[SEO: release gate and upkeep](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/release/seo.md);
 which framework import does what is in [Next.js](../djangocfg/nextjs.md) (`/sitemap`, `/og-image`).
 
 ## A public URL is a contract
@@ -103,7 +103,7 @@ Three kinds of AI traffic, three answers by default:
 - `User-agent: *` keeps `Allow: /`, with `Content-Signal: search=yes, ai-input=yes, ai-train=no`.
 - Never `Disallow: /` under `*`, never disallow `/_next/`, scripts, styles, images or anything a renderer needs.
 - An `llms.txt` with the site's key pages is welcome where the site has docs or a product to explain.
-- Turning every AI agent away ([AI agent policy](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/ai-agent-policy.md), mode `deny`) also closes AI search and
+- Turning every AI agent away ([AI agent policy](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/release/ai-agent-policy.md), mode `deny`) also closes AI search and
   assistants: an owner decision, written in the project's plan, never a default.
 
 Check: `curl -s https://<host>/robots.txt`; fetch a page with an AI search and a user-assistant user agent: 200.
@@ -112,7 +112,7 @@ Check: `curl -s https://<host>/robots.txt`; fetch a page with an AI search and a
 
 A release candidate at `new.<domain>` is closed by an edge `X-Robots-Tag: noindex` header by hostname, never by a
 `Disallow` or `noindex` baked into the build (the build is promoted to production as it is). Full procedure:
-[site replacement](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/site-replacement.md).
+[site replacement](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/release/site-replacement.md).
 
 Check: the production host serves no `noindex` and the robots.txt of production, the staging host serves `noindex`.
 

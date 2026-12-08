@@ -14,6 +14,10 @@
 //   check [--project .]                                  fail on a local edit, a missing or extra file, a stale lock,
 //                                                        a stale INDEX.md, or root instructions that do not link it
 //   status [--project .] [--latest <url|file>]           read-only: is the lock behind the latest practice release?
+//   relink [--project .] [--files <list>] [--check]      rewrite the project's own mentions and links of base pages
+//                                                        that moved (base/moves.tsv); --check only lists the files.
+//                                                        --files: NUL-separated `git ls-files -z` made on the host
+//                                                        (Node in a dev image has no git); without it, git here
 //
 // <rules> holds django/ and frontend/ (public: rules/shared, private: the rules source).
 // --base defaults to this script's folder, --rules to the rules beside it.
@@ -32,6 +36,7 @@ const { positionals, values } = parseArgs({
     design: { type: 'boolean' }, preflight: { type: 'boolean' }, 'require-root-link': { type: 'boolean' },
     'staged-deletions': { type: 'string' }, 'previous-manifest': { type: 'string' }, 'expected-version': { type: 'string' },
     transaction: { type: 'string' }, 'stage-list': { type: 'string' }, tracked: { type: 'string' },
+    check: { type: 'boolean' }, files: { type: 'string' },
   },
 });
 // The latest practice release: the manifest on the practice repository's main branch.
@@ -91,9 +96,27 @@ ${custom}
 takes it; \`make practice-check\` proves the shared layer is untouched and this index is current.
 `;
 }
+// Since the foldered release the base pages live in folders (start, teamwork, host, release, storybook, design, upstream,
+// integrations); moves.tsv maps each old path to its new one.
+const FOLDERED_SHARED = `- [base/start/brief.md](base/start/brief.md) — start here: how framework, practice and project fit, and the stance
+- [base/README.md](base/README.md) — the map of the practice by folder, and the development cycle
+- [base/teamwork/working-rules.md](base/teamwork/working-rules.md) — which rule wins, commits, statuses, reports, lessons, parallel sessions
+- [base/teamwork/lanes.md](base/teamwork/lanes.md) — three-worktree budget, claims, recurring read-only audit and coordination
+- [base/teamwork/concurrency.md](base/teamwork/concurrency.md) — lock the resource, not the workflow: classes, budgets, per-stage locks, paid calls
+- [base/host/build-host.md](base/host/build-host.md) — all work on the build host: previews, the heavy-write window, disk
+- [base/release/stages.md](base/release/stages.md) — the way to production: one environment per stage, promotion by commit
+- [base/upstream/contributing.md](base/upstream/contributing.md) — public Issues/PRs for external Python/npm contributions
+- [base/upstream/publishing-packages.md](base/upstream/publishing-packages.md) — publishing a project's own npm and PyPI packages: Trusted Publishing from CI, a release is a tag, no OTP, no token
+- [base/design/README.md](base/design/README.md) — the design flow
+- [base/upstream/framework-updates.md](base/upstream/framework-updates.md) — taking a release, proposing a change
+- [base/skills/README.md](base/skills/README.md) — skills: playbooks for common tasks (read the page when your tool has no skills)`;
+// A release is foldered when its manifest carries the foldered brief; the version number does not decide it.
+const foldered = (files) => Boolean(files && files['base/start/brief.md']);
 /** Current entry page for releases with a transaction-aware installer. */
-function indexText(version, kinds, linked) {
-  return releasedIndexText(version, kinds, linked, true);
+function indexText(version, kinds, linked, files) {
+  const text = releasedIndexText(version, kinds, linked, true);
+  if (!foldered(files)) return text;
+  return text.replace(/^- \[base\/brief\.md\][\s\S]*?^- \[base\/skills\/README\.md\].*$/m, () => FOLDERED_SHARED);
 }
 // Older releases must still render their own format, whether we verify an
 // existing INDEX without a digest or explicitly install one of those versions.
@@ -116,16 +139,71 @@ function legacyIndexText(version, kinds, linked) {
   if (before(4, 19)) text = text.replace('newer practice and framework versions are out', 'a newer practice is out');
   return text;
 }
-function projectionIndexText(version, kinds, linked) {
+function projectionIndexText(version, kinds, linked, files) {
   const [major, minor, patch] = version.split('.').map(Number);
   // These versions previously used the full released format on direct sync.
   if (major < 3) return releasedIndexText(version, kinds, linked);
   if (major === 3 && (minor < 4 || (minor === 4 && patch <= 123))) {
     return legacyIndexText(version, kinds, linked);
   }
-  return indexText(version, kinds, linked);
+  return indexText(version, kinds, linked, files);
 }
 const cmd = positionals[0];
+
+// Pages of the base that moved: base/moves.tsv, "old<TAB>new<TAB>why" under workflow/base, # comments.
+function loadMoves(base) {
+  const file = join(base, 'moves.tsv');
+  const moves = new Map();
+  if (!existsSync(file)) return moves;
+  for (const line of readFileSync(file, 'utf8').split('\n')) {
+    if (!line.trim() || line.startsWith('#')) continue;
+    const [from, to] = line.split('\t');
+    if (from && to) moves.set(from, to);
+  }
+  return moves;
+}
+// The project's own tracked text files that still name a moved page as base/<old> (a relative link through
+// @workflow/base or @agents/workflow/base, or a plain mention). The vendored layers and the INDEX are not the
+// project's own and are skipped. Returns [file, rewritten text] pairs, or null when the files cannot be listed.
+function staleMentions(project, base, listFile) {
+  const moves = loadMoves(base);
+  if (!moves.size) return [];
+  let files;
+  try {
+    // A large project lists megabytes of paths: give git room instead of the 1 MiB default.
+    const raw = listFile ? readFileSync(listFile, 'utf8')
+      : execFileSync('git', ['-C', project, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
+    files = raw.split('\0').filter(Boolean);
+  } catch {
+    return null;
+  }
+  // A link pinned to a tag or commit (blob/<ref>/..., raw/<ref>/...) names the old page on purpose: keep it.
+  const pinned = (text, at) => /\/(blob|tree|raw)\/[^/\s]+\/[^\s)]*$/.test(text.slice(Math.max(0, at - 300), at));
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // A file ends at a name boundary; a folder entry (old ends with /) ends at its slash.
+  const olds = [...moves.keys()].sort((a, b) => b.length - a.length)
+    .map((o) => esc(o) + (o.endsWith('/') ? '' : '(?![\\w.-])'));
+  const re = new RegExp('(?<![\\w-])(base/)(' + olds.join('|') + ')', 'g');
+  const own = (f) => !/(^|\/)(@agents|node_modules|@rules\/shared)\//.test(f) && !f.startsWith('@workflow/base/') &&
+    f !== INDEX.split(sep).join('/') && !/(^|\/)CHANGELOG\.md$/.test(f) &&
+    /(\.(md|mdx|json|mjs|cjs|js|ts|tsx|py|sh|txt|ya?ml|toml)|(^|\/)Makefile[^/]*)$/.test(f);
+  const out = [];
+  for (const f of files.filter(own)) {
+    const p = join(project, f);
+    const st = lstatSync(p, { throwIfNoEntry: false });
+    if (!st?.isFile() || st.size > 2e6) continue;
+    const text = readFileSync(p, 'utf8');
+    const next = text.replace(re, (m, b, o, at) => (pinned(text, at) ? m : b + moves.get(o)));
+    if (next !== text) out.push([f, next]);
+  }
+  return out;
+}
+function relinkNote(project) {
+  const stale = staleMentions(project, join(project, '@workflow', 'base'));
+  if (stale === null) console.log('practice: note: moved-page links not checked here (no git); run make practice-relink CHECK=1 on the host');
+  else if (stale.length) console.log(`practice: note: ${stale.length} file(s) of this project name base pages that moved; ` +
+    'run make practice-relink (or practice.mjs relink) and review the diff');
+}
 
 const sha = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 const posix = (p) => p.split(sep).join('/');
@@ -299,7 +377,7 @@ function syncPlan(project, base, rules, kinds, linked, skillTargets) {
     if (removed?.has(relative(project, path))) throw new Error('staged deletion of an installed path: ' + relative(project, path));
   };
   if (oldLock) [basePath, indexPath, lockPath].forEach(keepStagedDeletion);
-  const index = projectionIndexText(version, kinds, linked);
+  const index = projectionIndexText(version, kinds, linked, incoming.files);
   if (hasIndex) {
     const text = readFileSync(indexPath, 'utf8');
     const unchanged = oldLock?.index ?
@@ -704,7 +782,7 @@ if (cmd === 'manifest') {
     }
   }
   const indexFile = join(project, INDEX);
-  if (!existsSync(indexFile) || readFileSync(indexFile, 'utf8') !== projectionIndexText(manifest.version, kinds, linked) ||
+  if (!existsSync(indexFile) || readFileSync(indexFile, 'utf8') !== projectionIndexText(manifest.version, kinds, linked, manifest.files) ||
       (lock.index && sha(indexFile) !== lock.index)) problems.push(`${INDEX} is missing or edited: run sync`);
   if (!ROOT_DOCS.some((f) => existsSync(join(project, f)) && readFileSync(join(project, f), 'utf8').includes('@workflow/INDEX.md'))) problems.push(`neither ${ROOT_DOCS.join(' nor ')} links @workflow/INDEX.md`);
   // The session-start hook is opt-in, so its absence is a note, not a problem. A project below the git root may carry
@@ -723,9 +801,20 @@ if (cmd === 'manifest') {
     if (existsSync(join(dir, '.git')) || dirname(dir) === dir) break;
   }
   if (!hooked) console.log('practice: note: no .claude/settings.json hook calls session-start.sh (custom-template/README.md, step 2)');
+  relinkNote(project);
   if (problems.length) fail(`${problems.length} problem(s)\n  ${problems.join('\n  ')}`);
   console.log(`practice ${manifest.version} (${Object.keys(kinds).join(', ')}): ${want.size} files match`);
+} else if (cmd === 'relink') {
+  const project = resolve(values.project);
+  const stale = staleMentions(project, join(project, '@workflow', 'base'), values.files);
+  if (stale === null) fail('relink: cannot list the project files: give --files <git ls-files -z output> or run where git is');
+  for (const [f, text] of stale) {
+    if (!values.check) writeFileSync(join(project, f), text);
+    console.log((values.check ? 'stale ' : 'relinked ') + f);
+  }
+  console.log(`practice relink: ${stale.length} file(s)${values.check ? ' to rewrite' : ' rewritten; review the diff'}`);
+  if (values.check && stale.length) process.exit(1);
 } else {
-  console.log('usage: practice.mjs manifest|sync|materialize|check|status (see the header of this file)');
+  console.log('usage: practice.mjs manifest|sync|materialize|check|status|relink (see the header of this file)');
   process.exit(cmd ? 2 : 0);
 }

@@ -45,7 +45,7 @@ project, not from this page.
 | Stored browser errors | `modules.django_frontend_errors` | On by default since 2.4.1: one row per signature, read-only admin, MCP `frontend_errors_top` / `frontend_errors_recent`, 30-day retention. Run `migrate`; `FrontendErrorsConfig(enabled=False)` opts out |
 | Logging | `modules.django_logging` | Generates `LOGGING`; call-site rules in [`../general/logging-call-sites.md`](../general/logging-call-sites.md) |
 | Public sitemap | `modules.django_sitemap` | |
-| Notion sync and model export | `modules.django_notion` | `notion_export` is one-way and dry-run first; leads, stages, canary and monitoring: [Notion](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/notion.md) |
+| Notion sync and model export | `modules.django_notion` | `notion_export` is one-way and dry-run first; leads, stages, canary and monitoring: [Notion](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/integrations/notion-crm.md) |
 | File lifecycle | `modules.django_cleanup` + `StorageConfig` | |
 | Health endpoints | `modules.django_health`, `apps.api.health` | |
 | Multi-database migration and drift | `modules.django_migrator` | `migrate_all` is the operational entry point |

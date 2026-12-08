@@ -14,25 +14,25 @@ work inside a stage; this page is the order between them.
 | Page | What |
 |---|---|
 | this page | The stages, their environments, exits, owners, labs and kept builds |
-| [custom-template/release-checklist.md](custom-template/release-checklist.md) | The release checklist, copied into the roadmap plan before stage 4 |
+| [custom-template/release-checklist.md](../custom-template/release-checklist.md) | The release checklist, copied into the roadmap plan before stage 4 |
 | [site-replacement.md](site-replacement.md) | A new site or redesign: `new.<domain>` first, cutover and search steps |
 | [data-safety.md](data-safety.md) | Data before a release: host backup versus the release dump, restore proof, the way back for data |
 | [ai-agent-policy.md](ai-agent-policy.md) | Telling AI agents a site is off-limits, checked at stage 3 |
-| [multi-agent-lanes.md](multi-agent-lanes.md) | Capacity, claims, retirement and coordination |
-| [build-host.md](build-host.md) | Previews, images kept for rollback, Docker cleanup |
+| [multi-agent-lanes.md](../teamwork/lanes.md) | Capacity, claims, retirement and coordination |
+| [build-host.md](../host/build-host.md) | Previews, images kept for rollback, Docker cleanup |
 
 ## The line
 
 | # | Stage | Environment (one per project) | Exit: what is green before the next stage |
 |---|---|---|---|
-| 0 | Design | references in the repository ([design flow](design/README.md)) | accepted references cover every state the task touches. For a new direction, select the high-fidelity concept and distill the guide before drawing and accepting SVG wireframes and reviewing the final renders |
-| 1 | Story | the project's sole canonical Storybook, from committed main on the build host, one private CMDOP preview ([Storybook first](storybook-first.md), [previews](build-host.md)) | compared with the reference; both themes; widths 390 and 1440; axe on the touched stories |
-| 2 | Integration | the project's dev stack on the build host (API + frontend dev servers, seeded test data), one private preview | fixtures swapped for generated hooks without changing the component; gates once per batch; framework versions current ([framework updates](framework-updates.md)) |
+| 0 | Design | references in the repository ([design flow](../design/README.md)) | accepted references cover every state the task touches. For a new direction, select the high-fidelity concept and distill the guide before drawing and accepting SVG wireframes and reviewing the final renders |
+| 1 | Story | the project's sole canonical Storybook, from committed main on the build host, one private CMDOP preview ([Storybook first](../storybook/README.md), [previews](../host/build-host.md)) | compared with the reference; both themes; widths 390 and 1440; axe on the touched stories |
+| 2 | Integration | the project's dev stack on the build host (API + frontend dev servers, seeded test data), one private preview | fixtures swapped for generated hooks without changing the component; gates once per batch; framework versions current ([framework updates](../upstream/framework-updates.md)) |
 | 3 | Release candidate | the production build of one commit of `main`, on isolated data: `new.<domain>` for a new site or a redesign ([site replacement](site-replacement.md)), the project's staging host otherwise | the owner or the reviewing agent looked at it; search checks; redirect map on the new paths |
 | 4 | Production | the live domain, by the project's release procedure; the previous build kept for rollback | post-cutover checks of the project; monitors green |
 | 5 | After | — | a week of monitoring; the task's lab bulk trimmed; old builds removed (below) |
 
-The numbered steps in the [design flow](design/README.md#stages) describe work inside Design up to its handoff. The handoff takes the accepted references into delivery Stage 1, Story.
+The numbered steps in the [design flow](../design/README.md#stages) describe work inside Design up to its handoff. The handoff takes the accepted references into delivery Stage 1, Story.
 
 A small change skips the stages it does not touch (a backend fix has no stage 1); it never skips an exit it does
 touch. Stage 3 for an ordinary release of an existing site is the project's staging host, or none when the project
@@ -40,10 +40,10 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
 
 ## Rules
 
-1. **One environment per stage per project.** Respect the [three-worktree budget and lane admission](multi-agent-lanes.md). The environments of stages 1–3 are long-lived and shared; a task does
+1. **One environment per stage per project.** Respect the [three-worktree budget and lane admission](../teamwork/lanes.md). The environments of stages 1–3 are long-lived and shared; a task does
    not start its own copy of them. A lane may run a task-scoped integration dev server only where the project
    admits it, and stops it when the task ends. **Storybook is not a per-lane server**: apply
-   [one project, one running Storybook](storybook-first.md#one-project-one-running-storybook).
+   [one project, one running Storybook](../storybook/README.md#one-project-one-running-storybook).
    A pinned review or rollback comparison keeps artifacts, not an additional live Storybook.
    Other admitted labs follow rule 5.
 2. **What moves forward is a commit of `main`.** Develop and test in admitted lanes;
@@ -61,7 +61,7 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    knows of a problem in `main` answers. What merges during the gates goes to the next release. The candidate
    changes only on a red gate: the fix goes forward into `main` and the new candidate is the new HEAD. A break
    in `main` is fixed or reverted forward in `main` by its author; no hand-picked commit list for a release. The one
-   exception is the [hotfix path](docker-builds.md#hotfix-when-main-is-far-ahead) of a fix that already landed
+   exception is the [hotfix path](../host/docker-builds.md#hotfix-when-main-is-far-ahead) of a fix that already landed
    on `main`. Serving lines such as a shared Storybook mirror `main` plus pinned external versions; they are
    not a separate development branch.
    A long-lived stage environment builds from a **git worktree detached at its registered commit**, never from a
@@ -76,14 +76,14 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    and group modes for containers that run as a non-owner uid (`umask 0002`, `g+rwX`, setgid directories). A
    stopped service is started again with `compose up --no-build` before the runtime check.
 3. **The plan says the stage.** The plan of the task carries `Stage: <n> <name>` beside its Next action and moves it
-   when an exit is green, with the evidence ([plans and journal](plans-and-journal.md)). The board shows tasks by stage,
+   when an exit is green, with the evidence ([plans and journal](../teamwork/plans-and-journal.md)). The board shows tasks by stage,
    so it is visible where work waits.
 4. **Exits are checked by someone else where possible.** Stage 1 and 2 exits
    may be checked by the actual owning session with evidence in the plan;
    label self-review honestly. Stage 3 requires its owner or an actually
    available qualified reviewer, and stage 4 follows the release procedure.
    Do not introduce a separate Product/Framework sign-off merely from an
-   historical role title. Apply [real owner and claim reconciliation](multi-agent-lanes.md#real-owners-not-placeholder-roles).
+   historical role title. Apply [real owner and claim reconciliation](../teamwork/lanes.md#real-owners-not-placeholder-roles).
    Required independent physical, recovery, release and human-owner checks
    remain mandatory. An unavailable reviewer is not approval; hold only
    the affected gate and continue independent eligible work.
@@ -102,7 +102,7 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    A build-only image (codegen, toolbox) has no rollback: the previous ID left untagged by a rebuild is removed by
    exact ID in the same window, unless a container or an open plan uses it.
 7. **Before a heavy build**, the build host's storage preflight; the project's custom layer names the command and the
-   free-space floor ([concurrency](concurrency.md)).
+   free-space floor ([concurrency](../teamwork/concurrency.md)).
 
 8. **A gate after a container recreate waits for routing.** Behind the shared Traefik, the Docker
    provider publishes a router only after the container is healthy and its refresh delay passes; until
@@ -122,7 +122,7 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    it opened 3/3.)
 10. **Stage 2 and later reach the internet only through an allow-list egress.** The application containers sit on an
    `internal: true` network. One egress container is on that network and on an egress network, and it is the only
-   way out: [`egress-proxy.py`](egress-proxy.py) (stdlib, no decryption). Port 8888 is HTTP CONNECT for clients that
+   way out: [`egress-proxy.py`](../egress-proxy.py) (stdlib, no decryption). Port 8888 is HTTP CONNECT for clients that
    honour a proxy; port 443 is TLS passthrough by SNI for clients that ignore proxies, which reach it through
    `extra_hosts` mapping the provider's name to the proxy's static IP. The client still verifies the real
    certificate. `EGRESS_ALLOW` lists exact `host:port` pairs (empty refuses to start), committed beside the
@@ -149,7 +149,7 @@ Traefik). The split:
 |---|---|
 | Design references; accepting stage 0; the look at stage 3; saying go for a redesign cutover | the product owner (the person) |
 | Stories and integration (stages 1–2), the project's `stages.md`, keeping one environment per stage | the actual project owner/session, in its admitted lane |
-| A framework part the product needs (ui-core, layouts, generators, the dev image) | the actual canonical framework maintainer, by merge request ([work returns upstream](work-returns-upstream.md)); the product waits or works around it with a recorded workaround |
+| A framework part the product needs (ui-core, layouts, generators, the dev image) | the actual canonical framework maintainer, by merge request ([work returns upstream](../upstream/work-returns-upstream.md)); the product waits or works around it with a recorded workaround |
 | The release candidate at `new.<domain>`: production build, isolated data, Traefik labels for the frontend and the API gateway only (Django stays internal: [the API is not on the internet](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/general/security-and-tenancy.md#the-api-is-not-on-the-internet)) | the product's session |
 | The edge: DNS for `new.` and the live host, noindex at the edge by hostname, certificates | the actual acknowledged holder of the project's Cloudflare plane; no assumed mailbox authority |
 | Cutover and rollback (stage 4) | the project's release procedure, run by the product's session; checks confirmed by a second session |
@@ -160,13 +160,13 @@ Traefik). The split:
 
 - **Roadmap.** A new site or a redesign has one roadmap plan in `@dev/active/` with a table: every page or family, its
   stage and its evidence. "How close to production" is one look at that table; the board links it.
-- **Checklist.** Before stage 4 the roadmap plan copies the [release checklist](custom-template/release-checklist.md)
+- **Checklist.** Before stage 4 the roadmap plan copies the [release checklist](../custom-template/release-checklist.md)
   and ticks it with evidence (commit, URL, command output). A row that does not apply says why. Stage 4 starts only
   with every row ticked or explained.
 
 ## The project's table
 
 Each project writes its stages once, in `@workflow/custom/stages.md` (template:
-[custom-template/stages.md](custom-template/stages.md)): for every stage, the address or preview name, the command
+[custom-template/stages.md](../custom-template/stages.md)): for every stage, the address or preview name, the command
 that starts or updates it, who looks at it, and the exit commands. A session reads that table instead of inventing an
 environment.

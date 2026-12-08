@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """host-window: one shared heavy-write window on a build host used by several projects.
 
-Practice companion (build-host.md, "Shared build host: one heavy-write window").
+Practice companion (host/build-host.md, "Shared build host: one heavy-write window").
 Everything host-specific comes from a JSON config (--config, or $HOST_WINDOW_CONFIG):
   {"state_dir": ".../capacity", "queue": ".../QUEUE.md", "mail_root": ".../agents-mail",
    "coordinator": "<mailbox>", "floor": <bytes on the Docker filesystem>, "floor_reason": "...",
-   "docker_fs": "/var", "data_fs": "/data", "light_max": <bytes>, "light_slots": 3}
+   "docker_fs": "/var", "data_fs": "/data", "light_max": <bytes>, "light_slots": 3,
+   "priority_projects": ["<mailbox>", ...], "priority_wait_s": 1800}
 
 What it does for a project's own phases (it adds no build logic):
   - light job (planned <= light_max): no queue grant, one of light_slots;
   - heavy job: an open queue line for the project (the coordinator's grant) + the one exclusive lock;
   - both: atomic admission on free - floor - other reservations (2x planned for light, 1x for heavy),
     2 s sampling of both filesystems, abort of the running phase (own process group) below the floor,
-    rollback tags before the phases, receipt.json (0600), release mail to the next holder + coordinator.
+    rollback tags before the phases, receipt.json (0600), release mail to the next holder + coordinator;
+  - priority: a heavy run of a priority project that finds the lock busy leaves a waiting mark; while a mark
+    younger than priority_wait_s exists, no other project's heavy run takes the free lock (a running job
+    is never interrupted). The priority project retries with flock -n as usual.
 
   host-window run --project <mailbox> [--next <mailbox>] --out <lab> --planned-bytes N [--heavy] \
       [--rollback src=dst ...] --phase name=command [...] [--image ref ...]
@@ -26,10 +30,12 @@ import argparse, datetime, pathlib, fcntl, hashlib, json, os, re, shlex, signal,
 CFG = {}
 STATE = LOCK = QUEUE = MAIL = RESV = ADMIT = COORD = DOCKER_FS = DATA_FS = None
 FLOOR = LIGHT_MAX = LIGHT_SLOTS = None
+PRIORITY, PRIORITY_WAIT = (), 1800
 
 
 def load_config(path):
     global CFG, STATE, LOCK, QUEUE, MAIL, RESV, ADMIT, COORD, DOCKER_FS, DATA_FS, FLOOR, LIGHT_MAX, LIGHT_SLOTS
+    global PRIORITY, PRIORITY_WAIT
     path = path or os.environ.get("HOST_WINDOW_CONFIG")
     if not path:
         sys.exit("host-window: give --config or HOST_WINDOW_CONFIG (host JSON)")
@@ -46,6 +52,37 @@ def load_config(path):
     FLOOR = int(CFG["floor"])
     LIGHT_MAX = int(CFG.get("light_max", 15 * 1024 ** 3))
     LIGHT_SLOTS = int(CFG.get("light_slots", 3))
+    PRIORITY = tuple(CFG.get("priority_projects", ()))
+    PRIORITY_WAIT = int(CFG.get("priority_wait_s", 1800))
+
+
+def waiting_dir():
+    return os.path.join(STATE, "waiting")
+
+
+def priority_waiters(except_project):
+    """Priority projects that found the heavy lock busy less than PRIORITY_WAIT seconds ago."""
+    out, d = [], waiting_dir()
+    if not os.path.isdir(d):
+        return out
+    now = time.time()
+    for f in os.listdir(d):
+        name = f[:-5] if f.endswith(".wait") else None
+        if not name or name == except_project or name not in PRIORITY:
+            continue
+        if now - os.path.getmtime(os.path.join(d, f)) < PRIORITY_WAIT:
+            out.append(name)
+    return sorted(out)
+
+
+def mark_waiting(project, on):
+    path = os.path.join(waiting_dir(), project + ".wait")
+    if on:
+        os.makedirs(waiting_dir(), exist_ok=True)
+        with open(path, "w") as fh:
+            fh.write(utc() + "\n")
+    elif os.path.exists(path):
+        os.unlink(path)
 
 
 EXIT_BUSY, EXIT_NO_GRANT, EXIT_FLOOR = 75, 76, 3
@@ -200,12 +237,23 @@ def cmd_run(a):
                 print(f"host-window: all {LIGHT_SLOTS} light slots busy; retry later", file=sys.stderr)
                 return EXIT_BUSY
         else:
+            ahead = [] if a.project in PRIORITY else priority_waiters(a.project)
+            if ahead:
+                print(f"host-window: priority project(s) waiting for the heavy lock: {', '.join(ahead)}; "
+                      "retry after they run", file=sys.stderr)
+                return EXIT_BUSY
             fd = os.open(a.lock, os.O_RDWR | os.O_CREAT, 0o664)
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                print("host-window: heavy-write lock busy", file=sys.stderr)
+                if a.project in PRIORITY:
+                    mark_waiting(a.project, True)
+                    print("host-window: heavy-write lock busy; priority wait recorded, other projects hold back",
+                          file=sys.stderr)
+                else:
+                    print("host-window: heavy-write lock busy", file=sys.stderr)
                 return EXIT_BUSY
+            mark_waiting(a.project, False)
         res = reservations()
         others = sum(int(r.get("planned", 0)) for r in res)
         if light and not any(r.get("class") == "heavy" for r in res):
@@ -457,6 +505,10 @@ def cmd_status(a):
     res = reservations()
     for x in res:
         print(f"reservation: {x['class']} {x['project']} pid {x['pid']} planned {x['planned']} since {x['start']}")
+    STATE_ = os.path.dirname(os.path.abspath(a.lock))
+    globals()["STATE"] = STATE_
+    w = priority_waiters(None)
+    print("priority waiting:", ", ".join(w) if w else "none")
     reserved = sum(int(x.get("planned", 0)) for x in res)
     print(f"/var {avail(DOCKER_FS)} B free, floor {FLOOR}, reserved {reserved}, "
           f"headroom {avail(DOCKER_FS) - FLOOR - reserved} B; /data {avail(DATA_FS)} B free")

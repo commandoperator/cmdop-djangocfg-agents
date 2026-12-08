@@ -49,7 +49,7 @@ See [`working-with-the-framework.md`](./working-with-the-framework.md).
 | Admin safety, read-only records, actions, query cost | [`admin/patterns-and-safety.md`](./admin/patterns-and-safety.md) |
 | Admin file layout, operator workflow, progressive disclosure | [`admin/composition.md`](./admin/composition.md) |
 | Find the upstream doc or source for an admin API | [`admin/reference.md`](./admin/reference.md) |
-| Send leads to a Notion CRM database: integration, credentials per stage, outbox delivery, canary, monitoring | [`notion.md`](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/notion.md) (workflow base) |
+| Send leads to a Notion CRM database: integration, credentials per stage, outbox delivery, canary, monitoring | [`notion.md`](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/integrations/notion-crm.md) (workflow base) |
 | Push events to the browser: declare a topic, publish after commit, test it (no Channels, no Centrifugo) | [`realtime.md`](./realtime.md) |
 | Mark a view public or a sign-in step for the generated client; make a GET refresh on a topic | [`../general/api-contracts-and-codegen.md`](../general/api-contracts-and-codegen.md#what-the-typescript-client-reads-from-a-view) |
 | Ship a change to the generator or the client runtime | [`working-with-the-framework.md`](./working-with-the-framework.md#a-new-generator-or-client-runtime) |

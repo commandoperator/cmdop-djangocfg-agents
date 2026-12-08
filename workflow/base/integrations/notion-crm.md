@@ -219,7 +219,7 @@ Two different checks. Neither stands in for the other.
 
 ## Not in the library yet
 
-Project code covers these today; each is a framework task, proposed upstream ([work returns upstream](work-returns-upstream.md)):
+Project code covers these today; each is a framework task, proposed upstream ([work returns upstream](../upstream/work-returns-upstream.md)):
 
 - no startup or system check of the Notion config against Notion (`notion_doctor` is run by hand or by the deploy);
 - no test-row concept or canary helper (`route()` returning `None` is the only switch);

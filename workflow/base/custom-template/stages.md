@@ -1,6 +1,6 @@
 # <Project> stages
 
-The project's environments for the [stages](../stages.md): one per stage. Fill every row; a stage the project
+The project's environments for the [stages](../release/stages.md): one per stage. Fill every row; a stage the project
 does not have says "none" and why.
 
 | # | Stage | Address or preview name | Start or update | Who looks | Exit commands |
@@ -13,11 +13,11 @@ does not have says "none" and why.
 | 5 | After | — | — | monitors | `<monitor names>` |
 
 Storybook source: `<canonical repository/main or integrated source pins>`.
-One running catalog; use [the shared consolidation rule](../storybook-first.md#one-project-one-running-storybook).
+One running catalog; use [the shared consolidation rule](../storybook/README.md#one-project-one-running-storybook).
 Browser automation: `<existing pinned browser runner or none with reason>`.
 Deploy checkout: `<path per environment; must equal the running compose working_dir label>`.
 Hotfix path: `<controller, or full release only>`.
-Data classes: `<database: owned | rederivable>` ([large data](../data-safety.md#large-data)).
+Data classes: `<database: owned | rederivable>` ([large data](../release/data-safety.md#large-data)).
 Looked at with: `<preview_open | owner share link | owner extension | not looked at: reason>` (never runner screenshots).
 
 Labs: `/data/<project>/` with a `MANIFEST` each. Storage preflight before a heavy build: `<command>`, floor

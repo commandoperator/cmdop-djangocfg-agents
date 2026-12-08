@@ -1,7 +1,7 @@
 # <Project> board
 
 Create the starter board with the materialize command in the
-[new project guide](../../new-project.md), then create the empty status folders:
+[new project guide](../../start/new-project.md), then create the empty status folders:
 `active/ planned/ blocked/ completed/ decisions/ research/ _archive/ journal/checkpoints/`.
 The installer names the [board contract](CLAUDE.template.md) `@dev/CLAUDE.md`.
 Fill the board and remove this setup paragraph. The plan format is in [PLAN.template.md](PLAN.template.md).

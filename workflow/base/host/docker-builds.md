@@ -1,10 +1,10 @@
 # Docker builds and deploys
 
 One page for how every project builds and ships images, so that each project
-works the same way. It does not restate [stage rule 2](stages.md#rules) (a
+works the same way. It does not restate [stage rule 2](../release/stages.md#rules) (a
 pushed commit of `main`, a detached stage worktree, tracked secrets excluded
-from the sparse set), [rule 6](stages.md#rules) (builds kept) or
-[rule 10](stages.md#rules) (egress); it adds what they leave open. Check a
+from the sparse set), [rule 6](../release/stages.md#rules) (builds kept) or
+[rule 10](../release/stages.md#rules) (egress); it adds what they leave open. Check a
 project against the [checklist](#checklist) before its first Stage 3 and
 after any change to its Dockerfiles or compose files.
 
@@ -12,7 +12,7 @@ after any change to its Dockerfiles or compose files.
 
 Each long-lived environment (Stage 2, 3, 4) runs from exactly one checkout.
 Its path is the `Deploy checkout:` row of the project's
-[stage table](custom-template/stages.md), so nobody has to find out where
+[stage table](../custom-template/stages.md), so nobody has to find out where
 production was started from. Before a release, the compose label
 `com.docker.compose.project.working_dir` of the running containers must equal
 that row; a mismatch stops the release until the row or the deployment is
@@ -52,6 +52,13 @@ corrected. A development tree never serves an environment.
   the immutable image ID that `up` will start, not a tag, so a moved tag is
   caught. The shared companion is `credential-gate <image ID>...` (paths and
   variable names only; an allow file in the project gives a reason per line).
+- **A credential found is a credential leaked.** A key or `.env` that reached
+  an image, a tracked file or git history is treated as compromised: the
+  owner rotates it at the provider first; then it leaves the tree, the image
+  and future builds (ignore file and gate). Deleting the file or rewriting
+  history does not make the old value secret again. Reports name the file and
+  the variable, never the value. Observed: credential files in two images of
+  one project were also tracked in git.
 
 ## One domain, one preview, one version of shared parts
 
