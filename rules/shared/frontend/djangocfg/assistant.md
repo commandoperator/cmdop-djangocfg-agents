@@ -62,7 +62,9 @@ view, the error format or the reaper again. It writes only what is its own:
 4. **Housekeeping.** Schedule `chat_reap` every minute or two and `chat_prune` nightly; `django_llm` in
    `INSTALLED_APPS`.
 5. **Edge.** Do not cache or buffer the stream route (the kit sets the headers; add the Cloudflare bypass). The
-   browser calls the API origin directly, never through a Next rewrite.
+   browser calls the site's own origin: the stream path is one listed gateway route on the site host (or the
+   site's route handler, which must pass the stream through unbuffered), never a blanket Next rewrite and never
+   a public API host ([browser calls when the API is closed](api-and-others.md#browser-calls-when-the-api-is-closed)).
 6. **Tests.** Offline with `chat.testing` (`scripted`, `Conversation`, `free_pricer`, `parse_sse`,
    `assert_on_wire`); live scenarios with the `live` marker (`ASSISTANT_LIVE=1` and a key). Keep a committed copy
    of the wire fixture if the project asserts frames itself.

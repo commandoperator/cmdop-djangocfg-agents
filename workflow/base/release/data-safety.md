@@ -31,6 +31,10 @@ project creates one (`help` mail), and the project's custom layer lists what is 
 4. **Media**: a change that moves, renames or deletes files keeps a list (paths and SHA-256) or a snapshot of what
    it changes; an additive change needs nothing.
 5. Name the dump path and its MANIFEST in the release checklist row.
+6. **Rehearse a schema step before release**: run [`tools/update-rehearse.py`](../tools/update-rehearse.py) on a
+   copy of the standing database with the target image and every image the release may roll back to; the
+   receipt must say PASS. It migrates in a throwaway database, lets the older images write in a rolled-back
+   transaction and compares schema and row sets; no network, values never printed.
 
 ## Reading backup evidence
 

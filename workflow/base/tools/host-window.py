@@ -117,6 +117,21 @@ def reservations():
     return out
 
 
+def still_reserved(r, free_now):
+    """What a reservation still holds: planned minus what the job has already written since it started.
+
+    Written = /var free at start minus free now (never below 0). A record without ``var_free_start`` (written by an
+    older host-window, or before the job started) keeps its full planned figure. With two jobs running at once the
+    drop is shared and each is credited all of it: an approximation that errs towards admitting, bounded by the floor.
+    """
+    planned = int(r.get("planned", 0))
+    start = r.get("var_free_start")
+    if start is None:
+        return planned
+    written = max(0, int(start) - int(free_now))
+    return max(0, planned - written)
+
+
 def measured_dip(project, label, last=3):
     """Largest of the last measured Docker-filesystem dips for this project and job label."""
     try:
@@ -255,7 +270,8 @@ def cmd_run(a):
                 return EXIT_BUSY
             mark_waiting(a.project, False)
         res = reservations()
-        others = sum(int(r.get("planned", 0)) for r in res)
+        free_now = avail(DOCKER_FS)
+        others = sum(still_reserved(r, free_now) for r in res)
         if light and not any(r.get("class") == "heavy" for r in res):
             # A legacy slot script may hold the heavy lock without a reservation: assume 25 GiB for it.
             probe = os.open(a.lock, os.O_RDWR | os.O_CREAT, 0o664)
@@ -266,7 +282,7 @@ def cmd_run(a):
                 others += 25 * 1024 ** 3
             finally:
                 os.close(probe)
-        head = avail(DOCKER_FS) - a.floor - others
+        head = free_now - a.floor - others
         need = a.planned_bytes * (2 if light else 1)
         if head < need:
             print(f"host-window: /var headroom {head} B (free - floor - reserved {others}) < needed {need} B; wait",
@@ -275,7 +291,8 @@ def cmd_run(a):
             return EXIT_FLOOR
         resv_path = os.path.join(RESV, f"{a.project}-{os.getpid()}.json")
         json.dump({"project": a.project, "pid": os.getpid(), "planned": a.planned_bytes,
-                   "class": "light" if light else "heavy", "start": utc()}, open(resv_path, "w"))
+                   "class": "light" if light else "heavy", "start": utc(),
+                   "var_free_start": avail(DOCKER_FS)}, open(resv_path, "w"))
     finally:
         fcntl.flock(afd, fcntl.LOCK_UN)
         os.close(afd)
@@ -503,15 +520,19 @@ def cmd_status(a):
     r = sh(["bash", "-c", f"lsof -t {shlex.quote(a.lock)} 2>/dev/null | xargs -r ps -o pid=,etime=,args= -p"])
     print("heavy lock holder:", r.stdout.strip() or "free")
     res = reservations()
+    free_now = avail(DOCKER_FS)
     for x in res:
-        print(f"reservation: {x['class']} {x['project']} pid {x['pid']} planned {x['planned']} since {x['start']}")
+        held = still_reserved(x, free_now)
+        written = int(x.get("planned", 0)) - held if x.get("var_free_start") is not None else 0
+        print(f"reservation: {x['class']} {x['project']} pid {x['pid']} planned {x['planned']} "
+              f"written {written} still reserved {held} since {x['start']}")
     STATE_ = os.path.dirname(os.path.abspath(a.lock))
     globals()["STATE"] = STATE_
     w = priority_waiters(None)
     print("priority waiting:", ", ".join(w) if w else "none")
-    reserved = sum(int(x.get("planned", 0)) for x in res)
-    print(f"/var {avail(DOCKER_FS)} B free, floor {FLOOR}, reserved {reserved}, "
-          f"headroom {avail(DOCKER_FS) - FLOOR - reserved} B; /data {avail(DATA_FS)} B free")
+    reserved = sum(still_reserved(x, free_now) for x in res)
+    print(f"/var {free_now} B free, floor {FLOOR}, still reserved {reserved}, "
+          f"headroom {free_now - FLOOR - reserved} B; /data {avail(DATA_FS)} B free")
     try:
         print(open(a.queue).read())
     except OSError:

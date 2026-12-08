@@ -185,6 +185,9 @@ database consoles, the API schema and docs of a closed API, and any side service
   the real link shows it. The CMDOP preview reaches the application with the loopback host of the published port, so `admin_access.hosts` lists the preview host plus `localhost` and `127.0.0.1` (loopback cannot reach Django through the public proxy). Guard by host, not by network: preview requests carry the edge address in `X-Forwarded-For`, so `admin_access.allowed_networks` set to loopback or the gateway would refuse the preview. *Observed 2026-12-08:* a forged-Host check answered 302 while the real link gave 404.
 - **Without CMDOP** the same rule holds with another private path the owner chooses (a zero-trust access proxy, an
   SSH forward for a one-off); the choice is recorded in `@rules/custom/`. Never a public login page in front of it.
+- **Check with [`tools/outside-check.py`](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/tools/outside-check.py)**:
+  from a workstation (`--host`) and on the server (`--container`, `--django`, `--direct-origin` with forged
+  `Host`/`X-Forwarded-*`). It replaces hand checks; a finding fails the release gate.
 - **Check from outside before release**: every public host answers 404 for the admin path, the schema path and the
   dashboards. Every host routed to the same Django counts, the MCP and other secondary hosts too: a guard or router
   written for the API host does not cover them (*observed 2026-12-08* in two projects: the MCP host served the

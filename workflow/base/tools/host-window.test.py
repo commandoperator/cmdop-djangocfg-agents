@@ -119,6 +119,39 @@ class HostWindowTests(unittest.TestCase):
         self.assertEqual(r.returncode, 3)
         self.assertFalse(marker.exists())
 
+    def _running_heavy(self, written=None):
+        (self.d / "state" / "reservations").mkdir(parents=True, exist_ok=True)
+        rec = {"project": "bigjob", "pid": os.getppid(), "planned": 25 * GIB, "class": "heavy", "start": "x"}
+        if written is not None:
+            rec["var_free_start"] = self.free + written
+        (self.d / "state" / "reservations" / "bigjob.json").write_text(json.dumps(rec))
+
+    def test_running_job_holds_only_what_it_has_not_written(self):
+        # 25 GiB planned, 20 GiB already written: 5 GiB still reserved, so a 1 GiB light job (needs 2) fits in 8 - 5.
+        self._running_heavy(written=20 * GIB)
+        self.write_cfg(floor=self.free - 8 * GIB)
+        r = self.run_tool("run", "--project", "p", "--planned-bytes", str(GIB), "--out", str(self.d / "o"),
+                          "--phase", "x=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        st = self.run_tool("status")
+        self.assertIn("planned " + str(25 * GIB), st.stdout)
+        self.assertRegex(st.stdout, r"written 2\d+ still reserved \d+")
+
+    def test_reservation_without_start_figure_holds_its_full_plan(self):
+        self._running_heavy(written=None)
+        self.write_cfg(floor=self.free - 8 * GIB)
+        r = self.run_tool("run", "--project", "p", "--planned-bytes", str(GIB), "--out", str(self.d / "o"),
+                          "--phase", "x=true")
+        self.assertEqual(r.returncode, 3)
+
+    def test_written_never_goes_negative(self):
+        # free grew since start (another job cleaned up): the reservation holds its full plan, never more.
+        self._running_heavy(written=-30 * GIB)
+        self.write_cfg(floor=self.free - 8 * GIB)
+        r = self.run_tool("run", "--project", "p", "--planned-bytes", str(GIB), "--out", str(self.d / "o"),
+                          "--phase", "x=true")
+        self.assertEqual(r.returncode, 3)
+
     def test_learns_the_measured_dip(self):
         (self.d / "state").mkdir(exist_ok=True)
         (self.d / "state" / "dips.tsv").write_text(f"2026-12-08T00:00:00Z\tp\tfull\t{3 * GIB}\n")

@@ -111,6 +111,8 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    signature, a 502/503/504 or a connection error, fails fast on any answer from the application
    itself, and needs several consecutive passes. A single probe seconds after `healthy` is not a gate,
    and an automatic rollback on such a probe is a false failure. Record the samples in the receipt.
+   Use [`tools/wait-routed.py`](../tools/wait-routed.py) `URL... --deadline 90 --passes 3` instead of a script
+   of your own (three projects wrote one before it existed).
    (GitPromo Stage 3, 2026-12-06: a one-shot probe ~3 s after healthy saw the edge 404 and rolled back
    a good candidate.)
 

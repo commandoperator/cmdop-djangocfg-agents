@@ -153,6 +153,13 @@ a listed set of method + path; everything else answers 404.** One contract, two 
   reports, so Django's throttles and budgets see the visitor and not the frontend server; it checks `Origin` (must be
   the site) on unsafe methods; it caps the body size; it applies a timeout; it returns Django's status and body, and
   a 502 without internals when Django is unreachable.
+- **Edge challenges stay off the listed API paths.** A script call cannot solve a browser challenge: bot rules
+  and challenges apply to page paths, the listed API paths get per-visitor limits in Django instead.
+- **The backend and the frontend packages move together.** A framework release can move a page the backend
+  links to (an OAuth consent page, a callback); the release that takes the backend version takes the matching
+  `@djangocfg` packages in the same window, and the gate opens that flow end to end. *Observed 2026-12-08:* a
+  backend on a newer framework sent MCP consent to a frontend route the older frontend package did not have;
+  the gate rolled the release back.
 - **Responses are `Cache-Control: private, no-store`** unless the entry is marked public. *Why:* the API now shares
   a host whose edge cache rules were written for pages.
 - **The internal origin never reaches the browser bundle.** `NEXT_PUBLIC_API_URL` is inlined into every browser

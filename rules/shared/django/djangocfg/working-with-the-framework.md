@@ -68,7 +68,9 @@ The lock is the only source of versions. A green run on other versions is a fals
   of the project counts, side services (parsers, crawlers, FastAPI workers) included, and each has its own
   `uv.lock`. *Observed 2026-12-08:* two projects' parser images resolved pydantic at build time with no lock.
 - **A gate runs through `uv run` or `make test`** (they sync), or after
-  `uv sync --frozen --inexact --all-extras --check` exits 0. A bare `.venv/bin/python` without that check is not a
+  `uv sync --frozen --inexact --all-extras --check` exits 0. Inside an image, check with the same selection
+  flags the image was built with, for example `uv sync --frozen --inexact --no-dev --no-install-project --check`
+  (`make venv-check VENV_CHECK_FLAGS="--no-dev --no-install-project"`). A bare `.venv/bin/python` without that check is not a
   gate. The one exception is the editable framework above (`make install-local`): it is for developing the
   framework, never the run that releases a project.
 - **Stage 2 smoke prints what the application actually runs** (django-cfg, pydantic, pydantic-settings, Django)
@@ -78,6 +80,25 @@ The lock is the only source of versions. A green run on other versions is a fals
 *Observed 2026-12-08:* the framework's own tests ran two hours on pydantic 2.13 while the lock said 2.14: a bare
 `.venv/bin/python` never syncs.
 
+## Every LLM call carries a purpose
+
+Since django-cfg 2.4.190 every `django_llm` call has a purpose, and one setting switches purposes off in any
+process, before any network request and before a key is read. Use it instead of stub keys, code gates or
+per-container switches: those cannot stop one kind of work inside a shared web or queue process.
+
+- **Tag background work** with the shared top-level names: `ingestion`, `translation`, `analysis`, `search`,
+  `enrichment`, `dedup`, `media`, `chat`; sub-purposes below them are free (`ingestion.telegram`). Wrap a job,
+  command or view in `with llm_purpose("ingestion.sites"):` (also a decorator), or pass `purpose=` on the call.
+  A plain thread starts with no purpose: wrap its target.
+- **Pause with one line**: `LLM__PAUSED_PURPOSES='["ingestion"]'` pauses `ingestion` and every `ingestion.*`;
+  restart the processes after changing it. A paused call raises `LLMPurposePaused`, is never retried and never
+  falls back to another provider.
+- **Calls that name no purpose run as `default`.** A project that pauses work checks that the paused work really
+  carries its purpose (one log line per purpose per day says what was refused).
+
+Reference: the framework's `django_llm` purposes page. The daily budget per purpose and per-purpose keys come in
+a later release.
+
 ## Version baseline
 
 Every project takes the current baseline in its next ordinary release (Production follows its own Stage 2); a
@@ -85,6 +106,11 @@ project below it says why in its plan. Practices updates this line after a frame
 
 **Baseline (2026-12-08):** django-cfg 2.4.189 or later, pydantic 2.14.4 with pydantic-settings 2.16.4, Django
 6.1.4, Python 3.12 or later (3.13 is in use). Moving from Django 5.2 is its own task, not part of an ordinary release.
+
+**MCP OAuth crossing 2.4.186:** the consent step moved to the host route `/connect/mcp/authorize`. A project with
+MCP OAuth that moves from below 2.4.186 takes, in the same release, `@djangocfg/widget-mcp` 0.4.50 or later and
+layouts 2.1.696 or later, mounts `McpConsentPage` on that route and uses `McpSetupButton` (or its own page through
+`MCPOAuthConfig.consent_url`); the gate completes one MCP sign-in end to end.
 
 ## Logs, caches and generated code
 
