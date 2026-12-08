@@ -1,5 +1,5 @@
 {
-  "version": "3.6.28",
+  "version": "3.6.29",
   "django_cfg": "2.4.198",
   "framework_releases": [
     "npm-v0.1.70",
@@ -219,8 +219,8 @@
     "base/tools/generator-pins.json": "588f3b0198f3ec6e7ae7a5e59a7f731896f7295f31d727dc9ca9fadcfa58aee6",
     "base/tools/host-footprint.py": "18016117ed5ac7386b532ea7280f7cc0acb04374ad120ae133a4b3b02a8a6ec2",
     "base/tools/host-footprint.test.py": "f364db1e882a6ae6d721fdf71f0b1a532f0b171fa2dde3cafa25dc5d47b19571",
-    "base/tools/host-window.py": "869ea73a619d7186ea6eaf0925bdf719b772c994dc1be1c9f47751eb64fa2d24",
-    "base/tools/host-window.test.py": "2dd409f757ebcdc34a17cb211018eb5af818338aeb29eeb2405eb13acb9924b0",
+    "base/tools/host-window.py": "6bced87906c5e4910759a808bb310237f37dd9b76d5005e83371ebcfb4326899",
+    "base/tools/host-window.test.py": "d4e94d8d9d75696d8f2a0f1c99ebe4ac7c1044b80839cad3a4c2c800faff2bc4",
     "base/tools/keep-pull.py": "2f30ac6f89107d40b35b03fe3ef0ed19b4e0f09c2c3222ace5c2413ba65974b0",
     "base/tools/keep-pull.test.py": "d96b197eb9a92b35c9cc7f16dfbb8dc611746ce6d04a8ba79f812dd3626bb09d",
     "base/tools/lane-audit.py": "63fc2056675a821b63a6902431a283e94b8c8911b994e89034a8f62966ca35a4",
@@ -267,7 +267,7 @@
     "rules/django/general/services-errors-and-integrations.md": "ad8d80652ab9742a6d1c269a236a69cf87fa4e541fc53207ce03ffe4e79eee94",
     "rules/django/general/testing-and-verification.md": "9b31fdb74f429966b1b03e42c13e673345d19d6aabc1495802b8f2bec899f422",
     "rules/frontend/djangocfg/README.md": "ccd16a393e707eebe3ebea0f2a177a3ea2a690b2ad0614aff47c23f16bd1a07b",
-    "rules/frontend/djangocfg/api-and-others.md": "f4fa7295dbaef47cdc6530c2c1a81e13a620299ec313d6cd2d53d75b72d871d8",
+    "rules/frontend/djangocfg/api-and-others.md": "0a7fc5d03ca8821763d727d153e7ea3661d6d43295c3ba328e41d72fb1a2b1f4",
     "rules/frontend/djangocfg/app-icons.md": "a65d0bcf156e9509d3b490f235895e06294865b372180c4ee3caa6372934dfd2",
     "rules/frontend/djangocfg/assistant.md": "ce6a444545767d2c778c1b4feeea84a51f733ad6521f9d23a88981172f410d9e",
     "rules/frontend/djangocfg/choosing.md": "300ee78796ea7de21bd6ec2f91f838be30b1ca2f8c42ce52006a849b82bf6352",

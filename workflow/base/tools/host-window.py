@@ -155,6 +155,19 @@ def sh(cmd):
     return subprocess.run(cmd, capture_output=True, text=True)
 
 
+def next_in_queue(queue, exclude=()):
+    """Mailbox of the first queue line marked queued or granted for a project not in ``exclude``; None when none."""
+    try:
+        lines = open(queue).read().splitlines()
+    except OSError:
+        return None
+    for ln in lines:
+        m = re.match(r"\s*\d+[a-z]?\.\s+([a-z0-9-]+):\s*(\w+)", ln)
+        if m and m.group(1) not in exclude and m.group(2).lower() in ("queued", "granted"):
+            return m.group(1)
+    return None
+
+
 def granted(queue, project):
     """An open queue line (not DONE) that names the project."""
     try:
@@ -396,7 +409,15 @@ def cmd_run(a):
                 f"Phases: " + ", ".join(f"{p['name']} rc={p['rc']}" for p in rec["phases"]) + "\n"
                 f"Receipt: {rpath} sha256 {digest}\n")
         stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M")
-        for box in (a.next, COORD):
+        boxes = [a.next, COORD]
+        if a.next == COORD:
+            # The standing `--next <coordinator>` used to leave the next holder waiting until the coordinator read
+            # its mail. Tell the first open queue line of another project directly; the coordinator gets the copy.
+            nxt = next_in_queue(a.queue, exclude={a.project, COORD})
+            if nxt:
+                boxes.insert(0, nxt)
+                body = body.replace(f"Next holder per QUEUE.md: {a.next}.", f"Next holder per QUEUE.md: {nxt} (first open line).")
+        for box in dict.fromkeys(boxes):
             d = os.path.join(a.mail_root, box, "inbox")
             if os.path.isdir(d):
                 p = os.path.join(d, f"{stamp}-{a.project}-window-released.md")
@@ -409,17 +430,95 @@ def cmd_run(a):
     return rc
 
 
+def list_file_problem(path):
+    """Why a retire list file must not be trusted, or None. It must be a regular file owned by the caller and not
+    writable by group or others: a fixed /tmp name can hold another user's list (cmdop-web, 2026-12-08)."""
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        return f"cannot stat ({exc})"
+    import pwd, stat as st_mod
+    owner = st.st_uid
+    try:
+        owner = pwd.getpwuid(st.st_uid).pw_name
+    except KeyError:
+        pass
+    if st_mod.S_ISLNK(st.st_mode) or not st_mod.S_ISREG(st.st_mode):
+        return f"not a regular file (owner {owner})"
+    if st.st_uid != os.getuid():
+        return f"owned by {owner}, not by you; use a path of your own (e.g. under your lab dir)"
+    if st.st_mode & 0o002:
+        return f"writable by others (mode {oct(st.st_mode & 0o777)}); chmod o-w it first"
+    if st.st_mode & 0o020 and not _private_group(st.st_gid):
+        return f"writable by a shared group (mode {oct(st.st_mode & 0o777)}); chmod g-w it first"
+    return None
+
+
+def _private_group(gid):
+    """A user private group (umask 002 hosts): the caller's own primary group with no other members."""
+    import grp, pwd
+    if gid != os.getgid():
+        return False
+    try:
+        members = set(grp.getgrgid(gid).gr_mem)
+        me = pwd.getpwuid(os.getuid()).pw_name
+    except KeyError:
+        return False
+    return members <= {me}
+
+
+def parse_retire_list(path):
+    """`ID TAG` lines (remove the image once every tag is listed) and `TAG <repo:tag>` lines (untag only).
+    Returns (wanted {id: [tags]}, untag [tags], errors [str]). A line with one token is an error, not a skip."""
+    wanted, untag, errors = {}, [], []
+    for n, raw in enumerate(open(path), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if parts[0] == "TAG":
+            if len(parts) != 2 or ":" not in parts[1]:
+                errors.append(f"line {n}: TAG takes one repo:tag, got {line!r}")
+            else:
+                untag.append(parts[1])
+        elif len(parts) == 2:
+            wanted.setdefault(parts[0], []).append(parts[1])
+        else:
+            errors.append(f"line {n}: expected `ID TAG` or `TAG repo:tag`, got {line!r}")
+    return wanted, untag, errors
+
+
 def cmd_retire(a):
     """Rule 6 removal by exact ID: every tag of the ID is listed and still points at it, no containers;
-    no -f, no prune. An image with a tag that is not in the list is skipped."""
+    no -f, no prune. An image with a tag that is not in the list is skipped. `TAG repo:tag` lines drop one tag
+    from an image that keeps another tag; they never remove an image. The list must be the caller's own file,
+    and a malformed line stops the run before anything is removed."""
+    problem = list_file_problem(a.list)
+    if problem:
+        print(f"refused {a.list}: {problem}", file=sys.stderr)
+        return 2
+    wanted, untag, errors = parse_retire_list(a.list)
+    if errors:
+        for e in errors:
+            print(f"error {e}", file=sys.stderr)
+        print("refused: nothing removed; fix the list", file=sys.stderr)
+        return 2
     rc = 0
     before = avail(DOCKER_FS)
-    wanted = {}
-    for raw in open(a.list):
-        parts = raw.split()
-        if len(parts) < 2 or raw.lstrip().startswith("#"):
+    for tag in untag:
+        full = image_id(tag)
+        if not full:
+            print(f"skip TAG {tag}: no such tag")
             continue
-        wanted.setdefault(parts[0], []).append(parts[1])
+        tags = sh(["docker", "image", "inspect", full, "--format", "{{range .RepoTags}}{{println .}}{{end}}"]).stdout.split()
+        if len(tags) < 2:
+            print(f"skip TAG {tag}: the image's last tag; list it as `ID TAG` to remove the image")
+            continue
+        r = sh(["docker", "image", "rm", tag])
+        rc = rc or (1 if r.returncode != 0 else 0)
+        print(f"{'failed' if r.returncode else 'untagged'} {tag} {full.split(':')[-1][:12]}")
     for iid, listed in wanted.items():
         full = image_id(iid)
         moved = [t for t in listed if image_id(t) != full]
@@ -506,7 +605,12 @@ def cmd_plan_retire(a):
         if decision == "RETIRE" and im["tag"] not in ("<none>", ""):
             lines.append(f"{im['id']} {im['repo']}:{im['tag']}")
     if a.write:
-        with open(a.write, "w") as f:
+        problem = list_file_problem(a.write)
+        if problem:
+            print(f"refused --write {a.write}: {problem}", file=sys.stderr)
+            return 2
+        fd = os.open(a.write, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(fd, "w") as f:
             f.write("# rule-6 proposal by host-window plan-retire; the owner confirms before retire\n")
             f.write("\n".join(lines) + ("\n" if lines else ""))
     print(f"# {sum(1 for d, _, _ in res if d == 'RETIRE')} RETIRE of {len(res)}; open plans scanned: {len(a.plans)}",
@@ -564,9 +668,9 @@ def main():
     pr.add_argument("--plans", action="append", default=[], help="open plan directory (e.g. @dev/active); repeat")
     pr.add_argument("--toolchain", action="append", default=[], help="checked-in toolchain list (digests/refs)")
     pr.add_argument("--keep", type=int, default=2, help="newest image IDs kept per repository (current + previous)")
-    pr.add_argument("--write", help="write the RETIRE lines as an `ID TAG` list for retire")
+    pr.add_argument("--write", help="write the RETIRE lines as an `ID TAG` list for retire (your own file, mode 0600)")
     t = sub.add_parser("retire")
-    t.add_argument("list")
+    t.add_argument("list", help="your own file (not group/world-writable): `ID TAG` lines, `TAG repo:tag` to untag")
     sub.add_parser("status")
     a = ap.parse_args()
     load_config(a.config)

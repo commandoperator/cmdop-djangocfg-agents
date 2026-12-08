@@ -90,8 +90,8 @@ were dropped on purpose and are not coming back.
   `error.name`.
 - **A screen tells refusals apart by their code, not their status.** Two refusals
   with one status (403 "needs a second factor" and 403 "not the owner") differ
-  only in the body's machine code and details. Read them from `APIError.response`
-  / `details` and parse the details with their schema. A project's own wrapper over
+  only in the body's machine code and details. Read `APIError.code` (the body's `code`, DRF `detail.code` or
+  `error.code`) and `APIError.details`, and parse the details with their schema. A project's own wrapper over
   the client (an IPC bridge, a retry or toast layer) keeps the code and the details;
   it never reduces an error to status and message. (2026-12-08: two wrappers in one
   product dropped them, and the screens could not say which refusal it was.)

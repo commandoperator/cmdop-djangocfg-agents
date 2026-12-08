@@ -75,6 +75,17 @@ class HostWindowTests(unittest.TestCase):
             self.assertEqual(len(mails), 1)
             self.assertIn("RELEASES heavy-write.lock", mails[0].read_text())
 
+    def test_release_to_the_coordinator_also_mails_the_next_queued_project(self):
+        (self.d / "mail" / "web" / "inbox").mkdir(parents=True)
+        (self.d / "QUEUE.md").write_text("# q\n1. hv: GRANTED heavy -> coord\n2. web: QUEUED heavy\n")
+        r = self.run_tool("run", "--project", "hv", "--heavy", "--next", "coord", "--out", str(self.d / "o"),
+                          "--planned-bytes", "1000", "--phase", "a=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        web = list((self.d / "mail" / "web" / "inbox").glob("*window-released.md"))
+        coord = list((self.d / "mail" / "coord" / "inbox").glob("*window-released.md"))
+        self.assertEqual((len(web), len(coord)), (1, 1))
+        self.assertIn("Next holder per QUEUE.md: web", web[0].read_text())
+
     def test_priority_waiter_goes_first(self):
         self.write_cfg(floor=0, priority_projects=["fw"], priority_wait_s=600)
         (self.d / "QUEUE.md").write_text("# q\n1. hv: heavy -> x\n2. fw: heavy -> x\n")
@@ -185,6 +196,84 @@ class HostWindowTests(unittest.TestCase):
         self.assertIn("FAILED phase bad", json.loads((self.d / "o" / "receipt.json").read_text())["result"])
 
 
+class RetireListTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("host_window_rl", TOOL)
+        cls.hw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.hw)
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+
+    def test_parse_id_tag_and_tag_lines(self):
+        f = self.d / "l"
+        f.write_text("# c\nsha256:aa app:1\nsha256:aa app:2\nTAG app:spare\n\n")
+        wanted, untag, errors = self.hw.parse_retire_list(f)
+        self.assertEqual(wanted, {"sha256:aa": ["app:1", "app:2"]})
+        self.assertEqual(untag, ["app:spare"])
+        self.assertEqual(errors, [])
+
+    def test_bare_id_and_bad_tag_lines_are_errors(self):
+        f = self.d / "l"
+        f.write_text("sha256:aa\nTAG noversion\nsha256:bb app:1 extra\n")
+        _, _, errors = self.hw.parse_retire_list(f)
+        self.assertEqual(len(errors), 3)
+        self.assertIn("line 1", errors[0])
+
+    def test_own_private_list_is_accepted(self):
+        f = self.d / "l"
+        f.write_text("x y\n")
+        os.chmod(f, 0o600)
+        self.assertIsNone(self.hw.list_file_problem(f))
+        self.assertIsNone(self.hw.list_file_problem(self.d / "missing"))
+
+    def test_group_writable_or_symlinked_list_is_refused(self):
+        f = self.d / "l"
+        f.write_text("x y\n")
+        os.chmod(f, 0o666)
+        self.assertIn("writable by others", self.hw.list_file_problem(f))
+        os.chmod(f, 0o664)
+        private = self.hw._private_group(os.stat(f).st_gid)
+        problem = self.hw.list_file_problem(f)
+        if private:   # umask 002 host: the caller's own private group may write
+            self.assertIsNone(problem)
+        else:
+            self.assertIn("writable by a shared group", problem)
+        link = self.d / "link"
+        link.symlink_to(f)
+        self.assertIn("not a regular file", self.hw.list_file_problem(link))
+
+    def test_someone_elses_list_is_refused(self):
+        if os.getuid() == 0:
+            self.skipTest("root owns everything it creates")
+        problem = self.hw.list_file_problem("/etc/hostname") if os.path.exists("/etc/hostname") else None
+        if problem is None:
+            self.skipTest("no root-owned regular file to test with")
+        self.assertIn("not by you", problem)
+
+    def test_retire_refuses_a_malformed_list_before_docker(self):
+        cfg = self.d / "h.json"
+        cfg.write_text(json.dumps({"state_dir": str(self.d / "s"), "queue": str(self.d / "q"), "mail_root": str(self.d),
+                                   "coordinator": "c", "floor": 0, "docker_fs": str(self.d), "data_fs": str(self.d)}))
+        lst = self.d / "l"
+        lst.write_text("sha256:aa\n")
+        os.chmod(lst, 0o600)
+        r = subprocess.run([sys.executable, str(TOOL), "--config", str(cfg), "retire", str(lst)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("nothing removed", r.stderr)
+
+    def test_next_in_queue_skips_done_self_and_coordinator(self):
+        q = self.d / "QUEUE.md"
+        q.write_text("# q\n1. a: DONE 10:00\n2. me: queued x\n3. coord: granted y\n4. web: QUEUED 16:41 heavy\n5. gp: queued z\n")
+        self.assertEqual(self.hw.next_in_queue(q, exclude={"me", "coord"}), "web")
+        self.assertIsNone(self.hw.next_in_queue(self.d / "none.md"))
+
+
 @unittest.skipUnless(shutil.which("docker") and subprocess.run(["docker", "info"], capture_output=True).returncode == 0,
                      "no docker")
 class RetireTests(unittest.TestCase):
@@ -203,6 +292,7 @@ class RetireTests(unittest.TestCase):
                                        "floor": 0, "docker_fs": str(d), "data_fs": str(d)}))
             lst = d / "l"
             lst.write_text(f"{iid} {t1}\n")
+            os.chmod(lst, 0o600)  # retire trusts only the caller's own, private list
             r = subprocess.run([sys.executable, str(TOOL), "--config", str(cfg), "retire", str(lst)], capture_output=True, text=True)
             self.assertIn("unlisted tags", r.stdout)
             lst.write_text(f"{iid} {t1}\n{iid} {t2}\n")
