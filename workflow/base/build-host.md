@@ -290,7 +290,18 @@ volume, a large export) runs only inside one host-wide heavy-write window.
 Read-only and network-none gates that write only to their own lab need no
 window.
 
-- **Grant.** The project asks the host coordinator named in the host's
+- **Two classes, one budget.** Every job declares its expected peak write
+  (measure it: the last window's start minus min). A *light* job (up to
+  about 15 GiB, for example one cold image build or a frozen install) needs
+  no queue grant: it runs beside others in a small number of light slots
+  when free space minus the floor minus every other holder's reservation
+  is at least twice its write. A *heavy* job (several cold rebuilds, a
+  large toolchain pull, anything over the light limit) takes the one
+  exclusive lock by grant. Light and heavy holders count against the same
+  reservations, and every holder still stops at the floor. The floor is a
+  reviewed number with a recorded reason (share of the filesystem, the
+  host's block line, the largest measured dip), not an inherited one.
+- **Grant (heavy class).** The project asks the host coordinator named in the host's
   custom layer, with the scope, the expected write and the minutes. The
   coordinator keeps one queue file with the order and the next holder for
   each item. A free lock is not a grant.
