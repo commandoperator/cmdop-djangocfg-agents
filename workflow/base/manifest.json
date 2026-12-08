@@ -1,6 +1,6 @@
 {
-  "version": "3.4.156",
-  "django_cfg": "2.4.185",
+  "version": "3.4.157",
+  "django_cfg": "2.4.186",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -66,7 +66,8 @@
     "pypi-v2.4.182",
     "pypi-v2.4.183",
     "pypi-v2.4.184",
-    "pypi-v2.4.185"
+    "pypi-v2.4.185",
+    "pypi-v2.4.186"
   ],
   "files": {
     "base/README.md": "8cb5c5fbfc7975b4e83cc17d9d48b971f29a0ed8abb173eff09b29c227371c65",
@@ -125,7 +126,7 @@
     "base/custom-template/dev/workarounds.md": "4eaa43484889f75ae120fbaa7441ed9b5e2b26da1a9751b61ed77557db0ae13d",
     "base/custom-template/release-checklist.md": "c83c3c8a1c1c8c5544b76806b9028f436d6f279a3ced39162195ed3a379fb644",
     "base/custom-template/stages.md": "84fdc5030b86df9bd05488206b8ef3f82f545324cc774d886b0b8653aa675d2a",
-    "base/data-safety.md": "795d9e3271b43256594bee23cae04c534cb211ce9c1a3564961584829cfc3b76",
+    "base/data-safety.md": "7e927970fc628fe56af883050cd1d21852e327a954c3f0fe08a5452e35af2d55",
     "base/design-guides.md": "b6aa637503c96cef87c12e93bf1b55f1aa5b7291607ec48f6b977f1549ae2457",
     "base/design/README.md": "ca1f59e6c7ea9872e2a7b78b77fb17be84e9f54d0d7043b4fb4bb7f0c77adead",
     "base/design/brand.md": "d3e6d7ec936f8ac948bbea61fd21c53824d906953663bdb37156b5ee70464e50",
@@ -227,8 +228,8 @@
     "rules/frontend/djangocfg/realtime.md": "24d55717fdc84bb1185011d18ffbdf8e95c6263a332809694b634e614925a56e",
     "rules/frontend/djangocfg/ui-core-components.md": "32f32235ce53d56bafd950d723dc26b0d1d3df0f6cd5a43d1057e1bb96fdd38c",
     "rules/frontend/djangocfg/ui-core-hooks.md": "7c83050e544071ceb3af6112fa6a84a335b433fd20ef3a22725ce3ce72eaafbf",
-    "rules/frontend/djangocfg/ui-core-styling.md": "c803c7b2fdea5e4ab1e296f123932399aac4d3b18cda2b5e7556dcb3ff196c68",
-    "rules/frontend/djangocfg/widgets.md": "d11e96dfc56b14de0d30b80d7ce80a172f5f65f635b29af7cfcabfcbe9d4c13f",
+    "rules/frontend/djangocfg/ui-core-styling.md": "78410aaedd09e340a6d3069d60cbf52d6fd45d5b787d05153b04ded4183d63eb",
+    "rules/frontend/djangocfg/widgets.md": "d84974e2ec18ae3d5cdd935c398c7906e7df293133522bcf88dc1058646aa9bd",
     "rules/frontend/general/README.md": "7a80e4332e5633bc1eb948d295396e09c282f2388bfc55c075e55fd58bd45fee",
     "rules/frontend/general/accessibility-content-and-i18n.md": "daa7e03c19dfecef2ceb204064979e52d9daa9e1466ad655da9b908057b318fa",
     "rules/frontend/general/agent-ready-development.md": "b5e4f7a9ecd95e5c2abc019f7ff1ce1bacf600119ca4e2593c87bf79912df654",

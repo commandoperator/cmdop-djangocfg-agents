@@ -56,6 +56,11 @@ restore of everything.
   a manifest of its sources (source, collector version, last run) and proof that a rebuild works (a scheduled partial
   rebuild into a throwaway database, counts compared with the live one). Release dumps and release admission skip it;
   the host may keep it weekly instead of nightly. Scripts read the class from that list, not from a flag per run.
+  When one database holds both, classify by table group in `@workflow/custom/data-classes.tsv`, one row per
+  group: `database<TAB>schema.table glob<TAB>owned|rederivable<TAB>reason`; a check fails on any table no row
+  matches, so a new table is classified when it is created. Until the rebuild proof exists, the whole database
+  stays `owned`. The host keeps backing up whole databases; once a project's proof is in, it may leave the data of
+  `rederivable` groups out of the nightly dump (`--exclude-table-data`) while keeping their schema.
 - **Checking big backups.** Every night only integrity: each archive is readable (`pg_restore --list`, object count
   compared with the previous night) and the backup repository passes its own check of a data subset. The full
   restore drill runs on a rotation, one large database per night and each at least weekly, into a throwaway server of

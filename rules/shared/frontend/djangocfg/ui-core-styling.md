@@ -21,9 +21,14 @@ An app's `globals.css` opens with:
 @import "@djangocfg/ui-core/styles/presets/soft";
 @import "@djangocfg/layouts/styles";
 @import "@djangocfg/devtools/styles";
+/* then the ./styles entry of every used package that exports one */
+@import "@djangocfg/widget-chat/styles";
+/* ...the app's own packages, e.g. @import "@<project>/ui/styles"; */
+/* @source lines come LAST, after every @import */
+@source "../node_modules/@djangocfg/widget-*/src";
 ```
 
-Three things about this order are load-bearing:
+Five things about this order are load-bearing:
 
 - **`styles/full`, never plain `styles`.** The plain entry emits unlayered CSS
   and does not import Tailwind; in v4 an unlayered rule beats `@layer utilities`,
@@ -33,6 +38,16 @@ Three things about this order are load-bearing:
 - **`tailwindcss-animate` must be declared here.** `ui-core/styles/full` does not
   include the plugin; a consumer that omits it loses every `animate-*` class.
 - **The preset comes after `full`.** Presets only redefine tokens.
+- **A package's `./styles` entry must be imported; `@source` does not replace it.**
+  `@source` keeps only the utility classes that appear in a package's source. A
+  `./styles` entry carries contract CSS (`:has()` rules, layout, slots) that no
+  class scan produces; without it the widget renders, looks broken, and nothing
+  errors. Check a package with
+  `jq '.exports["./styles"]' node_modules/@djangocfg/<pkg>/package.json`.
+  Storybook's preview imports the same entries as the app, so a page that is
+  right in Storybook and wrong in the app points here.
+- **`@source` lines come after every `@import`**, or later imports can be
+  dropped silently.
 
 The layer order is then declared explicitly, before any layer has content — a
 layer's precedence is fixed where it is **first named**, so declaring it up front

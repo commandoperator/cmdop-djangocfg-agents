@@ -74,11 +74,14 @@ eagerly-bundled build) and `widget-chat` ships `./testing`.
 - **`widget-kit/lazy` is deliberately not in the root.** The root is pure
   TypeScript; `./lazy` pulls React and `ui-core` behind it. Importing
   `formatBytes` must not cost a component tree.
-- **Adding a widget costs two edits, both silent when forgotten.** It must join
+- **Adding a widget is three checks, each silent when forgotten.** It must join
   `transpilePackages` in **every** app's `next.config.ts` — a missing entry is
   `Unknown module type`, naming the file but not the cause. The Tailwind
-  `@source "../node_modules/@djangocfg/widget-*/src"` glob already covers it;
-  keep it a glob so this stays one edit, not two.
+  `@source "../node_modules/@djangocfg/widget-*/src"` glob covers its utility
+  classes; keep it a glob. And if the package exports `./styles`, `@import` it in
+  `globals.css` before the `@source` lines
+  ([stylesheet entry](ui-core-styling.md#the-stylesheet-entry-in-order)): the
+  glob does not carry its contract CSS.
 
 ## Before you hand-roll one
 
