@@ -1,6 +1,6 @@
 {
-  "version": "3.6.11",
-  "django_cfg": "2.4.193",
+  "version": "3.6.12",
+  "django_cfg": "2.4.194",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -77,7 +77,8 @@
     "pypi-v2.4.190",
     "pypi-v2.4.191",
     "pypi-v2.4.192",
-    "pypi-v2.4.193"
+    "pypi-v2.4.193",
+    "pypi-v2.4.194"
   ],
   "files": {
     "base/README.md": "e748e812e072e2f683e7bc49bdf2a101d99989423abe2a2b5b06678f265a3075",
@@ -148,7 +149,7 @@
     "base/githooks/install.sh": "ff3f4b29eeb45ce3e6c2e215285ba1582ad5701b14c3eeaefadbb0e847c3d453",
     "base/githooks/pre-commit": "a7b1c8ca0ad42968a5a2e75020e78944000938e583f0ba4b17f1df07ef11c358",
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
-    "base/host/build-host.md": "985c531753614a18f755c7ae948f9818c8e1a117b21f4a05c7167801a346d7b7",
+    "base/host/build-host.md": "00d6495e3ca2135a979d56847173ee6d9c1c9b32f93ab27134d4815e75229e8b",
     "base/host/disk-and-docker.md": "0e53dc986176e736f3ef03e912a8985d5a696185aea2a65937addacb6914e006",
     "base/host/docker-builds.md": "928065e49217c806e741e2b915d86eca69cfe44cdc55761604668110bd03cc67",
     "base/host/heavy-write-window.md": "ce6afbc1b7d402796c702580c705b4356a9b4f4197650fc7606eef77926b71ee",
@@ -170,7 +171,7 @@
     "base/skills/practice-update/SKILL.md": "3ca9f3ad16abc1ef9b9dd475c77277f96298dbe258aebd11e34ffecdcc9eeb4a",
     "base/skills/run-gate-and-explain/SKILL.md": "fb4ec4bee71c08433d2ed72d58e51b6672929b8a52212e6c1a7311e2af980771",
     "base/skills/upstream-a-lesson/SKILL.md": "070230f652a193e33ca40f303e494fafd5636593ee985092f72108b2aa65ec19",
-    "base/start/brief.md": "07deb69032ebb8cfeb9f631a287a64112d0974459741f676cc79d8b0cffaf1ac",
+    "base/start/brief.md": "c8da74236be21143a50058a41784ccf8aae04966fadea4c55613aea14ee552bc",
     "base/start/choosing-a-domain.md": "5664f55dd3ccdb6d9e4267ab2a363579fa8821c3b27af5c2665924deba6dcbcc",
     "base/start/new-project.md": "a4525d92ae6eb9cec26ff1cc55533cbb8369b2faba510fd22ba8cbbb79ecad0c",
     "base/start/standalone-frontend.md": "c26182c214367cfdd4d932d21af92aff0e9cf0ae09ad56d6eedc4e730b4ecdd1",
@@ -233,7 +234,7 @@
     "rules/django/djangocfg/assistant.md": "2dca154e3a58350f6ef501089001e31241a419d045cb7ea294a36e62f9d0014c",
     "rules/django/djangocfg/capability-map.md": "50d7788fe4eaf0b62938e328406d70e4cb7a499c1f69e2d04c1460274f05dd3f",
     "rules/django/djangocfg/realtime.md": "95c5723a24837966bb8ee45412c1df8a8a874f843656a75ad728b7b70d9f9c71",
-    "rules/django/djangocfg/working-with-the-framework.md": "74e52515e82fa35cfbd039c1397d707056d46d499f88ac0289af5252f60a28b2",
+    "rules/django/djangocfg/working-with-the-framework.md": "41998ac9101717a021c57b4342e082f296d0f361902fb3a71498e009182ea46d",
     "rules/django/general/README.md": "3bb8e9fc08297f2cc129a2b643f72632be3ab6a6e3c454d24ff68d10a7e1d77f",
     "rules/django/general/agent-ready-development.md": "6867e11bd9b83fb1f55d2d7fe6c2df1fd6411d1bfa2e3c2dc466a98ac0be1ff1",
     "rules/django/general/api-contracts-and-codegen.md": "09552872fbcbc4c395aac3ca6b0c3a8000688b0603a5498084fcd9fd7535c4db",
@@ -281,7 +282,7 @@
     "rules/frontend/general/localisation.md": "a8d8dc08ad24660f14151369f9a0c186a234116557b17c7f4bea6a0f57970c73",
     "rules/frontend/general/navigation-layout-and-responsive.md": "208fbd388af748ec4f4018ede78dbf97c89987c0102be6fa7fa00d443a4aaa3b",
     "rules/frontend/general/product-ux.md": "e94d99689d21fa102662f667b1f61829c9f4de28cc4c4c33b4fe976486d8c3f3",
-    "rules/frontend/general/seo-and-indexing.md": "2ff0852c072f5f8bd998e209989f70386080285560895a63b0cf9699d58e2112",
+    "rules/frontend/general/seo-and-indexing.md": "7aaa038827a505fdb19283843b0b97907d26942cff64a9dbd9f7ae80c1f0210a",
     "rules/frontend/general/state-and-data.md": "7f39ad6fc9933f45787b188ba067f8133d1effd46251a386b8cf1fe61a14fb09",
     "rules/frontend/general/stylesheets-and-class-lists.md": "0ec2a4a4b01d0cb80c92fcaa0ad1a6860a0bd6d8152fcde15cef8a189f892536",
     "rules/frontend/general/tokens-themes-and-styles.md": "679fcd022d6eb3f5b2b943db45a1208dcdb3606396d257c8fb1ad3194e3bafe4",

@@ -111,6 +111,13 @@ per-container switches: those cannot stop one kind of work inside a shared web o
 
 Reference: the framework's `django_llm` purposes page. Per-purpose keys come in a later release.
 
+## A hang is diagnosed from one dump
+
+Non-production API containers run with `PYTHONFAULTHANDLER=1`, so `kill -ABRT` on a hung worker prints every
+thread's stack instead of leaving a restart and a guess. Keep the dump with the incident; names and paths only.
+A smoke that creates records through a public, rate-limited form seeds fixtures instead, or two runs in a row
+fail with 429 and look like a regression.
+
 ## Version baseline
 
 Every project takes the current baseline in its next ordinary release (Production follows its own Stage 2); a

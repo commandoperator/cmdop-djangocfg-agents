@@ -123,6 +123,10 @@ Check: the production host serves no `noindex` and the robots.txt of production,
    A site-wide `Cache-Control` in `next.config` `headers()` silently overrides the `s-maxage` Next sets on ISR
    pages: send `no-store` only on the routes that need it (private sections, files, API), never on `/:path*`. A
    response that carries both `x-nextjs-cache` and `no-store` is this mistake.
+   With next-intl, the locale layout and every public page call `setRequestLocale(locale)` (otherwise every page
+   reads request headers and renders dynamically), and routing with the locale in the URL sets
+   `localeCookie: false` (otherwise the proxy writes `Set-Cookie` on every response). Check: the `next build`
+   table shows public routes as static or ISR, not dynamic, and a public response carries no `Set-Cookie`.
 2. A long edge TTL needs a purge on deploy; otherwise cap it (about an hour for docs). Cap Next's `expireTime`
    too (one day, `86400`): its default of a year becomes a `stale-while-revalidate` of a year, and the edge obeys it.
 3. On a first-load path import from a subpath, not a barrel that re-exports a heavy engine.

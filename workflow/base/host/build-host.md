@@ -100,6 +100,13 @@ A gate that finds neither node nor the image prints `SKIPPED ... not a pass`
 and exits 0, because nothing else runs it; `PRACTICE_STRICT=1` makes it fail
 (`custom-template/Makefile.practice`).
 
+**pnpm 12 and later: scripts never install.** pnpm 12 checks the workspace state before every `pnpm <script>` and
+installs when it looks stale; the state holds absolute paths and the store directory, so another mount or another
+store is enough, and offline an interrupted install leaves `node_modules` empty. Every pnpm workspace sets
+`verifyDepsBeforeRun: false` in `pnpm-workspace.yaml` (the environment variable does not turn it off), installs only
+with an explicit `pnpm install --frozen-lockfile`, mounts the same path as at install, and never stops a running
+install. *Observed 2026-12-08:* an offline `pnpm typecheck` emptied a project's `node_modules` twice in one day.
+
 ## Security maintenance on the host
 
 Apply [continuous security and dependency maintenance](../upstream/security-and-dependencies.md#continuous-security-and-dependency-maintenance-mandatory)

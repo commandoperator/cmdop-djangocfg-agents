@@ -65,6 +65,13 @@ Each was learned from a real incident in more than one project; the linked page 
 ## Engineering stance
 
 - Fix the cause, not the symptom; look for the short path to the fundamental fix.
+- **Every problem is also a question: would another project hit it?** A failure, a workaround, a script you had to
+  write, a rule that was missing or wrong, a framework behaviour that surprised you: when the answer is yes or not
+  sure, tell the host coordinator the same day in one short mail (`kind: lesson`): symptom, cause, your fix, and where
+  you think it belongs (the practice text, a framework or Docker change, a shared tool). Fix your own project first;
+  do not wait for the answer. The coordinator decides where it lands, writes the practice text, hands framework and
+  tool work to the framework's maintainers, and tells the other projects. Two projects solving the same thing their
+  own way is the signal that it was missed.
 - One source of truth per fact, clear ownership, low coupling. Before writing a helper, a component or a rule, find the
   one that exists. In a Django-CFG project, check the adopted framework packages first, then the project. In an
   independent frontend, check its existing components, adapters and declared dependencies.
