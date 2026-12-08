@@ -146,6 +146,16 @@ In [Disk and Docker on the build host](disk-and-docker.md#before-stopping-a-cont
 
 In [Disk and Docker on the build host](disk-and-docker.md#fast-bounded-retirement-batches).
 
+## A shared Redis keeps queues safe
+
+Projects that share one Redis share its memory. The shared server evicts only keys with a TTL
+(`maxmemory-policy volatile-lru`), so queued jobs and scheduler keys, which have none, are never dropped silently;
+every cache key therefore carries a TTL. Bodies of files (photos, media, documents) never go into Redis: the edge
+caches them, and an origin cache of bodies lives on disk with a size limit. A project watches its own databases'
+memory in its monitor; a full Redis refuses writes instead of losing work.
+*Observed 2026-12-08:* one project's cached photo bodies (~75 KB each, about 3 GB) filled a shared 4 GB Redis under
+`allkeys-lru`; 85 000 keys were evicted, among them another project's job records.
+
 ## What stays with the owner
 
 Exposing a port, widening the access policy, tokens, deploys, releases and

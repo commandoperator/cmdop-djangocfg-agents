@@ -1,6 +1,6 @@
 {
-  "version": "3.6.9",
-  "django_cfg": "2.4.191",
+  "version": "3.6.10",
+  "django_cfg": "2.4.192",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -75,7 +75,8 @@
     "pypi-v2.4.188",
     "pypi-v2.4.189",
     "pypi-v2.4.190",
-    "pypi-v2.4.191"
+    "pypi-v2.4.191",
+    "pypi-v2.4.192"
   ],
   "files": {
     "base/README.md": "e748e812e072e2f683e7bc49bdf2a101d99989423abe2a2b5b06678f265a3075",
@@ -146,7 +147,7 @@
     "base/githooks/install.sh": "ff3f4b29eeb45ce3e6c2e215285ba1582ad5701b14c3eeaefadbb0e847c3d453",
     "base/githooks/pre-commit": "a7b1c8ca0ad42968a5a2e75020e78944000938e583f0ba4b17f1df07ef11c358",
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
-    "base/host/build-host.md": "79117133a0048d744da81eaf9a67e9e986c15a20eb16839725e63cfab2fac960",
+    "base/host/build-host.md": "985c531753614a18f755c7ae948f9818c8e1a117b21f4a05c7167801a346d7b7",
     "base/host/disk-and-docker.md": "0e53dc986176e736f3ef03e912a8985d5a696185aea2a65937addacb6914e006",
     "base/host/docker-builds.md": "928065e49217c806e741e2b915d86eca69cfe44cdc55761604668110bd03cc67",
     "base/host/heavy-write-window.md": "ce6afbc1b7d402796c702580c705b4356a9b4f4197650fc7606eef77926b71ee",
@@ -231,7 +232,7 @@
     "rules/django/djangocfg/assistant.md": "2dca154e3a58350f6ef501089001e31241a419d045cb7ea294a36e62f9d0014c",
     "rules/django/djangocfg/capability-map.md": "50d7788fe4eaf0b62938e328406d70e4cb7a499c1f69e2d04c1460274f05dd3f",
     "rules/django/djangocfg/realtime.md": "95c5723a24837966bb8ee45412c1df8a8a874f843656a75ad728b7b70d9f9c71",
-    "rules/django/djangocfg/working-with-the-framework.md": "98d523517d491714d083de2e8c7d743fdf466e09313edbdc0f8840e06cf5ec72",
+    "rules/django/djangocfg/working-with-the-framework.md": "b4b091c4f38090e360b7146086960095a83182085473bbd9bc0ed702ffebdded",
     "rules/django/general/README.md": "3bb8e9fc08297f2cc129a2b643f72632be3ab6a6e3c454d24ff68d10a7e1d77f",
     "rules/django/general/agent-ready-development.md": "6867e11bd9b83fb1f55d2d7fe6c2df1fd6411d1bfa2e3c2dc466a98ac0be1ff1",
     "rules/django/general/api-contracts-and-codegen.md": "09552872fbcbc4c395aac3ca6b0c3a8000688b0603a5498084fcd9fd7535c4db",

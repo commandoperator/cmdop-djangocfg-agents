@@ -93,11 +93,20 @@ per-container switches: those cannot stop one kind of work inside a shared web o
 - **Pause with one line**: `LLM__PAUSED_PURPOSES='["ingestion"]'` pauses `ingestion` and every `ingestion.*`;
   restart the processes after changing it. A paused call raises `LLMPurposePaused`, is never retried and never
   falls back to another provider.
+- **The switch governs only `django_llm` calls.** A service that calls a provider SDK directly (an `openai`
+  client in a parser) is not paused by it: move the call to `django_llm`, or give a service that works only
+  for paused work no working key at all (a stub key is the right default there).
 - **Calls that name no purpose run as `default`.** A project that pauses work checks that the paused work really
   carries its purpose (one log line per purpose per day says what was refused).
 
-Reference: the framework's `django_llm` purposes page. The daily budget per purpose and per-purpose keys come in
-a later release.
+- **Cap background spend with a daily budget** (2.4.192): `LLM__DAILY_BUDGET_USD='{"ingestion": 3, "*": 5}'`
+  (prefix-aggregated, `*` is the project total; `chat` keeps its own ledger and takes no budget here). A spent
+  budget refuses before the network with `LLMPurposeBudgetSpent` until 00:00 UTC; spend is counted in the
+  database from the provider's reported cost (`migrate` after the upgrade). `manage.py llm_purposes --key-info`
+  shows pauses, budgets, today's spend and the key's hash and limit. This replaces home-made spend guards and
+  usage reports; remove `daily_budget_usd` from the configuration before rolling back below 2.4.192.
+
+Reference: the framework's `django_llm` purposes page. Per-purpose keys come in a later release.
 
 ## Version baseline
 
@@ -110,7 +119,9 @@ project below it says why in its plan. Practices updates this line after a frame
 **MCP OAuth crossing 2.4.186:** the consent step moved to the host route `/connect/mcp/authorize`. A project with
 MCP OAuth that moves from below 2.4.186 takes, in the same release, `@djangocfg/widget-mcp` 0.4.50 or later and
 layouts 2.1.696 or later, mounts `McpConsentPage` on that route and uses `McpSetupButton` (or its own page through
-`MCPOAuthConfig.consent_url`); the gate completes one MCP sign-in end to end.
+`MCPOAuthConfig.consent_url`); `cfg mcp-consent check` (2.4.191) confirms the route exists in the built frontend (with several brand
+hosts and MCP OAuth on one, set `consent_url` to that host's page so the check tests the real target),
+and the gate completes one MCP sign-in end to end.
 
 ## Logs, caches and generated code
 
