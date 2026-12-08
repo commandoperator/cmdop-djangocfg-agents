@@ -117,6 +117,13 @@ has none: then stage 4 goes ahead with the rollback ready, and the project's cus
    after a green health wait still meets the edge gap (2026-12-08: a good candidate rolled back on one page 404).
    (GitPromo Stage 3, 2026-12-06: a one-shot probe ~3 s after healthy saw the edge 404 and rolled back
    a good candidate.)
+   **An automatic rollback saves the evidence first**: before it removes the failed containers it writes
+   their `docker logs` and health history into the receipt directory, so the next attempt starts from a cause,
+   not a guess. **A diagnostic run of a production image never migrates**: start it with the entrypoint
+   replaced (or the image's migrate step switched off) and without write access to the production database;
+   a migration runs only inside a window, after its backup. (2026-12-08: a rollback destroyed the only logs, and
+   the probe that tried to reproduce the failure applied a migration to production through the image's
+   entrypoint.)
 
 9. **A browser gate waits for the page to hydrate before it acts.** After navigation, a release or
    acceptance journey presses no key and clicks nothing until the page's `load` event (or the app's own

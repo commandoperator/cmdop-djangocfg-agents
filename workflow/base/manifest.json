@@ -1,5 +1,5 @@
 {
-  "version": "3.6.30",
+  "version": "3.6.31",
   "django_cfg": "2.4.199",
   "framework_releases": [
     "npm-v0.1.70",
@@ -37,6 +37,7 @@
     "npm-v2.1.706",
     "npm-v2.1.707",
     "npm-v2.1.708",
+    "npm-v2.1.709",
     "pypi-v2.4.141",
     "pypi-v2.4.142",
     "pypi-v2.4.143",
@@ -181,7 +182,7 @@
     "base/release/performance.md": "631f17ac04b3a5b7401fe1bbcfa82fbe341d0cd65b68e01702141da7b1630087",
     "base/release/seo.md": "4177b7818849ef2a69b8a618a8aac5e9d11b2b72d06acb16ec2adfdc6d7d309b",
     "base/release/site-replacement.md": "b17e9b1135b95ddd4bc142c6cd7fdfaff04c3fd52f033613abd789a89b4e1156",
-    "base/release/stages.md": "b41dd84fd25f1b67f5ae15d5a42552fe34687d7f86b702f6479bcaf490f92bd1",
+    "base/release/stages.md": "1c5985ba31bbcf973120ec9100553cff355db2bddfe7e7f7fa3c8435993bff84",
     "base/session-start.sh": "947b32d0cc55cd9db6ebcd14ed9d55039b0c4dcf553014a3e271568c456e439b",
     "base/skills/README.md": "3de145295daaad71bb374517a4840929e988b0284b4198265e8570d153b1ae18",
     "base/skills/design-directions/SKILL.md": "d8226d2b74fe2d4b126259368c4c4ed295762e89a3570d505bca168cb5e13e81",
