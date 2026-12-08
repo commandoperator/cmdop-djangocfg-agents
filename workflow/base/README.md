@@ -23,7 +23,7 @@ stage per project.
 
 0. **Current.** The session-start hook calls `session-start.sh` (`make practice-status`; [hooks](teamwork/hooks-and-permissions.md)); on
    `BEHIND`, take `make practice-update` before new work
-   ([framework updates](upstream/framework-updates.md#the-practice-its-own-repository-a-submodule-in-each-project)). On shared build hosts, verify [hourly monitoring and outstanding capacity incidents](host/monitoring.md#check-coverage).
+   ([framework updates](upstream/practice-repository.md#the-practice-its-own-repository-a-submodule-in-each-project)). On shared build hosts, verify [hourly monitoring and outstanding capacity incidents](host/monitoring.md#check-coverage).
 1. **Orient.** Check [lane capacity and claims](teamwork/lanes.md), then read the board (`@dev/README.md`) and the plan of the track you
    take: real Git state, who claims which paths, the Next action
    ([plans and journal](teamwork/plans-and-journal.md)). The plan names the row, its
@@ -97,7 +97,9 @@ links and commands to them.
 |---|---|
 | [working-rules.md](teamwork/working-rules.md) | Every session: which rule wins, commits, statuses, reports, lessons, parallel sessions, research, production review |
 | [working-together.md](teamwork/working-together.md) | Owners, how work crosses projects, messages between sessions, versions |
-| [lanes.md](teamwork/lanes.md) | Three-worktree budget, linked lanes, read-only recurring audit, safe retirement |
+| [lanes.md](teamwork/lanes.md) | Every agent's entry and exit, owners, admission and budget, coordination, claims |
+| [lane-lifecycle.md](teamwork/lane-lifecycle.md) | Where lanes live, branch convergence, lifecycle and safe retirement |
+| [lane-audit.md](teamwork/lane-audit.md) | The recurring read-only review, the detailed Git doctor, repository boundaries |
 | [concurrency.md](teamwork/concurrency.md) | Lock the resource, not the workflow: classes, budgets, per-stage locks, paid calls |
 | [plans-and-journal.md](teamwork/plans-and-journal.md) | Plans, the batch journal, workarounds, unattended runs |
 | [hooks-and-permissions.md](teamwork/hooks-and-permissions.md) | Which layer a rule must live in so every writer meets it |
@@ -106,7 +108,10 @@ links and commands to them.
 
 | Page | What |
 |---|---|
-| [build-host.md](host/build-host.md) | All work on the build host: private previews, looking at what is built, the heavy-write window, disk, Docker cleaned as you go |
+| [build-host.md](host/build-host.md) | All work on the build host: one branch of truth, agents, the dev image, security maintenance; the hub of this folder |
+| [previews.md](host/previews.md) | Reviewing through a private preview, and how an agent looks at what is built |
+| [heavy-write-window.md](host/heavy-write-window.md) | One heavy-write window for several projects: classes, grants, priority, release |
+| [disk-and-docker.md](host/disk-and-docker.md) | Disk, footprint and preflight, Docker cleaned as you go, stopping and retiring safely |
 | [docker-builds.md](host/docker-builds.md) | Images: one deploy checkout, revision label, build context, credential gate, hotfix path |
 | [monitoring.md](host/monitoring.md) | Hourly coverage, immediate storage recovery, build windows and incident routing |
 
@@ -133,7 +138,10 @@ links and commands to them.
 
 | Page | What |
 |---|---|
-| [framework-updates.md](upstream/framework-updates.md) | Sources of truth; taking a release; proposing a change by merge request |
+| [framework-updates.md](upstream/framework-updates.md) | Sources of truth; taking a release; evidence of adoption; proposing a change |
+| [practice-repository.md](upstream/practice-repository.md) | The practice in its own repository, a submodule in each project |
+| [security-and-dependencies.md](upstream/security-and-dependencies.md) | Continuous security and dependency maintenance, package families, publication admission |
+| [development-runtime.md](upstream/development-runtime.md) | Development runtime mapping after an update, installed drift, stopped stages |
 | [work-returns-upstream.md](upstream/work-returns-upstream.md) | Closing a batch whose result another product could use |
 | [contributing.md](upstream/contributing.md) | Public Issues/PRs for Python/npm improvements from outside |
 | [publishing-packages.md](upstream/publishing-packages.md) | A project's own npm and PyPI packages: Trusted Publishing, a release is a tag |
@@ -154,7 +162,7 @@ links and commands to them.
 | `framework-images.py` | development images and runtime check after a framework update | [framework-updates.md](upstream/framework-updates.md) |
 | `lane-audit.py` | worktree budget, admission, doctor | [lanes.md](teamwork/lanes.md) |
 | `host-footprint.py` | host footprint and retention classes | [build-host.md](host/build-host.md) |
-| `host-window.py` | the shared heavy-write window: classes, admission, floor, priority, retire | [build-host.md](host/build-host.md#shared-build-host-one-heavy-write-window) |
+| `host-window.py` | the shared heavy-write window: classes, admission, floor, priority, retire | [build-host.md](host/heavy-write-window.md#shared-build-host-one-heavy-write-window) |
 | `credential-gate.py` | fails when an image carries credential files or values | [docker-builds.md](host/docker-builds.md#build-context-and-secrets) |
 | `egress-proxy.py` | allow-list egress for Stage 2 and later | [stages.md](release/stages.md#rules) |
 

@@ -1,0 +1,68 @@
+# Shared build host: the heavy-write window
+
+How several projects share one Docker disk: classes, grants, priority, holding and releasing the window. Part of [build-host.md](build-host.md).
+
+## Shared build host: one heavy-write window
+
+On a build host shared by several projects, anything that writes to the
+Docker storage filesystem (image build or pull, frozen install into a
+volume, a large export) runs only inside one host-wide heavy-write window.
+Read-only and network-none gates that write only to their own lab need no
+window.
+
+- **Two classes, one budget.** Every job declares its expected peak write
+  (measure it: the last window's start minus min). The window tool also learns:
+  it records each run's measured dip per project and job label, and plans
+  with the larger of the declared and the recently measured dip, so an
+  under-declared job does not take a light slot it does not fit. A *light* job (up to
+  about 15 GiB, for example one cold image build or a frozen install) needs
+  no queue grant: it runs beside others in a small number of light slots
+  when free space minus the floor minus every other holder's reservation
+  is at least twice its write. A *heavy* job (several cold rebuilds, a
+  large toolchain pull, anything over the light limit) takes the one
+  exclusive lock by grant. Light and heavy holders count against the same
+  reservations, and every holder still stops at the floor. The floor is a
+  reviewed number with a recorded reason (share of the filesystem, the
+  host's block line, the largest measured dip), not an inherited one.
+- **Grant (heavy class).** The project asks the host coordinator named in the host's
+  custom layer, with the scope, the expected write and the minutes. The
+  coordinator keeps one queue file with the order and the next holder for
+  each item. A free lock is not a grant.
+- **Priority projects.** The host config may name priority projects
+  (`priority_projects`, with the reason): the shared framework and runtime
+  whose releases every consumer waits for. Their heavy line goes directly
+  after the current holder, ahead of every other waiting line; a running
+  job is never interrupted. When a priority project finds the lock busy,
+  the window tool records a waiting mark, and until it runs (or the mark is
+  older than `priority_wait_s`, default 30 minutes) no other project's heavy
+  run takes the free lock. Between two priority projects, the order of
+  their queue lines decides.
+- **Hold.** Take the lock with `flock -n` only (never wait or retry), check
+  free space against the floor plus the planned write before the first
+  write, sample the Docker and data filesystems every 2 s, and stop the
+  running phase when the Docker filesystem falls below the floor. Tag the
+  rollback images before any build. Run phases one at a time.
+- **Release.** Release the lock directly to the next holder named in the
+  queue, by mail to its inbox with a copy to the coordinator. Include the
+  result, start/min/end bytes of both filesystems, phases and a receipt
+  path with its SHA-256. Images, volumes and services are left as the
+  receipt says; nothing is half-built.
+- **One tool, not per-project wrappers.** [`host-window.py`](../tools/host-window.py)
+  with the host's JSON config (`--config` or `$HOST_WINDOW_CONFIG`: state
+  directory, queue file, mail root, coordinator mailbox, floor and its
+  reason, Docker and data filesystems, light limit and slots, priority
+  projects and their wait). The host may
+  install it under a short name with its config. Run
+  `host-window run --project <mailbox> [--next <mailbox>] --out <lab>
+  --planned-bytes N [--heavy] [--rollback src=dst] --phase name=command ...
+  [--image ref]`. It checks the class and the grant, admits atomically
+  against the shared reservations, samples, stops the running phase at the
+  floor (each phase in its own process group, with the caller's umask),
+  writes a private `receipt.json` and mails the release. `retire <list>`
+  removes images by exact ID from `ID TAG` lines (tag still on the ID, one
+  tag, no container; no force, no prune); `plan-retire --prefix <repo>
+  --plans <open plan dir> [--toolchain <list>] --write <list>` proposes that
+  list by stage rule 6 (KEEP with the reason: container, newest two, open
+  plan, toolchain; RETIRE otherwise) for the owner to confirm; `status` shows holders, headroom
+  and the queue. The project's phases stay its own commands; the tool adds
+  no build logic.

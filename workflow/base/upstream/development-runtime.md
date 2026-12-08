@@ -1,0 +1,176 @@
+# The development runtime after an update
+
+Which development services an update rebuilds, how installed drift is checked, and stopped stages. Part of [framework-updates.md](framework-updates.md).
+
+## Explicit development runtime mapping
+
+A project declares the development target in its custom layer, not in the
+shared template. Set `PY_DIR` and `FE_DIR` in its Makefile (empty for an absent
+family), the pinned `UV` and `PNPM` commands (including container-based commands on
+a build host without those binaries), and
+`FRAMEWORK_RUNTIME=@workflow/custom/framework-runtime.json` (the default).
+For an existing project, take the new practice once with `make practice-update`
+and review the mapping before invoking the new `make update`. The lock step checks the configured
+tool commands and the frontend packageManager pin before modifying locks. The latter
+re-reads the updated Makefile include before the lock and image steps.
+
+Example `@workflow/custom/framework-runtime.json`, with the actual paths and
+service names supplied by the project owner:
+
+```json
+{
+  "compose": ["docker", "compose", "--project-name", "example-dev", "-f", "compose.dev.yaml"],
+  "build": ["api", "site", "storybook"],
+  "restart": ["api", "site", "storybook"],
+  "refresh": [
+    {
+      "service": "deps",
+      "command": ["sh", "-ec", "cd /workspace/django && UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --frozen --no-install-project && cd /workspace/frontend && pnpm install --frozen-lockfile"]
+    }
+  ],
+  "verify": [
+    {"service": "api", "python": "/opt/venv/bin/python"},
+    {"service": "site", "frontend": "/workspace/frontend"},
+    {"service": "storybook", "frontend": "/workspace/frontend"}
+  ]
+}
+```
+
+Use only the project's explicitly owned development Compose project. No
+production target, credentials, implicit project selection, or volume removal
+is part of this command. The `deps` one-shot service mounts `python-deps` at
+`/opt/venv` and the workspace/member `*-deps` volumes at their `node_modules`
+paths, writable; applications mount those same volumes. A reviewed canonical
+frozen dependency service may use its configured command by omitting
+`command`. It must install from the already updated locks, not resolve new
+versions. If an app uses only baked dependencies, no refresh entry is needed
+for it. Separate services can refresh separate dependency trees. `verify`
+checks every restarted application; an app with a pruned workspace can list
+its relative manifest paths in `members`, while the union of all checks must
+cover every declared framework dependency. Paths and service names are never
+guessed. The helper needs host Python 3.11+ and Docker Compose, not a Docker
+socket mounted into the application container.
+
+`make update-runtime-preflight` validates the selection before lock changes.
+`make update-images` runs `docker compose build --no-cache --pull` for the
+explicit build services, stops only the selected development apps, runs the
+one-shot frozen installers, then recreates the apps with `--no-build
+--no-deps --force-recreate`. The build may be shared by several apps using the
+same image. A named dependency volume must be project-owned, have a writable
+refresh service, and have no unlisted running consumer. The command does not
+remove the database, media, application state, or dependency volumes. On a
+failed installation it stops rather than starting apps with a partial update.
+The actual Python distribution and resolved `node_modules` package versions
+are printed from inside the restarted containers; stale or locally linked
+versions fail. For django-cfg 2.4.156+ selected unconditional uv root
+`ai` / `full` dependencies, the verifier also reads the locked native
+`openrouter` version (and its locked JSONPath dependency when present).
+It checks distribution metadata and rejects a shadowed/missing OpenRouter
+module. Do not require optional AI packages for a base-only consumer.
+If the installed extra is chosen by an optional group or workspace-specific
+installer, explicitly list the additional locked distributions in that
+service's `python_packages` verification field. The lock, not a hardcoded
+SDK version or a floating latest, determines the expected version. Rebuilding the image alone is not an upgrade when old volumes
+mask its dependencies. `FRAMEWORK_RUNTIME=none` is an explicit opt-out for a
+non-Docker project only and prints `SKIPPED`, not a container verification.
+
+## Check installed drift without another rebuild
+
+Use `make update-runtime-check` in the existing authorized development
+mapping during ordinary review, before assuming the locked framework
+is already installed. It uses the same Python/Node version and module
+location checks as the updater, but does not build, create, start,
+stop, refresh or pull anything. It executes only the installed
+metadata probes in the selected already-running instances, checks all
+observed replicas, and rechecks their immutable container/image IDs,
+start times and Compose scope after observation. It hashes the declared
+mapping, uv/pnpm locks and frontend member manifests before and after
+the read. The receipt contains versions, package names, service/instance
+identity, UTC observation time and input hashes, not expanded config,
+credentials or logs. Keep it in the existing private plan/evidence.
+
+- `MATCH` / exit 0: all selected running checks match the local pins.
+- `DRIFT` / exit 1: at least one verified installed distribution or
+  package location differs. Reconcile the owning dependency update.
+- `PARTIAL` / exit 2: image-only services were intentionally not
+  probed. No new temporary container is started just to get a green.
+- `UNKNOWN` / exit 2: unavailable or changing scope, incomplete
+  observation, lock/config mismatch or failed metadata read.
+- `NOT_APPLICABLE` / exit 2: explicitly configured non-Docker project.
+
+No stage acceptance, registry latest readback, source compatibility,
+migration or mounted-data backup guarantee follows from this snapshot.
+Concurrent external dependency writers remain outside this observational
+check; retain the existing ownership/update lock for an actual refresh.
+A nonzero result needs review, not an automatic rebuild, restart or
+extra timer. Use the existing hourly/daily review only where a Docker
+runtime is actually in scope.
+
+## Active and intentionally stopped development stages
+
+The single-stage map above is still supported. A selected `restart`
+service must already be running; do not use an ordinary dependency
+update to start an unadmitted or intentionally stopped stage. For separate
+Story and Integration projects, supply one explicit map per existing
+stage, with the same field contract and an `image_only` service list.
+For example (replace service/image/member paths with reviewed project
+facts):
+
+```json
+{
+  "stages": [
+    {
+      "stage": "story",
+      "compose": ["docker", "compose", "-p", "example-story", "-f", "compose.story.yaml"],
+      "build": ["storybook"],
+      "restart": ["storybook"],
+      "refresh": [{"service": "frontend-deps"}],
+      "verify": [{"service": "storybook", "frontend": "/workspace/frontend"}]
+    },
+    {
+      "stage": "integration",
+      "compose": ["docker", "compose", "-p", "example-integration", "-f", "compose.integration.yaml"],
+      "build": ["django", "web"],
+      "restart": [],
+      "image_only": ["django", "web"],
+      "refresh": [],
+      "verify": [
+        {"service": "django", "python": "/opt/venv/bin/python"},
+        {"service": "web", "frontend": "/workspace/frontend"}
+      ]
+    }
+  ]
+}
+```
+
+All mappings and their combined Python/frontend coverage are checked
+before mutation. Stopped targets require an explicit image name and
+cannot be running, paused or transitioning. The tool rebuilds the
+image with no-cache/pull, resolves its immutable local image ID and
+runs only the version-check entrypoint in a disposable no-network,
+read-only container without Compose mounts. It never starts the
+stopped app or refreshes its dependency volumes. The result is
+`IMAGE_ONLY_VERIFIED`, not mounted-runtime or Integration acceptance.
+A failed baked-image check stops before interrupting the active Story
+stage. When a stopped stage is eventually admitted, refresh its
+actual dependency mounts and perform its normal runtime gate before
+claiming adoption. A missing baked dependency is a failed image
+check, not permission to silently start the stage.
+
+Keep one explicitly selected Compose project per map; shared image
+tags spanning separate stage builds are refused. Shared image and
+volume ownership stays with the deployment manifest/owner, not the
+stage name. The updater checks selected named dependency volumes
+against actual running host container consumers before mutation
+and again after stopping the claimed services; an external or
+unlisted consumer blocks refresh. Refresh services cannot mount
+unrelated named data volumes, or a named dependency volume reserved
+by an image-only service. Bind-mounted dependency trees need their
+existing explicit project path/consumer ownership review as well;
+the named-volume check is not proof of exclusive bind ownership.
+Hold the existing stage/update lock and retain prior immutable
+image IDs and recoverable dependency/rollback evidence. The tool
+does not promise atomic rollback across stages, create a new stage
+or grant production authority. A partial failure must be recorded
+and reconciled by the existing owner, not followed by a global
+restart or prune.

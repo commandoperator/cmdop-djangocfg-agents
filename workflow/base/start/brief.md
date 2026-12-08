@@ -29,7 +29,7 @@ For a React project using its own toolchain, follow the [standalone frontend gui
 - **Current:** `make practice-status` at session start (a hook runs it); on `BEHIND`, `make practice-update`, review,
   commit on its own.
 - **Security and currency:** check due status at every session start/resume.
-  [Continuous security and dependency maintenance](../upstream/framework-updates.md#continuous-security-and-dependency-maintenance-mandatory)
+  [Continuous security and dependency maintenance](../upstream/security-and-dependencies.md#continuous-security-and-dependency-maintenance-mandatory)
   requires daily advisory triage, at least weekly complete dependency/runtime/image/host
   review, and prompt qualified security fixes. Use the existing plan and monitoring
   cycle; check the actual installed versions, not just locks.

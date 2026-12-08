@@ -80,7 +80,7 @@ sessions waited with work in their plans, and the same question reached the
 owner from several projects.
 
 - **What it owns:** the heavy-write queue and its grants
-  ([build host](../host/build-host.md#shared-build-host-one-heavy-write-window)),
+  ([build host](../host/heavy-write-window.md#shared-build-host-one-heavy-write-window)),
   one central wake-up tick for the sessions on the host (it wakes a session
   that is idle while its plan has a Next action, instead of a timer in every
   session), the owner's standing decisions (quoted with the date and passed

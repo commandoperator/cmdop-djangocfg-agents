@@ -64,7 +64,7 @@ tests or axe gate. Keep required browser coverage; do not remove
 Chromium merely to reduce image size.
 
 Interactive review versus browser automation, and the one-runner rule:
-[build-host.md](../host/build-host.md#how-an-agent-looks-at-what-is-being-built).
+[build-host.md](../host/previews.md#how-an-agent-looks-at-what-is-being-built).
 
 ## Story-first development
 
