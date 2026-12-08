@@ -47,6 +47,12 @@ window.
   result, start/min/end bytes of both filesystems, phases and a receipt
   path with its SHA-256. Images, volumes and services are left as the
   receipt says; nothing is half-built.
+- **Read the answer, not only the exit code.** `retire` proves each removal with a
+  `removed <tag> <id>` line; a list of bare IDs exits 0 and removes nothing, so check
+  for those lines (or that the tags are gone). A retry loop retries only on rc 75
+  (window busy); any other code is a refusal to read and fix, never a reason to
+  run again two minutes later. (2026-12-08: a retire that removed nothing was
+  reported done, and a gate refused for running from a worktree was retried ten times.)
 - **Archives from a Mac.** A tar made on macOS carries `._*` resource files and
   the Mac's uid. Create it with `COPYFILE_DISABLE=1 tar --no-xattrs`, extract with
   `--no-same-owner`, and delete any `._*` that still arrives before a build reads
