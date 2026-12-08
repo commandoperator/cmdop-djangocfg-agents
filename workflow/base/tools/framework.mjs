@@ -266,6 +266,56 @@ export function verifyLocks(pins,selected) {
   }
 }
 
+// Generator pins shipped with the practice: which Orval the django-cfg generator expects, by the django-cfg
+// release that introduced it. A project's frontend must lock exactly that Orval (no drift into a commit).
+export function generatorPins(path=join(fileURLToPath(new URL('.',import.meta.url)),'generator-pins.json')) {
+  const table=json(path);
+  for (const tool of Object.keys(table)) {
+    if (!Array.isArray(table[tool]) || !table[tool].length) throw new Error('invalid generator pin table: '+tool);
+    for (const row of table[tool]) { stable(row.django_cfg); stable(row.version); }
+  }
+  return table;
+}
+
+export function generatorPin(table, tool, djangoCfg) {
+  const rows=[...table[tool]].sort((a,b)=>compare(a.django_cfg,b.django_cfg));
+  if (!djangoCfg) return rows.at(-1).version;
+  let pin=null;
+  for (const row of rows) if (compare(row.django_cfg,djangoCfg)<=0) pin=row.version;
+  return pin;
+}
+
+function lockedOrval(text) {
+  // Top-level packages sections only (pnpm 9+; pnpm 12 may prefix a package-manager document), as verifyLocks does.
+  const found=new Set();
+  let inPackages=false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^packages:[ \t]*$/.test(line)) { inPackages=true; continue; }
+    if (/^[^ \t#]/.test(line)) inPackages=false;
+    if (!inPackages) continue;
+    const m=line.match(/^  ['"]?orval@([^'"():\s]+)/);
+    if (m) found.add(m[1]);
+  }
+  return found;
+}
+
+export function verifyGenerator(pins, {table=generatorPins(), djangoCfg=pins.python}={}) {
+  if (!pins.fe || !existsSync(join(pins.fe,'package.json'))) return null;
+  const pin=generatorPin(table,'orval',djangoCfg);
+  const declared=[];
+  for (const path of manifests(pins.fe)) {
+    const doc=json(path);
+    for (const group of GROUPS) if (doc[group]?.orval!==undefined) declared.push({path,spec:doc[group].orval});
+  }
+  const lock=join(pins.fe,'pnpm-lock.yaml');
+  const locked=existsSync(lock) ? lockedOrval(readFileSync(lock,'utf8')) : new Set();
+  if (!declared.length && !locked.size) return null;
+  if (!pin) throw new Error('no generator Orval pin for django-cfg '+djangoCfg);
+  for (const d of declared) if (d.spec!==pin) throw new Error('orval must be pinned exactly to '+pin+' (the django-cfg generator pin), found "'+d.spec+'" in '+d.path);
+  for (const v of locked) if (v!==pin) throw new Error('pnpm lock has orval '+v+'; the django-cfg generator pins '+pin+': set "orval": "'+pin+'" and relock');
+  return pin;
+}
+
 async function main() {
   const {positionals:[cmd],values}=parseArgs({allowPositionals:true,options:{project:{type:'string',default:'.'},'py-dir':{type:'string',default:'.'},'fe-dir':{type:'string',default:'.'},'keep-npm':{type:'boolean'},'keep-python':{type:'boolean'},plan:{type:'string'},'tool-version':{type:'string'}}});
   try {
@@ -285,7 +335,8 @@ async function main() {
     if (cmd==='check-pnpm-version') { checkPnpmVersion(pins,values['tool-version']??''); return; }
     const selected=JSON.parse(values.plan??'{}');
     if (cmd==='align-npm') alignNpm(pins,selected);
-    else if (cmd==='verify-locks') {verifyLocks(pins,selected);console.log('framework: lock versions verified');}
+    else if (cmd==='verify-locks') {verifyLocks(pins,selected);const o=verifyGenerator(pins,{djangoCfg:selected['django-cfg']??pins.python});console.log('framework: lock versions verified'+(o?'; orval '+o:''));}
+    else if (cmd==='verify-generator') {const o=verifyGenerator(pins);console.log(o?'framework: orval '+o+' matches the generator pin':'framework: no orval in this project');}
     else if (cmd==='python-target') {console.log(selected['django-cfg']??'');}
     else throw new Error('unknown framework command');
   } catch(e) {

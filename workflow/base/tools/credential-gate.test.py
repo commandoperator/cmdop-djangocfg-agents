@@ -44,6 +44,14 @@ class Rules(unittest.TestCase):
                  "RUN echo SECRET=nope"]
         self.assertEqual(cg.secret_history(lines), ["GH_TOKEN", "NPM_TOKEN", "STRIPE_SECRET"])
 
+    def test_revision_label(self):
+        sha = "0123456789abcdef0123456789abcdef01234567"
+        self.assertIsNone(cg.revision_finding("i", sha, sha))
+        self.assertIsNone(cg.revision_finding("i", sha, sha[:9]))
+        self.assertIn("missing", cg.revision_finding("i", "", sha))
+        self.assertIn("inherited or stale", cg.revision_finding("i", "ea456083" + "0" * 32, sha))
+        self.assertIn("inherited or stale", cg.revision_finding("i", sha[:4], sha))
+
     def test_allow_needs_reason(self):
         d = Path(tempfile.mkdtemp())
         try:
@@ -67,7 +75,8 @@ class DockerRoundTrip(unittest.TestCase):
             (d / "app" / ".env").write_text("X=1\n")
             (d / "app" / ".env.example").write_text("X=\n")
             (d / "app" / "main.txt").write_text("ok\n")
-            (d / "Dockerfile").write_text("FROM scratch\nCOPY app /app\nENV API_TOKEN=t0\nENV MODE=prod\n")
+            (d / "Dockerfile").write_text("FROM scratch\nCOPY app /app\nENV API_TOKEN=t0\nENV MODE=prod\n"
+                                          "LABEL org.opencontainers.image.revision=feedface1234567\n")
             r = subprocess.run(["docker", "build", "-q", "-t", tag, str(d)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             r = subprocess.run([sys.executable, str(TOOL), tag], capture_output=True, text=True)
@@ -79,6 +88,13 @@ class DockerRoundTrip(unittest.TestCase):
             (d / "allow").write_text(f"{tag}: app/.env  # test\n{tag}: env API_TOKEN  # test\n")
             r = subprocess.run([sys.executable, str(TOOL), "--allow", str(d / "allow"), tag], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            r = subprocess.run([sys.executable, str(TOOL), "--allow", str(d / "allow"), "--revision", "feedface1234567", tag],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            r = subprocess.run([sys.executable, str(TOOL), "--allow", str(d / "allow"), "--revision", "abcdef1234567", tag],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("inherited or stale", r.stdout)
             r = subprocess.run([sys.executable, str(TOOL), "credential-gate-missing:none"], capture_output=True, text=True)
             self.assertEqual(r.returncode, 2)
         finally:

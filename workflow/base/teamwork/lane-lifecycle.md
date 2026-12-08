@@ -23,6 +23,20 @@ Do not let a successful merge leave a permanent development branch and
 worktree behind. The three-checkout cap is not a license to accumulate
 unlimited unmerged branches.
 
+Main is where finished work lives. A branch ends in one of three ways, and the project agent decides which:
+
+1. **Merged.** Rebase or merge onto fresh main, run the project's checks, push main, delete the branch.
+2. **Kept as a record.** A release, candidate or handoff snapshot (`release/*`, `handoff/*`, `*-candidate`)
+   becomes an annotated tag on the same commit; the branch is deleted.
+3. **Dropped.** Superseded, already in main in another form, or abandoned. Delete it and write one line in
+   the plan or journal saying why. Before deleting, push a tag `archive/<branch>` if anything in it is
+   not in main.
+
+Personal machines (the owner's laptop) only mirror main with fast-forward. Work found there uncommitted
+is saved to a `mac-local/<date>` branch or a patch on the build host, and then follows the same three
+endings. Observed 2026-12-08: 250 unmerged remote branches across 12 repositories, and uncommitted work
+1 to 10 days old in 9 laptop checkouts.
+
 Default to one protected integration trunk (normally main). A temporary
 migration/integration or release-support branch needs an explicit
 purpose, owner, expiry and convergence/retirement criterion. Immutable

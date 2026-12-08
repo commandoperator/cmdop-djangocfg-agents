@@ -92,6 +92,34 @@ In [Security and dependency maintenance](security-and-dependencies.md#continuous
    diff and commit the update separately, then use the project's own deployment
    process. One project goes first; the others follow once it is green.
 
+**End of `make update`: codegen, gates, receipt.** `make update` ends with
+`update-finish` (`framework-finish.py`). The project declares its steps once in
+`@workflow/custom/framework-finish.json` (`FRAMEWORK_FINISH`):
+
+```json
+{
+  "codegen": [{"name": "api-client", "command": ["docker", "run", "--rm", "--network", "none", "..."], "timeout": 900}],
+  "gates": [{"name": "check", "command": ["make", "check"], "timeout": 1800}],
+  "images": ["example-dev-api:local"]
+}
+```
+
+Every codegen entry must be a `docker run` with `--network none` (it is
+refused otherwise) and runs with both `verify_deps_before_run` flags off, as
+below. Gates are the project's own commands. Then the runtime check must
+report `MATCH`. The first failure stops the run. One receipt goes to
+`.cache/framework-update/<utc>/receipt.json` with the window-receipt shape:
+`start`/`end`, `var` and `data` free bytes `{start, min, end}`,
+`phases [{name, kind, rc, start, end}]`, `images {ref: id}`, the locked
+framework `versions`, `runtime` and `result`; each phase log sits beside it.
+Without the file only the runtime check runs (printed). Attach the receipt
+to the plan or the report; do not paste logs.
+
+The Orval version is part of the framework: `generator-pins.json` in the
+practice says which Orval the django-cfg generator expects. `verify-locks`,
+`practice-check` and the pre-commit hook refuse a manifest that does not pin
+exactly that version and a pnpm lock with any other Orval.
+
 **Offline code generation (OpenAPI client, orval).** Run it in the existing
 network-none container with the root and web `node_modules` mounted read-only,
 and set both `npm_config_verify_deps_before_run=false` and

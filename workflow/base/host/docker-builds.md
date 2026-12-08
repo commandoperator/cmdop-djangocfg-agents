@@ -43,15 +43,23 @@ corrected. A development tree never serves an environment.
   examples), keys, certificates, provider key JSON and VCS metadata. Do not
   pipe an archive into `docker build -`: in one project that path did not
   apply `.dockerignore` and keys reached the image again.
-- Secrets reach containers at run time only: compose `env_file` or secrets,
-  never `COPY`, `ARG` or `ENV` with a value.
+- Secrets reach containers at run time only, never through `COPY`, `ARG` or `ENV` with a value in a
+  Dockerfile. At run time any of these is fine: compose `env_file`, compose secrets, or `environment:` entries
+  interpolated from an untracked `--env-file` (`KEY: ${KEY}`). What fails is a value in a tracked file
+  (compose, `.env` in git) or in the image. Two projects read the earlier wording differently; this is the
+  meaning.
 - **Gate before every `up`** of Stage 2 and later: list the image filesystem
   and fail on credential files (`.env*` other than examples, `*.pem`, `*.key`,
   `id_*`, service-account JSON). The gate reports paths only, never contents.
   It is the invariant; the ignore file is the first line of defence. Check
   the immutable image ID that `up` will start, not a tag, so a moved tag is
-  caught. The shared companion is `credential-gate <image ID>...` (paths and
-  variable names only; an allow file in the project gives a reason per line).
+  caught. A deploy target that builds before its `up` makes a new image after your gate: split build from
+  `up`, or gate inside the target between them. Promote and rollback scripts gate the ID they start too.
+  Observed: a redeploy target rebuilt after the gate; a swap script started its rollback image ungated. The shared companion is `credential-gate <image ID>...` (paths and
+  variable names only; an allow file in the project gives a reason per line). Give it
+  `--revision <commit>` at Stage 3 and 4: the image must name that commit in
+  `org.opencontainers.image.revision`. A label inherited from a base image, or none, fails. Observed in three
+  projects: a missing revision label, a missing source label, and a base image's revision on a project image.
 - **A credential found is a credential leaked.** A key or `.env` that reached
   an image, a tracked file or git history is treated as compromised: the
   owner rotates it at the provider first; then it leaves the tree, the image
@@ -114,7 +122,7 @@ its stage table.
 Run it read-only; it needs no rebuild.
 
 - [ ] `Deploy checkout:` row per environment, matching the running compose label.
-- [ ] Serving images carry the revision label; their files match that commit.
+- [ ] Serving images carry the revision label; their files match that commit (`credential-gate --revision`).
 - [ ] Builds use a directory context with a `.dockerignore`; no archive piped to `docker build -`.
 - [ ] The credential gate runs before every `up` and passes on the serving images.
 - [ ] Secrets arrive by `env_file` or secrets only.

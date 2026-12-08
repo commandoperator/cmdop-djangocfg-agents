@@ -267,3 +267,59 @@ test('Makefile keep-Python skips uv entirely and retains its full lock while qua
   assert.throws(()=>execFileSync('make',[...args,'DJANGOCFG_PY=wrong'],options),e=>e.status!==0&&e.stdout.includes('must be latest or keep'));
   assert.equal(readFileSync(join(f.py,'uv.lock'),'utf8'),before);
 });
+
+test('generator pin: orval must be exactly the django-cfg generator pin in manifests and lock',async t=>{
+  const { generatorPin, generatorPins, verifyGenerator } = await import('./framework.mjs');
+  const table={orval:[{django_cfg:'2.4.0',version:'8.48.0'},{django_cfg:'2.5.0',version:'8.60.0'}]};
+  assert.equal(generatorPin(table,'orval','2.4.138'),'8.48.0');
+  assert.equal(generatorPin(table,'orval','2.5.1'),'8.60.0');
+  assert.equal(generatorPin(table,'orval',null),'8.60.0');
+  assert.equal(generatorPin(table,'orval','2.3.9'),null);
+  assert.ok(generatorPins().orval.length>=1);
+
+  const f=fixture(t);
+  assert.equal(verifyGenerator(f.pins(),{table}),null,'no orval anywhere: nothing to check');
+  const manifest=join(f.fe,'package.json');
+  const doc=JSON.parse(readFileSync(manifest,'utf8'));
+  const lock=readFileSync(join(f.fe,'pnpm-lock.yaml'),'utf8');
+  const withOrval=(spec,locked)=>{
+    writeFileSync(manifest,JSON.stringify({...doc,devDependencies:{orval:spec}}));
+    writeFileSync(join(f.fe,'pnpm-lock.yaml'),lock.replace('snapshots:\n',`  orval@${locked}:\n    resolution: {}\nsnapshots:\n  orval@${locked}(typescript@5.9.3):\n    dependencies: {}\n`));
+  };
+  withOrval('8.48.0','8.48.0');
+  assert.equal(verifyGenerator(f.pins(),{table}),'8.48.0');
+  withOrval('8.48.0','8.51.0');
+  assert.throws(()=>verifyGenerator(f.pins(),{table}),/pnpm lock has orval 8.51.0; the django-cfg generator pins 8.48.0/);
+  withOrval('^8.48.0','8.48.0');
+  assert.throws(()=>verifyGenerator(f.pins(),{table}),/pinned exactly to 8.48.0/);
+  withOrval('8.51.0','8.51.0');
+  assert.throws(()=>verifyGenerator(f.pins(),{table}),/8.48.0/);
+  // The selected django-cfg (after update) decides the pin, not the old lock.
+  withOrval('8.60.0','8.60.0');
+  assert.equal(verifyGenerator(f.pins(),{table,djangoCfg:'2.5.0'}),'8.60.0');
+});
+
+test('verify-generator CLI and practice-check target exist',()=>{
+  const make=readFileSync(new URL('../custom-template/Makefile.practice',import.meta.url),'utf8');
+  assert.match(make,/practice-check:[\s\S]*\$\(FRAMEWORK\) verify-generator \|\| exit 1/);
+  const hook=readFileSync(new URL('../githooks/pre-commit',import.meta.url),'utf8');
+  assert.match(hook,/verify-generator/);
+  const out=execFileSync(process.execPath,[fileURLToPath(new URL('./framework.mjs',import.meta.url)),'verify-generator','--project',tmpdir(),'--py-dir','','--fe-dir',''],{encoding:'utf8'});
+  assert.match(out,/no orval/);
+});
+
+test('UV and PNPM default to the pinned dev image, host tools only without one',t=>{
+  const root=mkdtempSync(join(tmpdir(),'framework-solver-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  mkdirSync(join(root,'@workflow'));
+  symlinkSync(fileURLToPath(new URL('..',import.meta.url)),join(root,'@workflow/base'),'dir');
+  writeFileSync(join(root,'Makefile'),'include @workflow/base/custom-template/Makefile.practice\nshow:\n\t@echo "UV=$(UV)"\n\t@echo "PNPM=$(PNPM)"\n');
+  const run=(...vars)=>execFileSync('make',['-s','show',...vars],{cwd:root,encoding:'utf8'});
+  assert.match(run(),/^UV=uv\nPNPM=pnpm\n$/);
+  const pinned=run('DEV_IMAGE=example-dev:2026');
+  assert.match(pinned,/UV=docker run --rm --pull=never .* --entrypoint uv "?example-dev:2026"?/);
+  assert.match(pinned,/PNPM=docker run --rm --pull=never .* --entrypoint pnpm "?example-dev:2026"?/);
+  assert.match(run('DEV_IMAGE=a','PNPM_IMAGE=b'),/--entrypoint pnpm "?b"?/);
+  assert.match(run('DEV_IMAGE=a','UV=custom-uv'),/^UV=custom-uv$/m);
+  assert.match(run('DEV_IMAGE=a','UV_IMAGE='),/^UV=uv$/m);
+});

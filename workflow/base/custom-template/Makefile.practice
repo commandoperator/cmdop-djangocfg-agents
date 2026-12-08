@@ -23,12 +23,17 @@
 # DEV_IMAGE     the project's dev image, used when the host has no node
 # PY_DIR        where pyproject.toml lives (empty: no Python part)
 # FE_DIR        where the frontend workspace's package.json lives (empty: no frontend)
-# UV            how uv runs: host uv, or a container command (`docker compose run --rm api uv`)
+# UV            how uv runs. Default with DEV_IMAGE: uv inside the pinned dev image (UV_IMAGE, the current directory
+#               mounted at the same path), so the solver never depends on host tools; without DEV_IMAGE: host uv.
+#               Or a project command (`docker compose run --rm api uv`).
 # DJANGOCFG_PY latest: align published Python; keep: retain the exact existing registry lock (no uv solver)
 # DJANGOCFG_NPM latest: align published core and independent package versions; keep: preserve explicit npm pins
-# PNPM         pinned pnpm command on the build host (or a project-specific container command)
+# PNPM         like UV: pnpm inside PNPM_IMAGE (default DEV_IMAGE), else host pnpm, or a project command
+# UV_IMAGE / PNPM_IMAGE  the image each solver runs in (default DEV_IMAGE); empty: host tool
 # FRAMEWORK_RUNTIME path to the explicit development Compose mapping (see upstream/framework-updates.md).
 #                   none is an explicit opt-out only for a project with no Docker runtime.
+# FRAMEWORK_FINISH path to the project's codegen and gates run at the end of `make update` (offline codegen,
+#                   then gates, then the runtime check must MATCH; one receipt). Missing file: runtime check only.
 # UPDATE_PYTHON host Python >=3.11 for Compose coordination; Docker must be owned by this project.
 # PRACTICE_STRICT 1: a SKIP (no node, no DEV_IMAGE) fails; default: it prints "not a pass" and exits 0, because the
 #               gate is best-effort where no tool exists and nothing else runs it
@@ -39,11 +44,18 @@ PRACTICE_KIND ?= frontend
 DEV_IMAGE     ?=
 PY_DIR        ?= .
 FE_DIR        ?= .
-UV            ?= uv
+UV_IMAGE      ?= $(DEV_IMAGE)
+PNPM_IMAGE    ?= $(DEV_IMAGE)
+# One solver run: no pull (the image is pinned and present), the caller's uid, the current directory at its own path
+# (the recipes `cd` into PY_DIR/FE_DIR first), tool caches kept under that directory's ignored .cache.
+SOLVER_RUN = docker run --rm --pull=never -u $$(stat -c %u . 2>/dev/null || id -u) -v "$$PWD:$$PWD" -w "$$PWD" \
+	-e HOME="$$PWD/.cache/solver-home" -e UV_CACHE_DIR="$$PWD/.cache/uv" -e npm_config_store_dir="$$PWD/.cache/pnpm-store"
+UV            ?= $(if $(strip $(UV_IMAGE)),$(SOLVER_RUN) --entrypoint uv "$(UV_IMAGE)",uv)
 DJANGOCFG_PY ?= latest
 DJANGOCFG_NPM ?= latest
-PNPM          ?= pnpm
+PNPM          ?= $(if $(strip $(PNPM_IMAGE)),$(SOLVER_RUN) --entrypoint pnpm "$(PNPM_IMAGE)",pnpm)
 FRAMEWORK_RUNTIME ?= @workflow/custom/framework-runtime.json
+FRAMEWORK_FINISH ?= @workflow/custom/framework-finish.json
 UPDATE_PYTHON ?= python3
 PRACTICE_STRICT ?=
 # PRACTICE_GITHOOKS 1: practice-update also installs the git hooks (pre-commit, pre-push; ../githooks/)
@@ -78,7 +90,7 @@ NODE = $(if $(HOST_NODE),node,$(if $(DEV_IMAGE),docker run --rm --pull=never -u 
 # Test availability without putting the command and its quoted arguments inside another shell string.
 NODE_AVAILABLE = $(if $(strip $(NODE)),1)
 
-.PHONY: lane-status lane-admit lane-doctor host-status host-audit host-capacity update update-locks update-images update-runtime-preflight update-runtime-check practice-update practice-update-local practice-update-linked practice-sync practice-status practice-check practice-githooks practice-init-templates practice-relink
+.PHONY: lane-status lane-admit lane-doctor host-status host-audit host-capacity update update-locks update-images update-finish update-runtime-preflight update-runtime-check practice-update practice-update-local practice-update-linked practice-sync practice-status practice-check practice-githooks practice-init-templates practice-relink
 FRAMEWORK_ARGS = --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 FRAMEWORK = $(NODE) @workflow/base/tools/framework.mjs $(FRAMEWORK_ARGS)
 practice-status:  ## read-only: practice and actual published framework versions
@@ -227,7 +239,8 @@ update: practice-update  ## take practice, published framework locks, rebuild an
 	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-runtime-preflight
 	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-locks
 	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-images
-	@echo "review the diff, run the gates once, commit"
+	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-finish
+	@echo "review the diff and the receipt, commit"
 
 update-locks:  ## align only the declared framework packages with a verified registry snapshot
 	@[ -n "$(NODE_AVAILABLE)" ] || { echo "update: no node and no DEV_IMAGE"; exit 1; }; \
@@ -252,6 +265,9 @@ update-runtime-preflight:  ## verify explicit development target before editing 
 update-runtime-check:  ## read-only installed dependency drift; no build/start/refresh
 	@$(UPDATE_PYTHON) @workflow/base/tools/framework-images.py check --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 
+update-finish:  ## offline codegen, gates, runtime check (must MATCH) and one receipt under .cache/framework-update/
+	@$(UPDATE_PYTHON) @workflow/base/tools/framework-finish.py --config "$(FRAMEWORK_FINISH)" --runtime-config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)" --python "$(UPDATE_PYTHON)"
+
 update-images:  ## rebuild selected dev images, refresh mounted dependencies and verify installed versions
 	@$(UPDATE_PYTHON) @workflow/base/tools/framework-images.py update --config "$(FRAMEWORK_RUNTIME)" --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
 
@@ -263,6 +279,7 @@ practice-check:  ## gate: the vendored base and rules match the lock; INDEX.md c
 	@# One shell line: a SKIP ends the recipe here, whatever its exit code.
 	@if [ -z "$(NODE_AVAILABLE)" ]; then echo "practice-check: SKIPPED (no node and no DEV_IMAGE): not a pass, and nothing else runs it"; exit $(SKIP_EXIT); fi; \
 	$(NODE) @workflow/base/practice.mjs check --project . || exit 1; \
+	$(FRAMEWORK) verify-generator || exit 1; \
 	$(PRACTICE_TAG_CHECK)
 
 practice-relink:  ## rewrite this project's links to base pages that moved (base/moves.tsv); review the diff (CHECK=1: list only)
@@ -301,3 +318,11 @@ host-audit:  ## deeper optional host sample with explicit BuildKit cache records
 
 host-capacity:  ## measure explicit device floor + planned writes (no Docker query)
 	@$(UPDATE_PYTHON) @workflow/base/tools/host-footprint.py --capacity-only --require-reserve $(HOST_CAPACITY_ARGS)
+
+# The checker reads only public URLs and the rendered Compose configuration.
+SEO_PYTHON ?= python3
+SEO_CONFIG ?= seo.check.json
+SEO_SAMPLE ?= 20
+.PHONY: seo-check
+seo-check:
+	@$(SEO_PYTHON) "$(PRACTICE_BASE)/tools/seo-check.py" --config "$(SEO_CONFIG)" --host "$(HOST)" --sample "$(SEO_SAMPLE)" $(if $(SEO_REPORT),--output "$(SEO_REPORT)")

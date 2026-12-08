@@ -1,0 +1,27 @@
+{
+  "production": "https://www.example.com",
+  "staging": "https://new.example.com",
+  "page_types": {
+    "home": {
+      "path": "/",
+      "json_ld": {"Organization": ["name", "url"], "WebSite": ["name", "url"]}
+    },
+    "item": {
+      "path": "/items/sample/",
+      "json_ld": {"Product": ["name"], "BreadcrumbList": ["itemListElement"]}
+    }
+  },
+  "locales": {"en": "/items/sample/", "de": "/de/items/sample/"},
+  "default_locale": "en",
+  "missing_paths": {
+    "missing": "/items/seo-probe-missing/",
+    "non_ascii": "/items/存在しない/",
+    "deleted": "/items/known-deleted/"
+  },
+  "render_paths": ["/_next/static/chunks/app.js", "/images/product.png"],
+  "cache_path": "/items/sample/",
+  "cache_header": "cf-cache-status",
+  "compose_files": ["compose.yml", "compose.production.yml"],
+  "django_services": ["django"],
+  "gateway": {"www.example.com": ["/media/", "/static/"]}
+}

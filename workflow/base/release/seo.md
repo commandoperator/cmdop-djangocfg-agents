@@ -14,7 +14,20 @@ This page is when to check them and what to do when Search Console writes. Resul
 
 ## The release gate (any release that touches public pages, routing, headers, robots, sitemaps or edge rules)
 
-Before (on `new.<domain>` or the candidate) and after (on production):
+Before (on `new.<domain>` or the candidate) and after (on production), run
+`make seo-check HOST=https://<host>` from the project. Keep the resulting
+report in `@seo/reports/`. The command tests the live HTTP contract and
+checks the rendered Compose configuration for public Django routers.
+
+Set up `seo.check.json` in the project root using the
+[configuration example](../custom-template/seo.check.example.json).
+Supply an isolated known-deleted URL, canonical samples for each page type
+and locale, and the exact Django services and gateway paths. During a rehearsal,
+set `missing_paths.deleted` to `null` if no deleted record has been verified. The
+report marks that check blocked and the command exits with a failure status. A project with
+recorded AI policy exceptions can override the relevant entries in `ai_tiers`.
+
+Complete these checks alongside the automated report:
 
 1. **Probes**: the home page, one hub, one item page and one localized page, with a browser, a Googlebot and an AI
    search user agent: 200, the expected canonical, no unexpected `noindex`.

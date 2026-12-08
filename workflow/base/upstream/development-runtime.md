@@ -6,9 +6,11 @@ Which development services an update rebuilds, how installed drift is checked, a
 
 A project declares the development target in its custom layer, not in the
 shared template. Set `PY_DIR` and `FE_DIR` in its Makefile (empty for an absent
-family), the pinned `UV` and `PNPM` commands (including container-based commands on
-a build host without those binaries), and
+family), the pinned `UV` and `PNPM` commands, and
 `FRAMEWORK_RUNTIME=@workflow/custom/framework-runtime.json` (the default).
+With `DEV_IMAGE` set, `UV` and `PNPM` default to the tools inside that pinned image
+(`UV_IMAGE` / `PNPM_IMAGE` override the image, an explicit `UV`/`PNPM` overrides the command,
+an empty image means the host tool), so a lock never depends on what the build host has installed.
 For an existing project, take the new practice once with `make practice-update`
 and review the mapping before invoking the new `make update`. The lock step checks the configured
 tool commands and the frontend packageManager pin before modifying locks. The latter

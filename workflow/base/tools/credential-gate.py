@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """credential-gate: fail when a Docker image carries credentials. Read-only, prints names only.
 
-  credential-gate [--allow FILE] IMAGE...
+  credential-gate [--allow FILE] [--revision COMMIT] IMAGE...
 
 Looks at three places without starting the application:
   - the image filesystem (docker create + export, listed as a tar stream, never extracted):
@@ -9,6 +9,8 @@ Looks at three places without starting the application:
     *service-account*.json, .git/ directories;
   - the image Config.Env: a variable whose name says KEY|SECRET|TOKEN|PASSWORD and whose value is non-empty;
   - the image history: ENV/ARG with such a name and a value baked into a layer.
+With --revision, each image must also carry org.opencontainers.image.revision equal to COMMIT (a full or
+abbreviated sha): a missing label, or one inherited from a base image, is a finding.
 Output is a path or a variable name, never a value or file content.
 Exit 0 clean, 1 finding, 2 tool error (missing image, bad allow file, docker failure).
 
@@ -141,8 +143,30 @@ def image_history(image):
     return r.stdout.splitlines()
 
 
-def check(image):
+def image_revision(image):
+    r = docker("image", "inspect", "-f", '{{index .Config.Labels "org.opencontainers.image.revision"}}', image, text=True)
+    if r.returncode != 0:
+        raise ToolError(f"{image}: not found")
+    v = r.stdout.strip()
+    return "" if v == "<no value>" else v
+
+
+def revision_finding(image, label, commit):
+    """The finding for a revision label that is not this commit, or None."""
+    if not label:
+        return f"{image}: label org.opencontainers.image.revision missing (want {commit[:12]})"
+    a, b = label.lower(), commit.lower()
+    if not (a.startswith(b) or b.startswith(a)) or min(len(a), len(b)) < 7:
+        return f"{image}: label org.opencontainers.image.revision is {label[:12]}, want {commit[:12]} (inherited or stale)"
+    return None
+
+
+def check(image, revision=None):
     findings = []
+    if revision:
+        f = revision_finding(image, image_revision(image), revision)
+        if f:
+            findings.append(f + " (revision)")
     for path in image_paths(image):
         why = bad_path(path)
         if why:
@@ -157,13 +181,14 @@ def check(image):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--allow", help="project allow file: pattern # reason")
+    ap.add_argument("--revision", help="the commit every image must name in org.opencontainers.image.revision")
     ap.add_argument("images", nargs="+")
     a = ap.parse_args(argv)
     try:
         allow = load_allow(a.allow)
         found = []
         for image in a.images:
-            for f in check(image):
+            for f in check(image, a.revision):
                 key = f.split(" (", 1)[0]
                 if not any(fnmatch.fnmatch(key, p) for p in allow):
                     found.append(f)

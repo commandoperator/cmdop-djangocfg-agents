@@ -36,6 +36,16 @@ if [ -n "$shared" ] && ! printf '%s\n' "$staged" | grep -q '@workflow/practice\.
   exit 1
 fi
 
+# Generator pin: a staged frontend manifest or lock must keep Orval at the django-cfg generator's pin.
+if printf '%s\n' "$staged" | grep -qE '(^|/)(package\.json|pnpm-lock\.yaml)$'; then
+  fw="$dir/@workflow/base/tools/framework.mjs"
+  if [ -f "$fw" ] && command -v node >/dev/null 2>&1; then
+    py=$(sed -n 's/^PY_DIR *?*= *//p' "$dir/Makefile" 2>/dev/null | head -1); fe=$(sed -n 's/^FE_DIR *?*= *//p' "$dir/Makefile" 2>/dev/null | head -1)
+    out=$(node "$fw" verify-generator --project "$dir" --py-dir "${py:-.}" --fe-dir "${fe:-.}" 2>&1) || {
+      echo "practice: $out"; echo "  (checked on the staged working tree; PRACTICE_HOOKS_SKIP=1 skips, say so in the commit)"; exit 1; }
+  fi
+fi
+
 conf="$dir/@workflow/custom/githooks.conf"
 if [ -f "$conf" ] && grep -qx 'leak-scan' "$conf"; then
   hits=$(git diff --cached -U0 --no-color | grep '^+' | grep -v '^+++' |
