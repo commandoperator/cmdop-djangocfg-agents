@@ -47,12 +47,19 @@ window.
   result, start/min/end bytes of both filesystems, phases and a receipt
   path with its SHA-256. Images, volumes and services are left as the
   receipt says; nothing is half-built.
+- **Archives from a Mac.** A tar made on macOS carries `._*` resource files and
+  the Mac's uid. Create it with `COPYFILE_DISABLE=1 tar --no-xattrs`, extract with
+  `--no-same-owner`, and delete any `._*` that still arrives before a build reads
+  the tree.
 - **One tool, not per-project wrappers.** [`host-window.py`](../tools/host-window.py)
   with the host's JSON config (`--config` or `$HOST_WINDOW_CONFIG`: state
   directory, queue file, mail root, coordinator mailbox, floor and its
   reason, Docker and data filesystems, light limit and slots, priority
   projects and their wait). The host may
-  install it under a short name with its config. Run
+  install it under a short name with its config; it installs it where a
+  non-login shell finds it (`/usr/local/bin`), and a window script still calls it
+  by its absolute path: `ssh host 'cmd'` reads no login profile, a user `bin`
+  is not on `PATH`, and `command not found` (rc 127) burns the queue line. Run
   `host-window run --project <mailbox> [--next <mailbox>] --out <lab>
   --planned-bytes N [--heavy] [--rollback src=dst] --phase name=command ...
   [--image ref]`. It checks the class and the grant, admits atomically

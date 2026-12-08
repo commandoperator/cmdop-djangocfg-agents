@@ -106,6 +106,9 @@ store is enough, and offline an interrupted install leaves `node_modules` empty.
 `verifyDepsBeforeRun: false` in `pnpm-workspace.yaml` (the environment variable does not turn it off), installs only
 with an explicit `pnpm install --frozen-lockfile`, mounts the same path as at install, and never stops a running
 install. *Observed 2026-12-08:* an offline `pnpm typecheck` emptied a project's `node_modules` twice in one day.
+Any edit to `pnpm-workspace.yaml` changes the install inputs, so every container that installs at start
+reinstalls all members on its next start: each member needs its `node_modules` mount there, and the commit that edits
+the file names those containers and restarts them once (a preview container went down on the edit above, 2026-12-08).
 
 ## Security maintenance on the host
 

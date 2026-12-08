@@ -99,6 +99,13 @@ Develop the UI in Storybook before wiring it to live data:
   run them (render, play function, axe) as their first tool.
 - Accessibility checks block on baseline stories. They find what review and
   unit tests miss.
+- A dev preview that checks its dependency inputs and installs only when it starts
+  hides a broken workspace until its next restart. So an edit to the workspace file,
+  a lock or a package list runs the preview's own start test (a fresh start against
+  the edited inputs) in that change's gate, and the preview's `status` says when the
+  next start would fail (inputs changed, a package without its volume). (2026-12-08: a
+  workspace edit left a combined preview down at its next start; its start test was
+  already red on `main`, unrun.)
 - A play function waits for what it asserts: content inside a Sheet, Popover or
   Dialog is checked with `await waitFor(() => expect(el).toBeVisible())`, not a
   bare `expect` right after the click (the portal animates in). A reflow or

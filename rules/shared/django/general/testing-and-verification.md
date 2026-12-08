@@ -57,6 +57,15 @@ set of contracts no test exercises.
 obviously holds. An idempotency guarantee exercised only on the first call is
 untested.
 
+## A test that breaks its neighbours
+
+A test that passes alone while modules after it fail with dozens of errors is leaking state. The usual source is
+`django_db(transaction=True)` in a project with more than one database: its flush recreates content types (then
+`IntegrityError` on `django_content_type`), and tables of an app switched off by a setting cannot be flushed at all.
+**MUST** keep `transaction=True` tests in a separate run (their own marker and pytest invocation), or test the flow
+without the database (the external call replaced by a fake). Before calling such errors a baseline, run the failing
+module alone: green alone means a neighbour broke it. (2026-12-08: one chat test caused ten of a project's errors.)
+
 ## Reading a red test
 
 When a test goes red after your change, **first ask whether the test is stale**
