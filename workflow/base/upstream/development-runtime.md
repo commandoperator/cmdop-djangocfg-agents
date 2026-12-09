@@ -54,6 +54,40 @@ guessed. The helper needs host Python 3.11+ and Docker Compose, not a Docker
 socket mounted into the application container.
 
 `make update-runtime-preflight` validates the selection before lock changes.
+It also checks the **physical permissions of tracked regular source files**
+in the exact configured Compose build contexts. The Git index only records
+100644 or 100755, but a checkout can have different modes (for example,
+Git 100644 and actual 0600) without reporting a normal content change.
+A Docker COPY can then bake an unreadable file into an image whose Python
+or Node process runs as nonroot; a cold build can succeed and its first
+application import can fail with PermissionError. The preflight reads
+Git's index and file stat modes without opening file contents:
+- A tracked 100644 regular file must be world-readable in the checkout;
+  a tracked 100755 regular file must be world-readable and executable.
+  Nested source directories need an other-executable traverse bit.
+  This conservative invariant works without guessing which image UID
+  Docker will use or assuming a root-run probe proves nonroot access.
+- The selected build context must be an existing directory inside the
+  explicitly selected project checkout, with tracked regular files.
+  Missing, out-of-project or unverified contexts do not get a green
+  preflight. A staged regular file replaced by a symlink is refused.
+  The check repeats before the actual build, but is not a concurrent
+  writer lock: the deployment owner must keep its normal stage claim.
+- **Private env files are never made public by this check.** Untracked
+  secrets are not inspected; tracked private .env or .env.* files can be
+  excepted only by their exact project-relative paths in the runtime
+  mapping, for example:
+  `private_source_paths: ["config/.env.private"]`. That is a reviewed
+  exception for the file's access mode, not permission to bake its
+  bytes into an image: ensure the Docker build context excludes it with
+  .dockerignore, and leave the file mode 0600. No other source path,
+  glob, or parent-directory exception is supported.
+- Fix a public source checkout or generation command to use umask 022
+  and restore only the intended file/parent mode. Do not run recursive
+  chmod over secrets or accept a root-only smoke as installed-runtime
+  acceptance. All dependency volume refresh and post-build frozen-lock
+  checks remain required.
+
 `make update-images` runs `docker compose build --no-cache --pull` for the
 explicit build services, stops only the selected development apps, runs the
 one-shot frozen installers, then recreates the apps with `--no-build

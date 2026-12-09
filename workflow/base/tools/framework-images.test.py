@@ -1,6 +1,7 @@
 """Test owned development update ordering without mutating real Compose stacks."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -34,6 +35,141 @@ class RuntimeTests(unittest.TestCase):
 
     def execute(self,run=None,preflight=False):
         f.execute(self.mapping,self.config,self.running,self.python,self.npm,run or self.calls.append,preflight=preflight)
+
+    def source_fixture(self, root):
+        """A real Git index, not mocks: index mode can differ from working tree."""
+        root = Path(root)
+        (root / "src").mkdir()
+        (root / "Dockerfile").write_text("FROM python:3.12-slim\\nCOPY src/ /app/src/\\n")
+        (root / "src" / "module.py").write_text("value = 1\\n")
+        (root / "src" / "entrypoint.sh").write_text("#!/bin/sh\\nexit 0\\n")
+        os.chmod(root / "src" / "entrypoint.sh", 0o755)
+        (root / "src" / ".env.private").write_text("FAKE_FIXTURE_ONLY=1\\n")
+        os.chmod(root / "src" / ".env.private", 0o600)
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        subprocess.run(["git", "add", "Dockerfile", "src/module.py", "src/entrypoint.sh",
+                        "src/.env.private"], cwd=root, check=True)
+        config = json.loads(json.dumps(self.config))
+        for svc in ("api", "site"):
+            config["services"][svc]["build"]["context"] = str(root)
+        return config
+
+    def test_tracked_source_0600_vs_index_100644_refuses_prebuild(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = self.source_fixture(root)
+            os.chmod(root / "src" / "module.py", 0o600)
+            # A private environment file is allowed only by a reviewed,
+            # exact-path exclusion. Its content is never read or echoed.
+            self.mapping["private_source_paths"] = ["src/.env.private"]
+            with self.assertRaisesRegex(ValueError, "src/module.py.*100644.*0600"):
+                f.source_modes_preflight(root, self.mapping, config)
+            self.assertEqual(self.calls, [])
+
+    def test_unreadable_script_and_untraversable_directory_are_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = self.source_fixture(root)
+            self.mapping["private_source_paths"] = ["src/.env.private"]
+            os.chmod(root / "src" / "entrypoint.sh", 0o644)
+            with self.assertRaisesRegex(ValueError, "src/entrypoint.sh.*100755.*0644"):
+                f.source_modes_preflight(root, self.mapping, config)
+            os.chmod(root / "src" / "entrypoint.sh", 0o755)
+            os.chmod(root / "src", 0o700)
+            with self.assertRaisesRegex(ValueError, "src.*0700"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_actual_git_mode_good_permissions_and_explicit_private_env(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = self.source_fixture(root)
+            with self.assertRaisesRegex(ValueError, "src/.env.private"):
+                f.source_modes_preflight(root, self.mapping, config)
+            self.mapping["private_source_paths"] = ["src/.env.private"]
+            f.source_modes_preflight(root, self.mapping, config)
+            self.mapping["private_source_paths"] = ["src/module.py"]
+            with self.assertRaisesRegex(ValueError, "private source"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_source_modes_scope_only_actual_build_context_and_ignore_untracked_env(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = self.source_fixture(root)
+            self.mapping["private_source_paths"] = []
+            for service in ("api", "site"):
+                config["services"][service]["build"]["context"] = str(root / "src")
+            # The intentionally private environment file has no Git index
+            # record, so it is not a public source with an expected 100644.
+            subprocess.run(["git", "rm", "-q", "--cached", "src/.env.private"],
+                           cwd=root, check=True)
+            f.source_modes_preflight(root, self.mapping, config)
+            # A different tracked source outside BOTH declared contexts
+            # cannot veto a build that does not copy that file.
+            (root / "other").mkdir()
+            (root / "other/private.py").write_text("x = 1\n")
+            subprocess.run(["git", "add", "other/private.py"], cwd=root, check=True)
+            os.chmod(root / "other/private.py", 0o600)
+            f.source_modes_preflight(root, self.mapping, config)
+
+    def test_tracked_regular_file_replaced_with_symlink_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = self.source_fixture(root)
+            self.mapping["private_source_paths"] = ["src/.env.private"]
+            src = root / "src/module.py"
+            src.unlink()
+            src.symlink_to("/etc/passwd")
+            with self.assertRaisesRegex(ValueError, "tracked regular file changed type"):
+                f.source_modes_preflight(root, self.mapping, config)
+            self.assertTrue(src.is_symlink())  # no preflight mutation
+
+    def test_exact_private_exception_is_not_a_generic_bypass(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = self.source_fixture(root)
+            for unsafe in ("src/module.py", "../etc/.env.secret", "/tmp/.env.secret",
+                           "src/.env.private", "src/.env.private"):
+                # Exact tracked private exception is allowed only once and
+                # only on .env paths; unrelated source still must be public.
+                if unsafe == "src/.env.private":
+                    continue
+                self.mapping["private_source_paths"] = [unsafe]
+                with self.assertRaisesRegex(ValueError, "private source"):
+                    f.source_modes_preflight(root, self.mapping, config)
+            self.mapping["private_source_paths"] = ["src/.env.private", "src/.env.private"]
+            with self.assertRaisesRegex(ValueError, "duplicate private source"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_source_mode_preflight_refuses_unowned_or_missing_context(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "project"
+            root.mkdir()
+            config = self.source_fixture(root)
+            self.mapping["private_source_paths"] = ["src/.env.private"]
+            config["services"]["site"]["build"]["context"] = str(Path(folder) / "other")
+            with self.assertRaisesRegex(ValueError, "build context"):
+                f.source_modes_preflight(root, self.mapping, config)
+            config["services"]["site"]["build"]["context"] = str(root / "does-not-exist")
+            with self.assertRaisesRegex(ValueError, "build context"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_source_modes_gate_before_any_build_or_dependency_refresh(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = self.source_fixture(root)
+            self.mapping["private_source_paths"] = ["src/.env.private"]
+            os.chmod(root / "src/module.py", 0o600)
+            document = dict(self.mapping)
+            with self.assertRaisesRegex(ValueError, "src/module.py"):
+                f.execute_stages(document, lambda _: (config, self.running),
+                                 self.python, self.npm, self.calls.append,
+                                 preflight=True, project_root=root)
+            self.assertEqual(self.calls, [])
+            with self.assertRaisesRegex(ValueError, "src/module.py"):
+                f.execute_stages(document, lambda _: (config, self.running),
+                                 self.python, self.npm, self.calls.append,
+                                 project_root=root)
+            self.assertEqual(self.calls, [])
 
     def test_preflight_has_no_mutations(self):
         self.execute(preflight=True);self.assertEqual(self.calls,[])

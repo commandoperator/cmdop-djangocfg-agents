@@ -11,8 +11,10 @@ import argparse
 import hashlib
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 import tomllib
@@ -159,6 +161,118 @@ def names(values, label, *, nonempty=True):
     return values
 
 
+def source_modes_preflight(root, mapping, config):
+    """Verify actual tracked Docker source modes BEFORE a cold build.
+
+    Git's index says regular files are 100644 or 100755, but COPY uses
+    working-tree modes. A 0600 module copied by root then imported by a
+    nonroot app fails even though its Git mode is 100644. Require the
+    conservative portable permissions (other-read, plus other-execute for
+    indexed scripts) without guessing Docker's final UID/GID.
+
+    No source bytes are read, no chmod is performed and the only external
+    command is the read-only Git index inventory. Exact tracked .env files
+    require an explicit, reviewed private-source path in the runtime map;
+    untracked secret files are never inspected by this Git-based guard.
+    """
+    root = Path(root).resolve()
+    require(root.is_dir(), "source-mode build root missing")
+    require(isinstance(config, dict) and isinstance(config.get("services"), dict),
+            "source-mode Compose service inventory unavailable")
+    require(isinstance(mapping, dict), "source-mode runtime selection missing")
+    build = names(mapping.get("build"), "build services")
+    contexts = []
+    for service in build:
+        recipe = config["services"][service].get("build")
+        context = recipe.get("context") if isinstance(recipe, dict) else recipe
+        require(isinstance(context, str) and context and "://" not in context,
+                "source-mode build context unavailable for " + service)
+        directory = (root / context).resolve()
+        require(directory.is_relative_to(root) and directory.is_dir(),
+                "source-mode build context missing or outside selected project: " + service)
+        contexts.append(directory)
+
+    private = strings(mapping.get("private_source_paths", []),
+                      "private source paths", nonempty=False)
+    private_paths = set()
+    for name in private:
+        path = Path(name)
+        require(not path.is_absolute() and ".." not in path.parts and
+                path.name.startswith(".env") and path.name != ".environment" and
+                not any(part in ("", ".") for part in path.parts),
+                "invalid private source path; only exact tracked .env paths may be excepted")
+        require(path.as_posix() not in private_paths,
+                "duplicate private source path")
+        private_paths.add(path.as_posix())
+
+    try:
+        inventory = subprocess.run(
+            ["git", "ls-files", "--stage", "--cached", "-z"],
+            cwd=root, capture_output=True, check=True, timeout=20,
+        ).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("source-mode Git index cannot be verified") from exc
+    require(len(inventory) <= 16_000_000 and inventory.endswith(b"\0"),
+            "source-mode Git inventory missing or unbounded")
+    seen = set()
+    checked_per_context = {directory: 0 for directory in contexts}
+    for record in inventory.split(b"\0"):
+        if not record:
+            continue
+        try:
+            fields, raw_path = record.split(b"\t", 1)
+            mode, ident, stage = fields.split(b" ")
+            relative = raw_path.decode("utf-8", errors="surrogateescape")
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise ValueError("source-mode Git index record invalid") from exc
+        require(stage == b"0" and re.fullmatch(rb"[0-9a-f]{40,64}", ident),
+                "source-mode Git index has unmerged or invalid entries")
+        if mode not in (b"100644", b"100755"):
+            continue  # Git symlinks and submodules are not regular source files
+        source = root / relative
+        scope = [directory for directory in contexts if source.is_relative_to(directory)]
+        if not scope:
+            continue
+        seen.add(relative)
+        for directory in scope:
+            checked_per_context[directory] += 1
+        try:
+            info = source.lstat()
+        except OSError as exc:
+            raise ValueError("source-mode tracked build file missing: " + relative) from exc
+        require(stat.S_ISREG(info.st_mode),
+                "source-mode tracked regular file changed type: " + relative)
+        if relative in private_paths:
+            continue
+        actual = stat.S_IMODE(info.st_mode)
+        expected = 0o5 if mode == b"100755" else 0o4
+        require(actual & expected == expected,
+                f"source-mode nonroot read/execute denied: {relative} "
+                f"Git {mode.decode()} checkout {actual:04o}")
+        for directory in scope:
+            ancestor = source.parent
+            # The build-context root is not itself copied into an image.
+            # Only nested source directories retain modes under COPY.
+            while ancestor != directory and ancestor.is_relative_to(directory):
+                try:
+                    permissions = ancestor.lstat().st_mode
+                except OSError as exc:
+                    raise ValueError("source-mode build directory missing: " +
+                                     ancestor.relative_to(root).as_posix()) from exc
+                require(stat.S_ISDIR(permissions) and permissions & stat.S_IXOTH,
+                        "source-mode nonroot directory traverse denied: " +
+                        ancestor.relative_to(root).as_posix() +
+                        f" checkout {stat.S_IMODE(permissions):04o}")
+                if ancestor == directory:
+                    break
+                ancestor = ancestor.parent
+    require(private_paths <= seen, "private source path is not a tracked file inside the selected build contexts")
+    require(all(count > 0 for count in checked_per_context.values()),
+            "source-mode build context has no tracked regular files to verify")
+    return {"contexts": len(contexts), "tracked_regular_checked": len(seen),
+            "private_exact_exceptions": len(private_paths)}
+
+
 def dependency_mounts(service):
     return {v["source"]: not v.get("read_only", False)
             for v in service.get("volumes", []) if v.get("type") == "volume" and v.get("source")
@@ -166,7 +280,7 @@ def dependency_mounts(service):
 
 
 def validate(mapping, config, running, python, npm, *, require_coverage=True):
-    require({"compose", "build", "restart", "refresh", "verify"} <= set(mapping) <= {"compose", "build", "restart", "refresh", "verify", "image_only"}, "unexpected runtime mapping fields")
+    require({"compose", "build", "restart", "refresh", "verify"} <= set(mapping) <= {"compose", "build", "restart", "refresh", "verify", "image_only", "private_source_paths"}, "unexpected runtime mapping fields")
     compose = strings(mapping["compose"], "compose argv")
     require(compose[:2] == ["docker", "compose"], "compose must start with docker compose")
     # Only project/file/profile selection options, not a subcommand or remote context.
@@ -354,8 +468,10 @@ def verification_probes(check, python, npm, automatic_python, locked_python, *, 
 
 def execute(mapping, config, running, python, npm, run, *, preflight=False,
             require_coverage=True, automatic_python=None, locked_python=None,
-            inspect_image=None, guard_mounts=None):
+            inspect_image=None, guard_mounts=None, project_root=None):
     compose = validate(mapping, config, running, python, npm, require_coverage=require_coverage)
+    if project_root is not None:
+        source_modes_preflight(project_root, mapping, config)
     if preflight:
         print("framework: explicit development Compose mapping verified")
         return
@@ -434,7 +550,7 @@ def stage_mappings(document):
 
 
 def prepare_stages(document, load, python, npm, *, preflight=False,
-                   locked_python=None, guard_mounts=None):
+                   locked_python=None, guard_mounts=None, project_root=None):
     stages = stage_mappings(document)
     prepared = []
     projects = set()
@@ -444,6 +560,8 @@ def prepare_stages(document, load, python, npm, *, preflight=False,
     for stage, mapping in stages:
         config, running = load(mapping)
         validate(mapping, config, running, python, npm, require_coverage=False)
+        if project_root is not None:
+            source_modes_preflight(project_root, mapping, config)
         if guard_mounts:
             guard_mounts(mapping, config, allow_selected=True)
         if not preflight:
@@ -467,9 +585,10 @@ def prepare_stages(document, load, python, npm, *, preflight=False,
 
 def execute_stages(document, load, python, npm, run, *, preflight=False,
                    automatic_python=None, locked_python=None, inspect_image=None,
-                   guard_mounts=None):
+                   guard_mounts=None, project_root=None):
     prepared = prepare_stages(document, load, python, npm, preflight=preflight,
-                              locked_python=locked_python, guard_mounts=guard_mounts)
+                              locked_python=locked_python, guard_mounts=guard_mounts,
+                              project_root=project_root)
     # All stage contracts are checked before the first build or stop.
     # Inactive-only verification first; a broken baked image must not
     # unnecessarily interrupt the active Story stage.
@@ -483,7 +602,8 @@ def execute_stages(document, load, python, npm, run, *, preflight=False,
         print("framework: development stage " + stage)
         execute(mapping, config, running, python, npm, run, preflight=preflight,
                 require_coverage=False, automatic_python=automatic_python,
-                locked_python=locked_python, inspect_image=inspect_image, guard_mounts=guard_mounts)
+                locked_python=locked_python, inspect_image=inspect_image,
+                guard_mounts=guard_mounts, project_root=project_root)
 
 
 def running_service_snapshot(mapping, config, service, read):
@@ -649,7 +769,8 @@ def main():
                        automatic_python=automatic, locked_python=locked,
                        inspect_image=lambda image: read(["docker", "image", "inspect", "--format", "{{.Id}}", image]).strip(),
                        guard_mounts=lambda mapping, config, allow_selected: guard_dependency_consumers(
-                           mapping, config, read, allow_selected=allow_selected))
+                           mapping, config, read, allow_selected=allow_selected),
+                       project_root=root)
     except (ValueError, OSError, subprocess.SubprocessError, KeyError, TypeError) as exc:
         if args.action=="check":
             print(json.dumps({"status":"UNKNOWN","stage_acceptance":False,"mutation":False,"services":[]}))

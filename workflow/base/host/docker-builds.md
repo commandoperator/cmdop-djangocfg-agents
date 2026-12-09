@@ -123,7 +123,12 @@ its stage table.
   denied", the container never turns healthy), and a checkout leaves 600 files the app cannot read. Build and
   checkout scripts run with `umask 022`; secrets are closed one by one with `chmod 600`, and a Dockerfile sets
   the modes it relies on (`COPY --chmod=755 entrypoint.sh`). A probe run as root hides this: reproduce as the
-  image's user. (2026-12-08: a production deploy rolled back twice on an entrypoint built with umask 077.)
+  image's user. The shared `make update-runtime-preflight` now checks Git-tracked regular files in the
+  selected Compose build contexts for physical mode drift before a cold Docker build: indexed 100644
+  but checkout 0600, indexed 100755 but checkout 0644, or an untraversable nested directory all refuse.
+  An exact reviewed .env file is the only supported source-mode exception, and still must be kept out
+  of the Docker image; no blanket chmod and no dropped installed-dependency verification.
+  (2026-12-08: a production deploy rolled back twice on an entrypoint built with umask 077.)
 - `docker compose` fails with `stat .: permission denied` when the current
   directory is not readable by the user running it: change into the project
   directory as that user first.
