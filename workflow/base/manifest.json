@@ -1,6 +1,6 @@
 {
-  "version": "3.6.36",
-  "django_cfg": "2.4.202",
+  "version": "3.6.37",
+  "django_cfg": "2.4.203",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -101,7 +101,8 @@
     "pypi-v2.4.199",
     "pypi-v2.4.200",
     "pypi-v2.4.201",
-    "pypi-v2.4.202"
+    "pypi-v2.4.202",
+    "pypi-v2.4.203"
   ],
   "files": {
     "base/README.md": "e748e812e072e2f683e7bc49bdf2a101d99989423abe2a2b5b06678f265a3075",
@@ -174,7 +175,7 @@
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
     "base/host/build-host.md": "93c4b4c09db7de916dcabb085a95ac94da2b63e754afbbd29274c55e237a9b6d",
     "base/host/disk-and-docker.md": "0e53dc986176e736f3ef03e912a8985d5a696185aea2a65937addacb6914e006",
-    "base/host/docker-builds.md": "928065e49217c806e741e2b915d86eca69cfe44cdc55761604668110bd03cc67",
+    "base/host/docker-builds.md": "92eda6cac07b52938d25c9f8b7c157dcbfa3ae8c9e0b552e666856ce19d67ef8",
     "base/host/heavy-write-window.md": "2d68cf3eb884ace687bf7fd88908ce648050436598ef30bbfd71a5177da4684d",
     "base/host/monitoring.md": "37f6eea0134830a431b073fa374f8219c1b5e8f2fc9f0fce6143e856f778ddf3",
     "base/host/previews.md": "8e25eea68485f2ea280b7ea54e3d885df6c98bab12eba58e5a68ecac179d4c2b",

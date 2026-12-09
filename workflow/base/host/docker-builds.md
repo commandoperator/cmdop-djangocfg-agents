@@ -118,6 +118,12 @@ its stage table.
 
 ## Small traps
 
+- **No `umask 077` in a script that builds images or checks out code.** `COPY` keeps the file modes of the
+  build context, so an entrypoint written as 700/711 cannot run under the image's non-root user ("Permission
+  denied", the container never turns healthy), and a checkout leaves 600 files the app cannot read. Build and
+  checkout scripts run with `umask 022`; secrets are closed one by one with `chmod 600`, and a Dockerfile sets
+  the modes it relies on (`COPY --chmod=755 entrypoint.sh`). A probe run as root hides this: reproduce as the
+  image's user. (2026-12-08: a production deploy rolled back twice on an entrypoint built with umask 077.)
 - `docker compose` fails with `stat .: permission denied` when the current
   directory is not readable by the user running it: change into the project
   directory as that user first.
