@@ -25,7 +25,8 @@ What it does for a project's own phases (it adds no build logic):
                               # rule-6 proposal: KEEP (container, newest2, open-plan, toolchain) or RETIRE
   host-window status          # heavy holder, reservations, headroom and queue
 """
-import argparse, datetime, pathlib, fcntl, hashlib, json, os, re, shlex, signal, subprocess, sys, threading, time
+import argparse, datetime, pathlib, fcntl, hashlib, json, os, re, shlex, signal, stat, subprocess, sys, tempfile, threading, time
+from contextlib import contextmanager
 
 CFG = {}
 STATE = LOCK = QUEUE = MAIL = RESV = ADMIT = COORD = DOCKER_FS = DATA_FS = None
@@ -155,30 +156,174 @@ def sh(cmd):
     return subprocess.run(cmd, capture_output=True, text=True)
 
 
-def next_in_queue(queue, exclude=()):
-    """Mailbox of the first queue line marked queued or granted for a project not in ``exclude``; None when none."""
+# Queue entries use UTC timestamps; the history is never treated as a fresh grant.
+_QUEUE_ROW = re.compile(r"^(\s*\d+[a-z]?\.\s+)([a-z0-9-]+):\s*(\w+)(.*)$", re.I)
+_QUEUE_ISO = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z\Z")
+_QUEUE_CLOCK = re.compile(r"\d{2}:\d{2}\Z")
+_QUEUE_STALE_SEC = 12 * 60 * 60
+
+
+@contextmanager
+def queue_lock(queue, *, exclusive=False):
+    """Lock a separate stable inode: replacing QUEUE.md cannot orphan the lock."""
+    fd = os.open(str(queue) + ".lock", os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o664)
     try:
-        lines = open(queue).read().splitlines()
+        fcntl.flock(fd, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+        yield
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+
+
+def _queue_timestamp(tail, day, previous_clock):
+    """Explicit UTC or legacy HH:MM with day inferred from the dated queue header."""
+    token_match = re.match(r"\s+(\S+)", tail)
+    token = token_match.group(1) if token_match else ""
+    if not (_QUEUE_ISO.fullmatch(token) or _QUEUE_CLOCK.fullmatch(token)):
+        old = re.search(r"\b(?:queued|started|granted)\s+(\d{2}:\d{2})\b", tail, re.I)
+        token = old.group(1) if old else ""
+    if _QUEUE_ISO.fullmatch(token):
+        try:
+            value = datetime.datetime.fromisoformat(token.replace("Z", "+00:00"))
+        except ValueError:
+            return None, day, previous_clock
+        return value, value.date(), value.hour * 60 + value.minute
+    if _QUEUE_CLOCK.fullmatch(token):
+        hour, minute = map(int, token.split(":"))
+        if hour > 23 or minute > 59 or day is None:
+            return None, day, previous_clock
+        clock = hour * 60 + minute
+        if previous_clock is not None and previous_clock - clock > 12 * 60:
+            day += datetime.timedelta(days=1)
+        value = datetime.datetime.combine(day, datetime.time(hour, minute, tzinfo=datetime.timezone.utc))
+        return value, day, clock
+    return None, day, previous_clock
+
+
+def _queue_rows(text):
+    """Keep row order, including previous-day legacy HH:MM records."""
+    header = re.search(r"\bupdated\s+(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2})?Z", text)
+    try:
+        day = datetime.date.fromisoformat(header.group(1)) if header else None
+    except ValueError:
+        day = None
+    previous_clock = None
+    for number, line in enumerate(text.splitlines(), start=1):
+        match = _QUEUE_ROW.match(line)
+        if not match:
+            continue
+        prefix, project, state, tail = match.groups()
+        when, day, previous_clock = _queue_timestamp(tail, day, previous_clock)
+        yield number, prefix, project, state.upper(), tail, when, line
+
+
+def _queue_candidate(text, exclude=(), now=None):
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    skipped, first = [], None
+    for number, _, project, state, _, when, _ in _queue_rows(text):
+        if project in exclude or state not in ("QUEUED", "GRANTED"):
+            continue
+        age = None if when is None else (now - when).total_seconds()
+        if age is None:
+            skipped.append(f"line {number} {project}: no verifiable UTC queue timestamp")
+        elif age > _QUEUE_STALE_SEC:
+            skipped.append(f"line {number} {project}: stale, age {age / 3600:.1f}h > 12h")
+        elif age < 0:
+            skipped.append(f"line {number} {project}: future UTC queue timestamp")
+        elif first is None:
+            first = project
+    return first, skipped
+
+
+def next_in_queue(queue, exclude=(), *, now=None, skipped=None):
+    """Only a fresh QUEUED/GRANTED row, never stale, completed or undated."""
+    try:
+        with queue_lock(queue):
+            text = pathlib.Path(queue).read_text(encoding="utf-8")
     except OSError:
         return None
-    for ln in lines:
-        m = re.match(r"\s*\d+[a-z]?\.\s+([a-z0-9-]+):\s*(\w+)", ln)
-        if m and m.group(1) not in exclude and m.group(2).lower() in ("queued", "granted"):
-            return m.group(1)
-    return None
+    project, ignored = _queue_candidate(text, exclude, now)
+    if skipped is not None:
+        skipped.extend(ignored)
+    return project
 
 
 def granted(queue, project):
-    """An open queue line (not DONE) that names the project."""
+    """Only an exact, fresh GRANTED row authorizes a heavy job; QUEUED only schedules."""
     try:
-        lines = open(queue).read().splitlines()
+        with queue_lock(queue):
+            text = pathlib.Path(queue).read_text(encoding="utf-8")
     except OSError:
         return None
-    for ln in lines:
-        m = re.match(r"\s*\d+[a-z]?\.\s+([a-z0-9-]+):\s*(.*)", ln)
-        if m and m.group(1) == project and not m.group(2).startswith("DONE"):
-            return ln.strip()
+    now = datetime.datetime.now(datetime.timezone.utc)
+    for _, _, who, state, _, when, line in _queue_rows(text):
+        # A QUEUED line is only a scheduling request, never a grant. The
+        # host operator's exact GRANTED token is required to run heavy phases.
+        if who != project or state != "GRANTED" or when is None:
+            continue
+        age = (now - when).total_seconds()
+        if 0 <= age <= _QUEUE_STALE_SEC:
+            return line.strip()
     return None
+
+
+def close_queue_run(queue, *, project, original, rc, finished, receipt, digest, exclude=()):
+    """Close only the originally admitted heavy grant under a stable queue lock.
+
+    Preserve operator comments and the original leading time for midnight
+    ordering. An edited/withdrawn grant is never overwritten by project name.
+    """
+    with queue_lock(queue, exclusive=True):
+        path = pathlib.Path(queue)
+        st = path.lstat()
+        if not stat.S_ISREG(st.st_mode):
+            raise OSError("queue is not a regular file")
+        # A group-writable root-owned queue may be readable to this user,
+        # but replacing it would silently change its owner. Refuse instead.
+        if st.st_uid != os.geteuid():
+            raise OSError("queue owner differs from tool user; refusing replacement")
+        before = path.read_bytes()
+        content = before.decode("utf-8")
+        lines = content.splitlines(keepends=True)
+        hits = [i for i, line in enumerate(lines) if line.strip() == original]
+        note = "queue state was changed; original grant not overwritten"
+        if len(hits) == 1:
+            i = hits[0]
+            match = _QUEUE_ROW.match(lines[i].rstrip("\r\n"))
+            if match is not None and match.group(2) == project and match.group(3).upper() == "GRANTED":
+                prefix, _, previous, tail = match.groups()
+                state = "DONE" if rc == 0 else "FAILED"
+                ending = "\r\n" if lines[i].endswith("\r\n") else "\n" if lines[i].endswith("\n") else ""
+                lines[i] = (f"{prefix}{project}: {state}{tail} "
+                            f"[host-window finalized={finished} rc={rc} receipt={receipt} "
+                            f"sha256={digest} was={previous.upper()}]" + ending)
+                updated = "".join(lines).encode("utf-8")
+                tmp = None
+                try:
+                    with tempfile.NamedTemporaryFile(dir=path.parent, prefix="." + path.name + ".",
+                                                     mode="wb", delete=False) as stream:
+                        tmp = stream.name
+                        os.fchmod(stream.fileno(), stat.S_IMODE(st.st_mode))
+                        if os.fstat(stream.fileno()).st_gid != st.st_gid:
+                            os.fchown(stream.fileno(), -1, st.st_gid)
+                        stream.write(updated)
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                    current = path.lstat()
+                    if (current.st_ino, current.st_mtime_ns, current.st_size) != (st.st_ino, st.st_mtime_ns, st.st_size):
+                        note = "queue state was changed while closing; grant not overwritten"
+                    else:
+                        os.replace(tmp, path)
+                        tmp = None
+                        note = f"Queue close: {state} (rc={rc})"
+                        content = updated.decode("utf-8")
+                finally:
+                    if tmp is not None:
+                        os.unlink(tmp)
+        elif len(hits) > 1:
+            note = "queue state was changed; duplicate grant not overwritten"
+        next_project, skipped = _queue_candidate(content, exclude)
+        return note, next_project, skipped
 
 
 class Sampler(threading.Thread):
@@ -282,6 +427,14 @@ def cmd_run(a):
                     print("host-window: heavy-write lock busy", file=sys.stderr)
                 return EXIT_BUSY
             mark_waiting(a.project, False)
+            # The grant might have been withdrawn while this process was
+            # trying for the lock. Check the same exact row again before use.
+            if granted(a.queue, a.project) != line:
+                print("host-window: original heavy grant changed before admission; no phase started",
+                      file=sys.stderr)
+                fcntl.flock(fd, fcntl.LOCK_UN)
+                os.close(fd)
+                return EXIT_NO_GRANT
         res = reservations()
         free_now = avail(DOCKER_FS)
         others = sum(still_reserved(r, free_now) for r in res)
@@ -382,13 +535,27 @@ def cmd_run(a):
     with os.fdopen(os.open(rpath, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         json.dump(rec, f, indent=2)
     digest = hashlib.sha256(open(rpath, "rb").read()).hexdigest()
+    released = utc()
+    queue_close, next_holder, skipped = "not applicable (light)", None, []
+    if not light:
+        try:
+            # Complete this exact grant and select the next from one locked
+            # queue snapshot, BEFORE releasing the exclusive writer lock.
+            queue_close, next_holder, skipped = close_queue_run(
+                a.queue, project=a.project, original=line, rc=rc, finished=released,
+                receipt=rpath, digest=digest, exclude={a.project, COORD},
+            )
+        except (OSError, ValueError, UnicodeError) as exc:
+            queue_close = f"queue close failed ({type(exc).__name__}); escalate to coordinator"
+            next_holder = next_in_queue(a.queue, exclude={a.project, COORD}, skipped=skipped)
+            print(f"host-window: {queue_close}", file=sys.stderr)
     try:
         os.unlink(resv_path)
     except OSError:
         pass
     fcntl.flock(fd, fcntl.LOCK_UN)
     os.close(fd)
-    released = utc()
+
     dip = (rec["var"].get("start") or 0) - (rec["var"].get("min") or 0)
     # A dip is learned only from a run that had /var to itself: another writer's bytes are not this job's.
     if rec["phases"] and dip > 0 and not sampler.others:
@@ -398,35 +565,41 @@ def cmd_run(a):
         with open(os.path.join(STATE, "light-log.tsv"), "a") as f:
             f.write(f"{released}\t{a.project}\t{a.planned_bytes}\t{rec['var'].get('start')}\t"
                     f"{rec['var'].get('min')}\t{rec['var'].get('end')}\t{rec['result']}\t{rpath}\n")
-    if a.next and not light:
-        body = (f"from: {a.project}\nto: {a.next}, {COORD}\nkind: handoff\npriority: urgent\n\n"
+    else:
+        # --next was historically an unchecked routing hint. Never mail a
+        # stale hint: the actual queue order, age and completed state win.
+        requested = (f"Requested --next={a.next!r} was ignored: not the first fresh queue holder.\n"
+                     if a.next and a.next not in (COORD, next_holder) else "")
+        ignored = ("Skipped stale/undated QUEUED or GRANTED lines (>12h or unknown age):\n"
+                   + "\n".join(f"  - {x}" for x in skipped[:12])
+                   + (f"\n  - ... {len(skipped) - 12} further lines" if len(skipped) > 12 else "")
+                   + "\n") if skipped else "Skipped stale queue lines: none.\n"
+        next_name = next_holder or "none (no fresh eligible queue entry)"
+        boxes = list(dict.fromkeys(x for x in (next_holder, COORD) if x))
+        body = (f"from: {a.project}\nto: {', '.join(boxes)}\nkind: handoff\npriority: urgent\n\n"
                 f"{a.project} RELEASES heavy-write.lock at {released} (host-window; flock -n free). "
-                f"Next holder per QUEUE.md: {a.next}.\n\n"
-                f"Result: {rec['result']}\n"
+                f"Next holder per QUEUE.md: {next_name}.\n"
+                f"Queue close: {queue_close}\n" + requested + ignored + "\n"
+                f"Result: {rec['result']} (rc={rc})\n"
                 f"/var start {rec['var'].get('start')} B, min {rec['var'].get('min')} B, end {rec['var'].get('end')} B; "
                 f"floor {a.floor}.\n/data start {rec['data'].get('start')} B, min {rec['data'].get('min')} B, "
                 f"end {rec['data'].get('end')} B.\n"
                 f"Phases: " + ", ".join(f"{p['name']} rc={p['rc']}" for p in rec["phases"]) + "\n"
                 f"Receipt: {rpath} sha256 {digest}\n")
-        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M")
-        boxes = [a.next, COORD]
-        if a.next == COORD:
-            # The standing `--next <coordinator>` used to leave the next holder waiting until the coordinator read
-            # its mail. Tell the first open queue line of another project directly; the coordinator gets the copy.
-            nxt = next_in_queue(a.queue, exclude={a.project, COORD})
-            if nxt:
-                boxes.insert(0, nxt)
-                body = body.replace(f"Next holder per QUEUE.md: {a.next}.", f"Next holder per QUEUE.md: {nxt} (first open line).")
-        for box in dict.fromkeys(boxes):
-            d = os.path.join(a.mail_root, box, "inbox")
-            if os.path.isdir(d):
-                p = os.path.join(d, f"{stamp}-{a.project}-window-released.md")
-                if not os.path.exists(p):
-                    with open(p, "w") as f:
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S")
+        for box in boxes:
+            directory = os.path.join(a.mail_root, box, "inbox")
+            if os.path.isdir(directory):
+                path = os.path.join(directory, f"{stamp}-{a.project}-{digest[:10]}-window-released.md")
+                try:
+                    with open(path, "x") as f:
                         f.write(body)
-                    os.chmod(p, 0o664)
+                    os.chmod(path, 0o664)
+                except FileExistsError:
+                    pass
     print(json.dumps({"result": rec["result"], "receipt": rpath, "sha256": digest,
-                      "var": rec["var"], "released": released}))
+                      "var": rec["var"], "released": released, "queue_close": queue_close,
+                      "next_holder": next_holder, "skipped_queue_lines": skipped[:12]}))
     return rc
 
 

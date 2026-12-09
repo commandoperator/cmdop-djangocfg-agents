@@ -37,6 +37,35 @@ window.
   older than `priority_wait_s`, default 30 minutes) no other project's heavy
   run takes the free lock. Between two priority projects, the order of
   their queue lines decides.
+- **Queue freshness.** Every newly admitted `QUEUED`/`GRANTED` item must
+  carry a complete UTC timestamp (for example, `114. example-app: QUEUED 2026-12-09T15:00Z build`).
+  The existing long-lived queue also supports historical `HH:MM` items
+  using its UTC-dated `updated 2026-12-08T01:04Z` header, including
+  midnight rollover. Do not use the queue file's mtime to infer a row's age:
+  a fresh append must not resurrect old requests. Automatic handoff skips
+  entries older than **12 hours**, future-dated or without a verifiable UTC
+  timestamp, and names these rows in the coordinator's release mail.
+  The same freshness rule applies when a heavy grant is admitted: an
+  old or undated row cannot authorize a new write window. Crucially,
+  **QUEUED is a request, not an authorization**: only an exact first-token
+  **GRANTED** line from the operator permits a heavy run. FAILED, DONE,
+  ROLLED BACK, BLOCKED and similar history must never be accepted as grants.
+  The explicit `--next` name is only a hint and never overrides queue order.
+- **Close the exact queue line on release.** An admitted heavy run writes its
+  private receipt and SHA-256 first, then changes **only its own original**
+  `QUEUED`/`GRANTED` line to `DONE` or `FAILED`
+  with a UTC finish, rc, receipt path and hash. It keeps the historical queue
+  timestamp and prose for chronological review. Both the replacement and the
+  next-recipient selection hold `QUEUE.md.lock`, a separate stable
+  inode because `QUEUE.md` itself is atomically replaced. Any manual
+  queue edit must take that same lock (CLI example:
+  `flock /path/to/QUEUE.md.lock vi /path/to/QUEUE.md`).
+  A modified or withdrawn claim is left untouched, with a clear conflict
+  note sent to the coordinator. Light runs and denied lock/no-grant admission
+  do not mutate queue lines. A window admitted but later failing a floor or
+  phase check records `FAILED` with its receipt, never auto-retries.
+  The host operator deploys the versioned tool before relying on this behavior;
+  publishing Practice alone does not replace an installed host executable.
 - **Hold.** Take the lock with `flock -n` only (never wait or retry), check
   free space against the floor plus the planned write before the first
   write, sample the Docker and data filesystems every 2 s, and stop the

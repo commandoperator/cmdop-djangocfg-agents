@@ -1,5 +1,8 @@
 """host-window: admission, classes, floor and release, on temp state (no Docker needed)."""
 import json
+import datetime as dt
+import hashlib
+import time
 import os
 import shutil
 import subprocess
@@ -17,7 +20,11 @@ class HostWindowTests(unittest.TestCase):
         self.d = Path(tempfile.mkdtemp())
         (self.d / "mail" / "next1" / "inbox").mkdir(parents=True)
         (self.d / "mail" / "coord" / "inbox").mkdir(parents=True)
-        (self.d / "QUEUE.md").write_text("# q\n1. hv: heavy job -> next1\n2. old: DONE x\n")
+        self.now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        (self.d / "QUEUE.md").write_text(
+            f"# q\n1. hv: GRANTED {self.now} job -> next1\n"
+            f"2. old: DONE 10:00\n3. next1: QUEUED {self.now} following job\n"
+        )
         st = os.statvfs(self.d)
         self.free = st.f_bavail * st.f_frsize
         self.cfg = self.d / "host.json"
@@ -77,7 +84,9 @@ class HostWindowTests(unittest.TestCase):
 
     def test_release_to_the_coordinator_also_mails_the_next_queued_project(self):
         (self.d / "mail" / "web" / "inbox").mkdir(parents=True)
-        (self.d / "QUEUE.md").write_text("# q\n1. hv: GRANTED heavy -> coord\n2. web: QUEUED heavy\n")
+        (self.d / "QUEUE.md").write_text(
+            f"# q\n1. hv: GRANTED {self.now} heavy -> coord\n2. web: QUEUED {self.now} heavy\n"
+        )
         r = self.run_tool("run", "--project", "hv", "--heavy", "--next", "coord", "--out", str(self.d / "o"),
                           "--planned-bytes", "1000", "--phase", "a=true")
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -86,9 +95,209 @@ class HostWindowTests(unittest.TestCase):
         self.assertEqual((len(web), len(coord)), (1, 1))
         self.assertIn("Next holder per QUEUE.md: web", web[0].read_text())
 
+    def test_completed_heavy_run_finalizes_only_its_exact_grant(self):
+        now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        (self.d / "QUEUE.md").write_text(f"# q\n1. hv: GRANTED {now} batch A -> coord\n2. next1: QUEUED {now} batch B\n")
+        r = self.run_tool("run", "--project", "hv", "--heavy", "--next", "next1", "--out", str(self.d / "o"),
+                          "--planned-bytes", "1000", "--phase", "a=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        queue = (self.d / "QUEUE.md").read_text()
+        self.assertIn("1. hv: DONE", queue)
+        self.assertIn("batch A -> coord", queue)
+        self.assertIn(f"2. next1: QUEUED {now} batch B", queue)
+        receipt = self.d / "o" / "receipt.json"
+        self.assertIn(str(receipt), queue)
+        self.assertIn(hashlib.sha256(receipt.read_bytes()).hexdigest(), queue)
+        self.assertIn("rc=0", queue)
+        self.assertIn("Queue close: DONE", r.stdout)
+        self.assertEqual(self.run_tool("run", "--project", "hv", "--heavy", "--out", str(self.d / "again"),
+                                       "--phase", "x=true").returncode, 76)
+
+    def test_failing_heavy_run_closes_failed_grant_and_reports_receipt(self):
+        now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        (self.d / "QUEUE.md").write_text(f"# q\n1. hv: GRANTED {now} failed build\n2. next1: QUEUED {now} next build\n")
+        r = self.run_tool("run", "--project", "hv", "--heavy", "--next", "next1", "--out", str(self.d / "o"),
+                          "--planned-bytes", "1000", "--phase", "bad=exit 4")
+        self.assertEqual(r.returncode, 4, r.stderr)
+        queue = (self.d / "QUEUE.md").read_text()
+        self.assertIn("1. hv: FAILED", queue)
+        self.assertIn("rc=4", queue)
+        self.assertEqual(self.run_tool("run", "--project", "hv", "--heavy", "--out", str(self.d / "again"),
+                                       "--phase", "x=true").returncode, 76)
+        self.assertIn("FAILED", next((self.d / "mail" / "next1" / "inbox").glob("*window-released.md")).read_text())
+
+    def test_light_run_does_not_rewrite_queue(self):
+        q = self.d / "QUEUE.md"
+        before = q.read_bytes()
+        r = self.run_tool("run", "--project", "hv", "--planned-bytes", "1000", "--out", str(self.d / "o"),
+                          "--phase", "x=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(q.read_bytes(), before)
+
+    def test_next_handoff_skips_stale_even_when_explicitly_named(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        recent = now.strftime("%Y-%m-%dT%H:%MZ")
+        old = (now - dt.timedelta(hours=13)).strftime("%Y-%m-%dT%H:%MZ")
+        (self.d / "mail" / "web" / "inbox").mkdir(parents=True)
+        (self.d / "QUEUE.md").write_text(
+            f"# q\n1. hv: GRANTED {recent} current\n2. next1: QUEUED {old} stale\n3. web: QUEUED {recent} current\n")
+        r = self.run_tool("run", "--project", "hv", "--heavy", "--next", "next1", "--out", str(self.d / "o"),
+                          "--planned-bytes", "1000", "--phase", "x=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(list((self.d / "mail" / "next1" / "inbox").glob("*window-released.md")), [])
+        m = next((self.d / "mail" / "web" / "inbox").glob("*window-released.md")).read_text()
+        self.assertIn("Next holder per QUEUE.md: web", m)
+        self.assertIn("stale", m.lower())
+        self.assertIn("next1", m)
+        self.assertIn("1. hv: DONE", (self.d / "QUEUE.md").read_text())
+
+    def test_twice_queued_project_closes_one_specific_row_per_run(self):
+        now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        queue = self.d / "QUEUE.md"
+        queue.write_text(f"# q\n1. hv: GRANTED {now} batch 1\n2. hv: QUEUED {now} batch 2\n")
+        for n in (1, 2):
+            r = self.run_tool("run", "--project", "hv", "--heavy", "--next", "coord",
+                              "--out", str(self.d / f"o{n}"),
+                              "--planned-bytes", "1000", "--phase", "x=true")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            report = queue.read_text()
+            self.assertIn(f"{n}. hv: DONE", report)
+            if n == 1:
+                self.assertIn("2. hv: QUEUED", report)
+                # The second request still needs a new explicit operator
+                # grant: being next in the queue does not authorize a run.
+                refused = self.run_tool("run", "--project", "hv", "--heavy",
+                                        "--out", str(self.d / "ungranted"),
+                                        "--planned-bytes", "1000", "--phase", "x=true")
+                self.assertEqual(refused.returncode, 76)
+                queue.write_text(report.replace("2. hv: QUEUED", "2. hv: GRANTED", 1))
+        self.assertNotIn(": QUEUED", queue.read_text())
+        self.assertEqual(self.run_tool("run", "--project", "hv", "--heavy",
+                                       "--out", str(self.d / "o3"), "--phase", "x=true").returncode, 76)
+
+    def test_stale_or_undated_grant_refused_before_any_phase(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        old = (now - dt.timedelta(hours=13)).strftime("%Y-%m-%dT%H:%MZ")
+        future = (now + dt.timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%MZ")
+        q = self.d / "QUEUE.md"
+        for tail in (f"GRANTED {old}", f"QUEUED {old}", f"GRANTED {future}", "QUEUED no-time"):
+            q.write_text(f"# q\n1. hv: {tail} old grant\n")
+            unchanged = q.read_bytes()
+            marker = self.d / "should-not-run"
+            r = self.run_tool("run", "--project", "hv", "--heavy", "--out", str(self.d / "o"),
+                              "--planned-bytes", "1000", "--phase", f"x=touch {marker}")
+            self.assertEqual(r.returncode, 76, (tail, r.stdout, r.stderr))
+            self.assertEqual(q.read_bytes(), unchanged)
+            self.assertFalse(marker.exists())
+
+    def test_exact_granted_is_the_only_heavy_admission_status(self):
+        marker = self.d / "phase-executed"
+        q = self.d / "QUEUE.md"
+        for status in ("QUEUED", "BLOCKED", "FAILED", "ROLLED BACK", "DONE", "WITHDRAWN", "YIELDED", "GRANTEDLY"):
+            q.write_text(f"# q\n1. hv: {status} {self.now} should not authorize\n")
+            original = q.read_bytes()
+            r = self.run_tool("run", "--project", "hv", "--heavy", "--out", str(self.d / "refused"),
+                              "--planned-bytes", "1000", "--phase", f"x=touch {marker}")
+            self.assertEqual(r.returncode, 76, (status, r.stdout, r.stderr))
+            self.assertEqual(q.read_bytes(), original, status)
+            self.assertFalse(marker.exists(), status)
+        q.write_text(f"# q\n1. hv: GRANTED {self.now} actually approved\n")
+        r = self.run_tool("run", "--project", "hv", "--heavy", "--out", str(self.d / "approved"),
+                          "--planned-bytes", "1000", "--phase", f"x=touch {marker}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(marker.exists())
+        self.assertIn("1. hv: DONE", q.read_text())
+
+    def test_editor_queue_lock_is_honored_before_claim(self):
+        import fcntl
+        now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        q = self.d / "QUEUE.md"
+        q.write_text(f"# q\n1. hv: GRANTED {now} run after editor\n")
+        cmd = [sys.executable, str(TOOL), "--config", str(self.cfg), "run",
+               "--project", "hv", "--heavy", "--out", str(self.d / "o"),
+               "--planned-bytes", "1000", "--phase", "x=true"]
+        with open(str(q) + ".lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            child = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            try:
+                time.sleep(0.12)
+                self.assertIsNone(child.poll(), "run must wait for manual queue editor to release the lock")
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+            _, err = child.communicate(timeout=12)
+        self.assertEqual(child.returncode, 0, err)
+        self.assertIn("1. hv: DONE", q.read_text())
+
+    def test_completed_queue_preserves_existing_mode_and_no_temporary_files(self):
+        now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        q = self.d / "QUEUE.md"
+        q.write_text(f"# q\n1. hv: GRANTED {now} own work\n")
+        os.chmod(q, 0o640)
+        r = self.run_tool("run", "--project", "hv", "--heavy", "--out", str(self.d / "o"),
+                          "--planned-bytes", "1000", "--phase", "x=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(q.stat().st_mode & 0o777, 0o640)
+        self.assertEqual(list(self.d.glob(".QUEUE.md.*")), [])
+
+    def test_no_current_next_sends_only_coordinator_not_stale_hint(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        current = now.strftime("%Y-%m-%dT%H:%MZ")
+        past = (now - dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%MZ")
+        (self.d / "QUEUE.md").write_text(
+            f"# q\n1. hv: GRANTED {current} running\n2. next1: QUEUED {past} yesterday\n"
+        )
+        r = self.run_tool("run", "--project", "hv", "--heavy", "--next", "next1",
+                          "--out", str(self.d / "o"), "--planned-bytes", "1000", "--phase", "x=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIsNone(json.loads(r.stdout)["next_holder"])
+        self.assertEqual(list((self.d / "mail" / "next1" / "inbox").glob("*window-released.md")), [])
+        sent = next((self.d / "mail" / "coord" / "inbox").glob("*window-released.md")).read_text()
+        self.assertIn("no fresh eligible queue entry", sent)
+        self.assertIn("next1", sent)
+        self.assertIn("stale", sent)
+
+    def test_failed_or_withdrawn_line_is_not_a_grant(self):
+        q = self.d / "QUEUE.md"
+        for status in ("FAILED", "DONE", "YIELDED", "WITHDRAWN"):
+            q.write_text(f"# q\n1. hv: {status} 15:00 (previous work)\n")
+            original = q.read_bytes()
+            r = self.run_tool("run", "--project", "hv", "--heavy", "--out", str(self.d / "o"),
+                              "--planned-bytes", "1000", "--phase", "x=true")
+            self.assertEqual(r.returncode, 76, (status, r.stdout, r.stderr))
+            self.assertEqual(original, q.read_bytes())
+
+    def test_modified_grant_is_never_overwritten(self):
+        now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        q = self.d / "QUEUE.md"
+        original = f"# q\n1. hv: GRANTED {now} run\n2. next1: QUEUED {now} next\n"
+        q.write_text(original)
+        ready = self.d / "ready"
+        cmd = [sys.executable, str(TOOL), "--config", str(self.cfg), "run", "--project", "hv",
+               "--heavy", "--next", "next1", "--out", str(self.d / "o"), "--planned-bytes", "1000",
+               "--phase", f"x=touch {ready}; sleep 0.4"]
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            for _ in range(75):
+                if ready.exists():
+                    break
+                time.sleep(.02)
+            self.assertTrue(ready.exists())
+            changed = original.replace("GRANTED", "WITHDRAWN") + f"3. web: QUEUED {now} later\n"
+            q.write_text(changed)
+            stdout, stderr = p.communicate(timeout=12)
+            self.assertEqual(p.returncode, 0, stderr)
+            self.assertEqual(q.read_text(), changed)
+            self.assertIn("queue state was changed", stdout.lower())
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+
     def test_priority_waiter_goes_first(self):
         self.write_cfg(floor=0, priority_projects=["fw"], priority_wait_s=600)
-        (self.d / "QUEUE.md").write_text("# q\n1. hv: heavy -> x\n2. fw: heavy -> x\n")
+        (self.d / "QUEUE.md").write_text(
+            f"# q\n1. hv: GRANTED {self.now} heavy -> x\n2. fw: GRANTED {self.now} heavy -> x\n"
+        )
         (self.d / "state").mkdir(exist_ok=True)
         holder = subprocess.Popen(["flock", str(self.d / "state" / "heavy-write.lock"), "sleep", "30"], start_new_session=True)
         try:
@@ -267,9 +476,42 @@ class RetireListTests(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("nothing removed", r.stderr)
 
+    def test_queue_time_bounds_and_unverifiable_entries(self):
+        now = self.hw.datetime.datetime(2026, 12, 9, 15, 0, tzinfo=self.hw.datetime.timezone.utc)
+        stale = (now - self.hw.datetime.timedelta(hours=12, seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        twelve_hours = (now - self.hw.datetime.timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        fresh = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+        future = (now + self.hw.datetime.timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        q = self.d / "QUEUE.md"
+        q.write_text(f"# q\n1. old: QUEUED {stale}\n2. unknown: QUEUED no-time\n"
+                     f"3. future: QUEUED {future}\n4. boundary: QUEUED {twelve_hours}\n"
+                     f"5. recent: QUEUED {fresh}\n")
+        ignored = []
+        self.assertEqual(self.hw.next_in_queue(q, now=now, skipped=ignored), "boundary")
+        self.assertEqual(len(ignored), 3, ignored)
+        self.assertTrue(any("old" in x and "stale" in x for x in ignored))
+        self.assertTrue(any("unknown" in x for x in ignored))
+        self.assertTrue(any("future" in x for x in ignored))
+
+    def test_next_in_queue_handles_previous_day_and_unknown_age(self):
+        now = self.hw.datetime.datetime(2026, 12, 9, 0, 10, tzinfo=self.hw.datetime.timezone.utc)
+        q = self.d / "QUEUE.md"
+        q.write_text("# heavy-write queue (updated 2026-12-08T01:04Z)\n"
+                     "1. old: GRANTED 11:00 stale\n"
+                     "2. almost: QUEUED 23:59 recent\n"
+                     "3. fresh: QUEUED 00:03 next day\n"
+                     "4. unknown: QUEUED no-time\n")
+        skipped = []
+        self.assertEqual(self.hw.next_in_queue(q, now=now, skipped=skipped), "almost")
+        self.assertTrue(any("old" in x for x in skipped))
+        self.assertTrue(any("unknown" in x for x in skipped))
+
     def test_next_in_queue_skips_done_self_and_coordinator(self):
         q = self.d / "QUEUE.md"
-        q.write_text("# q\n1. a: DONE 10:00\n2. me: queued x\n3. coord: granted y\n4. web: QUEUED 16:41 heavy\n5. gp: queued z\n")
+        stamp = self.hw.datetime.datetime.now(self.hw.datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        q.write_text(f"# q\n1. a: DONE 10:00\n2. me: QUEUED {stamp} job\n"
+                     f"3. coord: GRANTED {stamp} job\n4. web: QUEUED {stamp} heavy\n"
+                     f"5. gp: QUEUED {stamp} job\n")
         self.assertEqual(self.hw.next_in_queue(q, exclude={"me", "coord"}), "web")
         self.assertIsNone(self.hw.next_in_queue(self.d / "none.md"))
 
