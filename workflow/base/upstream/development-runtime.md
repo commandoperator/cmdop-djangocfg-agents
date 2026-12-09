@@ -157,6 +157,79 @@ SDK version or a floating latest, determines the expected version. Rebuilding th
 mask its dependencies. `FRAMEWORK_RUNTIME=none` is an explicit opt-out for a
 non-Docker project only and prints `SKIPPED`, not a container verification.
 
+## Qualifying a genuinely local-only Docker FROM (opt-in)
+
+Most applications continue to use the mandatory
+`docker compose build --no-cache --pull`. One application may build
+`FROM example-toolbox:dev` where that image is owner-built
+locally, not a registry image. Compose `--pull` tries a public
+registry and fails even though the exact qualified local image exists.
+**Never remove --pull globally.** The shared runtime helper accepts one
+reviewed `local_base_images` entry per selected build service:
+
+```json
+{
+  "local_base_images": [{
+    "service": "site",
+    "ref": "example-toolbox:dev",
+    "image_id": "sha256:<actual-full-64-hex-local-image-id>",
+    "dockerfile_sha256": "<sha256-of-consumer-Dockerfile>",
+    "receipt": "@workflow/custom/evidence/qualified-toolbox.json",
+    "receipt_sha256": "<sha256-of-exact-qualification-receipt>"
+  }]
+}
+```
+
+Retain all existing mandatory runtime fields in the same explicit
+per-stage mapping. The receipt is a project-owned, reviewed immutable
+provenance record, NOT a credential or installed package:
+
+```json
+{
+  "result": "QUALIFIED_LOCAL_ONLY",
+  "registry_pull_qualified": true,
+  "reference": "example-toolbox:dev",
+  "image_id": "sha256:<actual-local-image-id>",
+  "source_root": "/srv/owned-example-toolbox",
+  "source_commit": "<actual-clean-Git-commit>",
+  "lock_file": "uv.lock",
+  "lock_sha256": "<sha256-of-current-base-lock>",
+  "base_dockerfile": "Dockerfile",
+  "base_dockerfile_sha256": "<sha256-of-current-base-Dockerfile>",
+  "build_receipt": "/srv/receipts/base-build.json",
+  "build_receipt_sha256": "<sha256-of-independent-build-receipt>"
+}
+```
+
+The separate base build receipt must have result OK and a successful
+phase recording literal Docker build/buildx build with **both --pull
+and --no-cache**, plus an exact `-t example-toolbox:dev`.
+The source owner independently qualifies local-only provenance. This
+helper cannot prove a registry name does not exist by examining a
+mutable Docker tag or RepoDigests; it does not query the registry.
+The owner-reviewed receipt, exact digests and clean Git current source
+are the basis for this intentionally narrow exception. Missing proof
+means no exception, never an automatic fallback to local no-pull.
+
+The helper verifies qualification receipt and independent build
+receipt hashes, current exact clean source revision, base Dockerfile
+and lock hashes, consumer Dockerfile hash, local image ID and every
+literal external Dockerfile FROM. A second public/registry FROM,
+dynamic ARG FROM, unknown stage or output image equal to base tag
+is refused. All ordinary services still build with
+`--no-cache --pull`; only a separately qualified local-only
+service builds with `--no-cache` and no --pull.
+Local provenance is rechecked before its build and after all builds
+**before app stop**, so a changed tag or source cannot silently reach
+the frozen dependency installer or running apps.
+
+A local base update requires a NEW independently qualified base build,
+lock/source receipt, immutable ID and reviewed runtime map. This is
+not a production or other-repository build authorization. Preserve
+host-window capacity grants, image rollbacks, frozen dependency-volume
+refresh, all in-container installed-version checks and inactive-stage
+separation. Never infer consumer deployment from a public Practice tag.
+
 ## Check installed drift without another rebuild
 
 Use `make update-runtime-check` in the existing authorized development

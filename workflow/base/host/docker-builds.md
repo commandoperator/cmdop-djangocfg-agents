@@ -134,6 +134,18 @@ its stage table.
   Missing public source still refuses; no blanket chmod and no dropped
   installed-dependency verification.
   (2026-12-08: a production deploy rolled back twice on an entrypoint built with umask 077.)
+- **Local-only Docker FROM with --pull.** An owned development
+  application based on a local-only tag must not ask Docker to pull
+  that tag from an unrelated registry. The shared
+  `framework-images.py` has a reviewed per-service
+  `local_base_images` mapping requiring immutable image ID,
+  exact Dockerfile, current clean source/lock and independently
+  verified successful base pull/build receipts. Only the exact
+  qualified service omits --pull, and it still uses --no-cache.
+  All registry-resolvable services retain --no-cache --pull.
+  Never trust an unqualified local tag or skip frozen dependency
+  and installed-version checks. See
+  [development runtime](../upstream/development-runtime.md#qualifying-a-genuinely-local-only-docker-from-opt-in).
 - `docker compose` fails with `stat .: permission denied` when the current
   directory is not readable by the user running it: change into the project
   directory as that user first.

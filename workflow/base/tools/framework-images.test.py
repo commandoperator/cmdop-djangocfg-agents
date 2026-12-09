@@ -281,6 +281,264 @@ class RuntimeTests(unittest.TestCase):
                                  project_root=root)
             self.assertEqual(self.calls, [])
 
+    def local_base_fixture(self, root):
+        """Separate owner-built Git base and two real Dockerfiles, no Docker calls."""
+        import hashlib
+
+        root = Path(root)
+        config = self.source_fixture(root)
+        for name in ("api", "site"):
+            directory = root / name
+            directory.mkdir()
+            (directory / "app.py").write_text("value = 1\n")
+            config["services"][name]["build"]["context"] = str(directory)
+        (root / "api/Dockerfile").write_text("FROM python:3.12-slim\nCOPY app.py /app/\n")
+        site_file = root / "site/Dockerfile"
+        site_file.write_text("FROM crm-toolbox:dev\nCOPY app.py /app/\n")
+        subprocess.run(["git", "add", "api", "site"], cwd=root, check=True)
+        base = root / "base-owner"
+        base.mkdir()
+        (base / "uv.lock").write_text("LOCKED_TOOLBOX=1\n")
+        (base / "Dockerfile").write_text("FROM python:3.12-slim\n")
+        subprocess.run(["git", "init", "-q", str(base)], check=True)
+        subprocess.run(["git", "add", "uv.lock", "Dockerfile"], cwd=base, check=True)
+        subprocess.run(["git", "-c", "user.email=test@example.test", "-c", "user.name=Fixture",
+                        "commit", "-qm", "pinned local base"], cwd=base, check=True)
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=base, text=True).strip()
+        digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+        image_id = "sha256:" + "9" * 64
+        # An independently verified host-window base-image build receipt is
+        # required, not merely a self-reported local tag classification.
+        build_receipt = root / "base-build-receipt.json"
+        build_receipt.write_text(json.dumps({
+            "result": "OK", "phases": [{
+                "name": "build", "rc": 0,
+                "cmd": "docker build --no-cache --pull -t crm-toolbox:dev .",
+            }],
+        }, sort_keys=True))
+        receipt = {
+            "build_receipt": str(build_receipt),
+            "build_receipt_sha256": digest(build_receipt),
+            "result": "QUALIFIED_LOCAL_ONLY",
+            "reference": "crm-toolbox:dev",
+            "image_id": image_id,
+            "source_root": str(base),
+            "source_commit": revision,
+            "lock_file": "uv.lock",
+            "lock_sha256": digest(base / "uv.lock"),
+            "base_dockerfile": "Dockerfile",
+            "base_dockerfile_sha256": digest(base / "Dockerfile"),
+            "registry_pull_qualified": True,
+        }
+        receipt_path = root / "qualified-base.json"
+        receipt_path.write_text(json.dumps(receipt, sort_keys=True))
+        self.mapping["local_base_images"] = [{
+            "service": "site", "ref": "crm-toolbox:dev", "image_id": image_id,
+            "dockerfile_sha256": digest(site_file),
+            "receipt": "qualified-base.json",
+            "receipt_sha256": digest(receipt_path),
+        }]
+        return root, config, base, site_file, receipt_path, image_id
+
+    def test_local_only_base_build_keeps_pull_for_registry_service(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, _, _, _, image_id = self.local_base_fixture(folder)
+            self.calls = []
+            f.execute_stages(self.mapping, lambda _: (config, self.running),
+                             self.python, self.npm, self.calls.append,
+                             project_root=root, inspect_image=lambda name: image_id)
+            builds = [c[len(self.mapping["compose"]):] for c in self.calls
+                      if c[len(self.mapping["compose"])] == "build"]
+            self.assertEqual(builds, [
+                ["build", "--no-cache", "--pull", "api"],
+                ["build", "--no-cache", "site"],
+            ])
+            self.assertTrue(any("run" in c for c in self.calls))
+            self.assertTrue(any("exec" in c for c in self.calls))
+
+    def test_local_only_must_qualify_before_any_build_or_stop(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, base, _, receipt, image_id = self.local_base_fixture(folder)
+            for change in ("missing", "changed", "bad_receipt_hash", "source_drift", "lock_drift"):
+                with self.subTest(change=change):
+                    original = receipt.read_bytes()
+                    if change == "missing":
+                        inspector = lambda name: None
+                    elif change == "changed":
+                        inspector = lambda name: "sha256:" + "8" * 64
+                    elif change == "bad_receipt_hash":
+                        receipt.write_bytes(original + b" ")
+                        inspector = lambda name: image_id
+                    elif change == "source_drift":
+                        (base / "Dockerfile").write_text("FROM alpine:3.20\n")
+                        inspector = lambda name: image_id
+                    else:
+                        (base / "uv.lock").write_text("STALE_LOCK=1\n")
+                        inspector = lambda name: image_id
+                    self.calls = []
+                    with self.assertRaises(ValueError):
+                        f.execute_stages(self.mapping, lambda _: (config, self.running),
+                                         self.python, self.npm, self.calls.append,
+                                         preflight=True, project_root=root,
+                                         inspect_image=inspector)
+                    self.assertEqual(self.calls, [])
+                    (base / "Dockerfile").write_text("FROM python:3.12-slim\n")
+                    (base / "uv.lock").write_text("LOCKED_TOOLBOX=1\n")
+                    receipt.write_bytes(original)
+
+    def test_unapproved_or_mixed_registry_base_never_drops_pull(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, _, site_file, receipt, image_id = self.local_base_fixture(folder)
+            for invalid in ("FROM docker.io/library/python:3.12\n",
+                            "FROM node:22 AS builder\nFROM crm-toolbox:dev\n",
+                            "ARG BASE=crm-toolbox:dev\nFROM $BASE\n",
+                            "FROM crm-toolbox:dev\nFROM docker.io/library/alpine:3.20\n"):
+                site_file.write_text(invalid)
+                self.mapping["local_base_images"][0]["dockerfile_sha256"] = __import__("hashlib").sha256(
+                    site_file.read_bytes()).hexdigest()
+                with self.subTest(invalid=invalid):
+                    self.calls=[]
+                    with self.assertRaises(ValueError):
+                        f.execute_stages(self.mapping, lambda _: (config, self.running),
+                                         self.python, self.npm, self.calls.append,
+                                         preflight=True, project_root=root,
+                                         inspect_image=lambda name: image_id)
+                    self.assertEqual(self.calls, [])
+
+    def test_local_base_receipt_must_prove_real_successful_registry_refresh(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, _, _, receipt, image_id = self.local_base_fixture(folder)
+            original = json.loads(receipt.read_text())
+            build_path = Path(original["build_receipt"])
+            for command, result, phase_rc in (
+                ("docker build --no-cache -t crm-toolbox:dev .", "OK", 0),
+                ("docker build --pull -t crm-toolbox:dev .", "OK", 0),
+                ("docker build --no-cache --pull -t other-base:dev .", "OK", 0),
+                ("docker build --no-cache --pull -t crm-toolbox:dev .", "FAILED", 0),
+                ("docker build --no-cache --pull -t crm-toolbox:dev .", "OK", 1),
+            ):
+                with self.subTest(command=command, result=result, rc=phase_rc):
+                    changed = {"result": result,
+                               "phases": [{"name": "build", "rc": phase_rc, "cmd": command}]}
+                    build_path.write_text(json.dumps(changed))
+                    from hashlib import sha256
+                    proof = dict(original, build_receipt_sha256=sha256(build_path.read_bytes()).hexdigest())
+                    receipt.write_text(json.dumps(proof))
+                    self.mapping["local_base_images"][0]["receipt_sha256"] = sha256(
+                        receipt.read_bytes()).hexdigest()
+                    self.calls = []
+                    with self.assertRaises(ValueError):
+                        f.execute_stages(self.mapping, lambda _: (config, self.running),
+                                         self.python, self.npm, self.calls.append,
+                                         preflight=True, project_root=root,
+                                         inspect_image=lambda name: image_id)
+                    self.assertEqual(self.calls, [])
+
+    def test_local_base_image_id_changed_after_registry_build_refuses_before_stop(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, _, _, _, image_id = self.local_base_fixture(folder)
+            calls = []
+            inspected = [0]
+
+            def probe(name):
+                inspected[0] += 1
+                return image_id if inspected[0] <= 2 else "sha256:" + "7" * 64
+
+            with self.assertRaisesRegex(ValueError, "image.*changed"):
+                f.execute_stages(self.mapping, lambda _: (config, self.running),
+                                 self.python, self.npm, calls.append,
+                                 project_root=root, inspect_image=probe)
+            self.assertTrue(any("build" in c for c in calls))
+            self.assertFalse(any("stop" in c or "up" in c for c in calls))
+
+    def test_local_base_symlinked_consumer_dockerfile_or_output_tag_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, _, site_file, receipt, image_id = self.local_base_fixture(folder)
+            target = root / "site/original"
+            site_file.rename(target)
+            site_file.symlink_to(target)
+            self.calls = []
+            with self.assertRaises(ValueError):
+                f.execute_stages(self.mapping, lambda _: (config, self.running),
+                                 self.python, self.npm, self.calls.append,
+                                 preflight=True, project_root=root,
+                                 inspect_image=lambda _: image_id)
+            self.assertEqual(self.calls, [])
+            site_file.unlink()
+            target.rename(site_file)
+            config["services"]["api"]["image"] = "crm-toolbox:dev"
+            with self.assertRaisesRegex(ValueError, "not an output image"):
+                f.execute_stages(self.mapping, lambda _: (config, self.running),
+                                 self.python, self.npm, self.calls.append,
+                                 preflight=True, project_root=root,
+                                 inspect_image=lambda _: image_id)
+
+    def test_local_base_refresh_failure_never_starts_partial_apps(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, _, _, _, image_id = self.local_base_fixture(folder)
+            calls = []
+            def fail_frozen_refresh(command):
+                calls.append(command)
+                if command[len(self.mapping["compose"])] == "run":
+                    raise subprocess.CalledProcessError(7, command)
+            with self.assertRaises(subprocess.CalledProcessError):
+                f.execute_stages(self.mapping, lambda _: (config, self.running),
+                                 self.python, self.npm, fail_frozen_refresh,
+                                 project_root=root, inspect_image=lambda _: image_id)
+            names = [c[len(self.mapping["compose"])] for c in calls]
+            self.assertEqual(names[:4], ["build", "build", "stop", "run"])
+            self.assertNotIn("up", names)
+            self.assertNotIn("exec", names)
+
+    def test_local_base_installed_version_drift_still_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, _, _, _, image_id = self.local_base_fixture(folder)
+            calls = []
+            def fail_installed_check(command):
+                calls.append(command)
+                if command[len(self.mapping["compose"])] == "exec":
+                    raise subprocess.CalledProcessError(1, command)
+            with self.assertRaises(subprocess.CalledProcessError):
+                f.execute_stages(self.mapping, lambda _: (config, self.running),
+                                 self.python, self.npm, fail_installed_check,
+                                 project_root=root, inspect_image=lambda _: image_id)
+            names = [c[len(self.mapping["compose"])] for c in calls]
+            self.assertIn("run", names)
+            self.assertIn("up", names)
+            self.assertIn("exec", names)
+
+    def test_local_base_receipt_cannot_qualify_registry_name_or_scratch_without_approval(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, _, site_file, receipt, image_id = self.local_base_fixture(folder)
+            self.mapping["local_base_images"][0]["ref"] = "docker.io/library/python:3.12"
+            with self.assertRaises(ValueError):
+                f.execute_stages(self.mapping, lambda _: (config, self.running),
+                                 self.python, self.npm, self.calls.append,
+                                 preflight=True, project_root=root,
+                                 inspect_image=lambda _: image_id)
+            self.mapping["local_base_images"][0]["ref"] = "crm-toolbox:dev"
+            site_file.write_text("FROM scratch\nCOPY app.py /app/\n")
+            self.mapping["local_base_images"][0]["dockerfile_sha256"] = __import__("hashlib").sha256(site_file.read_bytes()).hexdigest()
+            with self.assertRaises(ValueError):
+                f.execute_stages(self.mapping, lambda _: (config, self.running),
+                                 self.python, self.npm, self.calls.append,
+                                 preflight=True, project_root=root,
+                                 inspect_image=lambda _: image_id)
+
+    def test_unqualified_service_stays_pull_and_strict_install_verification(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, _, _, _, image_id = self.local_base_fixture(folder)
+            del self.mapping["local_base_images"]
+            self.calls = []
+            f.execute_stages(self.mapping, lambda _: (config, self.running),
+                             self.python, self.npm, self.calls.append,
+                             project_root=root, inspect_image=lambda name: image_id)
+            builds = [c[len(self.mapping["compose"]):] for c in self.calls
+                      if c[len(self.mapping["compose"])] == "build"]
+            self.assertEqual(builds, [["build", "--no-cache", "--pull", "api", "site"]])
+            self.assertTrue(any(c[len(self.mapping["compose"])] == "run" for c in self.calls))
+            self.assertTrue(any(c[len(self.mapping["compose"])] == "exec" for c in self.calls))
+
     def test_preflight_has_no_mutations(self):
         self.execute(preflight=True);self.assertEqual(self.calls,[])
 

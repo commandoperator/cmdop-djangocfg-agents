@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import stat
 import subprocess
 import sys
@@ -323,6 +324,202 @@ def source_modes_preflight(root, mapping, config):
             "skipped_private_absent": skipped_private_absent}
 
 
+def qualified_local_builds(root, mapping, config, inspect_image):
+    """Only EXACT owner-qualified local FROM images may omit --pull.
+
+    The proof is an immutable receipt and a current clean Git owner
+    source/lock/Dockerfile, not Docker's mutable local image tag alone.
+    This is opt-in. It never assumes an unqualified Docker Hub tag is
+    local-only and it never probes registries to guess availability.
+    """
+    selections = mapping.get("local_base_images", [])
+    require(isinstance(selections, list) and len(selections) <= 32,
+            "invalid local-only base qualification list")
+    if not selections:
+        return []
+    require(root is not None and callable(inspect_image),
+            "local-only bases require owned project root and Docker image identity probe")
+    root = Path(root).resolve()
+    require(root.is_dir(), "local-only base project root unavailable")
+    require(isinstance(config.get("services"), dict), "local-only base Compose inventory missing")
+    selected, refs = set(), []
+    outputs = {config["services"][service].get("image") for service in mapping["build"]}
+    for entry in selections:
+        require(isinstance(entry, dict) and set(entry) == {
+            "service", "ref", "image_id", "dockerfile_sha256", "receipt", "receipt_sha256"
+        }, "local-only base requires exact service/ref/image/Dockerfile/receipt qualification")
+        service, ref, ident = entry["service"], entry["ref"], entry["image_id"]
+        require(isinstance(service, str) and service in mapping["build"] and service not in selected,
+                "local-only base must belong to one explicitly selected build service")
+        selected.add(service)
+        require(isinstance(ref, str) and re.fullmatch(r"[a-z0-9][a-z0-9._-]*:[a-z0-9][a-z0-9._-]*", ref)
+                and ref not in outputs, "local-only base reference must be exact and not an output image")
+        require(isinstance(ident, str) and IMAGE_ID.fullmatch(ident),
+                "local-only base immutable image ID required")
+
+        service_build = config["services"][service].get("build")
+        require(isinstance(service_build, dict), "local-only base service needs explicit Dockerfile build mapping")
+        context = service_build.get("context")
+        dockerfile_rel = service_build.get("dockerfile", "Dockerfile")
+        require(isinstance(context, str) and context and "://" not in context
+                and isinstance(dockerfile_rel, str), "local-only Dockerfile context invalid")
+        directory = (root / context).resolve()
+        require(directory.is_relative_to(root) and directory.is_dir(),
+                "local-only base build context not owned by project")
+        require(dockerfile_rel and not Path(dockerfile_rel).is_absolute() and
+                ".." not in Path(dockerfile_rel).parts, "local-only Dockerfile path is not scoped")
+        raw_dockerfile = directory / dockerfile_rel
+        dockerfile = raw_dockerfile.resolve()
+        require(not raw_dockerfile.is_symlink() and
+                dockerfile.is_relative_to(directory) and dockerfile.is_file(),
+                "local-only Dockerfile missing, symlinked or outside context")
+
+        def digest(path, *, limit=262144):
+            data = path.read_bytes()
+            require(len(data) <= limit, "local-only receipt/Dockerfile/lock exceeds review limit")
+            return hashlib.sha256(data).hexdigest()
+
+        dockerfile_hash = entry["dockerfile_sha256"]
+        require(isinstance(dockerfile_hash, str) and re.fullmatch(r"[0-9a-f]{64}", dockerfile_hash)
+                and digest(dockerfile) == dockerfile_hash,
+                "local-only consuming Dockerfile SHA256 differs from reviewed version")
+
+        # BuildKit can avoid pulling a local base only if EVERY external
+        # FROM in this service is precisely this qualified image. In a
+        # multistage Dockerfile a second registry image requires --pull,
+        # so refuse the exemption rather than silently skipping a check.
+        external, stages = [], set()
+        try:
+            lines = dockerfile.read_text(encoding="utf-8").splitlines()
+        except UnicodeError as exc:
+            raise ValueError("local-only Dockerfile encoding invalid") from exc
+        for line in lines:
+            value = line.strip()
+            if not value or value.startswith("#"):
+                continue
+            if not re.match(r"(?i)^FROM\s+", value):
+                continue
+            parts = value.split()
+            require(len(parts) in (2, 4) and
+                    (len(parts) == 2 or parts[2].upper() == "AS")
+                    and all("$" not in part and "\\" not in part for part in parts),
+                    "local-only Dockerfile FROM is dynamic or unsupported")
+            name = parts[1]
+            if name != "scratch" and name not in stages:
+                external.append(name)
+            if len(parts) == 4:
+                require(re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*", parts[3]),
+                        "local-only Dockerfile stage alias invalid")
+                stages.add(parts[3])
+        require(external and set(external) == {ref},
+                "local-only Dockerfile has an unqualified external or registry FROM")
+
+        receipt_name, receipt_hash = entry["receipt"], entry["receipt_sha256"]
+        require(isinstance(receipt_name, str) and receipt_name and not Path(receipt_name).is_absolute()
+                and ".." not in Path(receipt_name).parts and
+                isinstance(receipt_hash, str) and re.fullmatch(r"[0-9a-f]{64}", receipt_hash),
+                "local-only receipt must be an exact project-relative path and SHA256")
+        raw_receipt = root / receipt_name
+        receipt_path = raw_receipt.resolve()
+        require(not raw_receipt.is_symlink() and
+                receipt_path.is_relative_to(root) and receipt_path.is_file(),
+                "local-only qualification receipt missing, symlinked or outside project")
+        raw_proof = receipt_path.read_bytes()
+        require(len(raw_proof) <= 65536 and
+                hashlib.sha256(raw_proof).hexdigest() == receipt_hash,
+                "local-only qualification receipt SHA256 changed")
+        try:
+            proof = json.loads(raw_proof.decode("utf-8"))
+        except (UnicodeError, ValueError) as exc:
+            raise ValueError("local-only qualification receipt invalid") from exc
+        require(isinstance(proof, dict) and
+                proof.get("result") == "QUALIFIED_LOCAL_ONLY" and
+                proof.get("registry_pull_qualified") is True and
+                proof.get("reference") == ref and proof.get("image_id") == ident,
+                "local-only owner receipt is not a qualified local base")
+
+        build_receipt = proof.get("build_receipt")
+        build_digest = proof.get("build_receipt_sha256")
+        require(isinstance(build_receipt, str) and Path(build_receipt).is_absolute() and
+                isinstance(build_digest, str) and re.fullmatch(r"[0-9a-f]{64}", build_digest),
+                "local-only base independent pull/build receipt and SHA256 required")
+        build_path = Path(build_receipt)
+        require(not build_path.is_symlink() and build_path.is_file(),
+                "local-only base independent build receipt missing or symlinked")
+        build_bytes = build_path.read_bytes()
+        require(len(build_bytes) <= 65536 and hashlib.sha256(build_bytes).hexdigest() == build_digest,
+                "local-only independent build receipt SHA256 changed")
+        try:
+            built = json.loads(build_bytes.decode("utf-8"))
+        except (ValueError, UnicodeError) as exc:
+            raise ValueError("local-only independent build receipt invalid") from exc
+        require(isinstance(built, dict) and built.get("result") == "OK"
+                and isinstance(built.get("phases"), list),
+                "local-only base build receipt was not successful")
+        pulled = False
+        for phase in built["phases"]:
+            if not isinstance(phase, dict) or phase.get("rc") != 0:
+                continue
+            command = phase.get("cmd")
+            if not isinstance(command, str) or len(command) > 8192:
+                continue
+            try:
+                args = shlex.split(command)
+            except ValueError:
+                continue
+            # The owner must provide a positive independent base build
+            # receipt using --pull --no-cache and the exact tagged ref.
+            # A free-form note saying "pull qualified" is not proof.
+            if (args[:2] == ["docker", "build"] or
+                args[:3] == ["docker", "buildx", "build"]) and (
+                    "--pull" in args and "--no-cache" in args and
+                    any(args[i:i+2] == ["-t", ref] or args[i:i+2] == ["--tag", ref]
+                        for i in range(len(args)-1))):
+                pulled = True
+        require(pulled, "local-only base build receipt lacks a successful exact --pull --no-cache build")
+
+        source_root = proof.get("source_root")
+        require(isinstance(source_root, str) and Path(source_root).is_absolute(),
+                "local-only base source checkout must be explicit")
+        owner = Path(source_root).resolve()
+        require(owner.is_dir() and owner == Path(source_root),
+                "local-only base source checkout unavailable or replaced")
+        for field, hash_field in (("lock_file", "lock_sha256"),
+                                  ("base_dockerfile", "base_dockerfile_sha256")):
+            name, want = proof.get(field), proof.get(hash_field)
+            require(isinstance(name, str) and name and not Path(name).is_absolute()
+                    and ".." not in Path(name).parts and isinstance(want, str)
+                    and re.fullmatch(r"[0-9a-f]{64}", want),
+                    "local-only base source/lock proof malformed")
+            raw_file = owner / name
+            filename = raw_file.resolve()
+            require(not raw_file.is_symlink() and
+                    filename.is_relative_to(owner) and filename.is_file()
+                    and digest(filename) == want,
+                    "local-only base source/lock drifted from qualification receipt")
+        expected_commit = proof.get("source_commit")
+        require(isinstance(expected_commit, str) and re.fullmatch(r"[0-9a-f]{40,64}", expected_commit),
+                "local-only base Git source revision missing")
+        try:
+            current = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=owner, text=True,
+                stderr=subprocess.DEVNULL, timeout=10).strip()
+            status = subprocess.check_output(
+                ["git", "status", "--porcelain", "--untracked-files=normal"], cwd=owner,
+                text=True, stderr=subprocess.DEVNULL, timeout=10)
+            toplevel = subprocess.check_output(
+                ["git", "rev-parse", "--show-toplevel"], cwd=owner, text=True,
+                stderr=subprocess.DEVNULL, timeout=10).strip()
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError("local-only base Git source not verifiable") from exc
+        require(current == expected_commit and not status and Path(toplevel).resolve() == owner,
+                "local-only base source revision or tracked files drifted")
+        actual = inspect_image(ref)
+        require(actual == ident, "local-only base image missing or immutable ID changed")
+        refs.append((service, ref, ident))
+    return refs
+
+
 def dependency_mounts(service):
     return {v["source"]: not v.get("read_only", False)
             for v in service.get("volumes", []) if v.get("type") == "volume" and v.get("source")
@@ -330,7 +527,7 @@ def dependency_mounts(service):
 
 
 def validate(mapping, config, running, python, npm, *, require_coverage=True):
-    require({"compose", "build", "restart", "refresh", "verify"} <= set(mapping) <= {"compose", "build", "restart", "refresh", "verify", "image_only", "private_source_paths"}, "unexpected runtime mapping fields")
+    require({"compose", "build", "restart", "refresh", "verify"} <= set(mapping) <= {"compose", "build", "restart", "refresh", "verify", "image_only", "private_source_paths", "local_base_images"}, "unexpected runtime mapping fields")
     compose = strings(mapping["compose"], "compose argv")
     require(compose[:2] == ["docker", "compose"], "compose must start with docker compose")
     # Only project/file/profile selection options, not a subcommand or remote context.
@@ -522,6 +719,7 @@ def execute(mapping, config, running, python, npm, run, *, preflight=False,
     compose = validate(mapping, config, running, python, npm, require_coverage=require_coverage)
     if project_root is not None:
         source_modes_preflight(project_root, mapping, config)
+    local = qualified_local_builds(project_root, mapping, config, inspect_image)
     if preflight:
         print("framework: explicit development Compose mapping verified")
         return
@@ -536,7 +734,20 @@ def execute(mapping, config, running, python, npm, run, *, preflight=False,
     # stopped stage and no refresh of its dependency mounts.
     if guard_mounts:
         guard_mounts(mapping, config, allow_selected=True)
-    run([*compose, "build", "--no-cache", "--pull", *mapping["build"]])
+    local_services = {service for service, _, _ in local}
+    registry_services = [service for service in mapping["build"] if service not in local_services]
+    if registry_services:
+        run([*compose, "build", "--no-cache", "--pull", *registry_services])
+    for service in mapping["build"]:
+        if service in local_services:
+            # Registry builds run first; verify their results did not
+            # replace the qualified local base before omitting --pull.
+            qualified_local_builds(project_root, mapping, config, inspect_image)
+            run([*compose, "build", "--no-cache", service])
+    if local:
+        # A mutable local tag is NOT a proof of what was actually used.
+        # Refuse to restart apps if anything changed during this build.
+        qualified_local_builds(project_root, mapping, config, inspect_image)
     image_ids = {}
     for service in sorted(inactive):
         ident = inspect_image(config["services"][service]["image"])
@@ -600,7 +811,8 @@ def stage_mappings(document):
 
 
 def prepare_stages(document, load, python, npm, *, preflight=False,
-                   locked_python=None, guard_mounts=None, project_root=None):
+                   locked_python=None, guard_mounts=None, project_root=None,
+                   inspect_image=None):
     stages = stage_mappings(document)
     prepared = []
     projects = set()
@@ -612,6 +824,7 @@ def prepare_stages(document, load, python, npm, *, preflight=False,
         validate(mapping, config, running, python, npm, require_coverage=False)
         if project_root is not None:
             source_modes_preflight(project_root, mapping, config)
+        qualified_local_builds(project_root, mapping, config, inspect_image)
         if guard_mounts:
             guard_mounts(mapping, config, allow_selected=True)
         if not preflight:
@@ -638,7 +851,7 @@ def execute_stages(document, load, python, npm, run, *, preflight=False,
                    guard_mounts=None, project_root=None):
     prepared = prepare_stages(document, load, python, npm, preflight=preflight,
                               locked_python=locked_python, guard_mounts=guard_mounts,
-                              project_root=project_root)
+                              project_root=project_root, inspect_image=inspect_image)
     # All stage contracts are checked before the first build or stop.
     # Inactive-only verification first; a broken baked image must not
     # unnecessarily interrupt the active Story stage.
