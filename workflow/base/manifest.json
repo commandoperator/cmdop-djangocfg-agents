@@ -1,6 +1,6 @@
 {
-  "version": "3.6.34",
-  "django_cfg": "2.4.201",
+  "version": "3.6.35",
+  "django_cfg": "2.4.202",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -99,7 +99,8 @@
     "pypi-v2.4.198",
     "pypi-v2.4.199",
     "pypi-v2.4.200",
-    "pypi-v2.4.201"
+    "pypi-v2.4.201",
+    "pypi-v2.4.202"
   ],
   "files": {
     "base/README.md": "e748e812e072e2f683e7bc49bdf2a101d99989423abe2a2b5b06678f265a3075",
@@ -245,7 +246,7 @@
     "base/upstream/practice-repository.md": "400e78e19c436c930e3622885c9dcf376e01013d85aa9ee40ae6b8db63946ca2",
     "base/upstream/public-repositories.md": "afff42e1ecfbdb2d159f8142c2d8cc8aad2d0f5626b5fd9fbd1187d791d157af",
     "base/upstream/publishing-packages.md": "f10d54ca67fc671c4da58f3b62c50dcad0ba289a7efe46301c488724106e2253",
-    "base/upstream/security-and-dependencies.md": "17ff8003c65ed44726214102cb90800e44f290081592d61aba4bf0a2161ea645",
+    "base/upstream/security-and-dependencies.md": "dc6fcaa9d693fcfe5bce9ced38d9ac2b048e259a74023f2239b5b0e3504060f5",
     "base/upstream/work-returns-upstream.md": "f50012fb6eb2fc4cf9ad168a29e8229186166c94c0ba755e699906f6d298f366",
     "rules/django/djangocfg/README.md": "113f408a822c26d8150b591ed4b8183d95b35f211eff845a1ae1041b26d689d8",
     "rules/django/djangocfg/admin/README.md": "15443d40ce69b30c5f5f6a49c169d7c1a0fbec1bae8aa048b3fe6f5e318c6a24",

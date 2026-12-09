@@ -106,6 +106,12 @@ dependencies stays intact. When necessary, an exact first-party
 name/version exception to that policy requires the above qualified
 registry receipt and reviewed frozen graph, never a wildcard, disabling
 integrity, changing registry, or globally lowering age protection.
+A project that starts using another member of the synchronized `@djangocfg/*` family (layouts, analytics,
+realtime) takes it at the admitted core version through the updater, which writes the exact `name@version`
+exception for each new member from the same admission receipt; that is the same family, not a new dependency
+class. The updater refuses names outside the first-party families and never adds a scope or wildcard entry.
+(CRM, 2026-12-09: four members added at 2.1.709 this way; a one-day age wait never converges on a core released
+several times a day.)
 Source-only work may proceed before eligibility; no dependency activation
 or production admission follows from time alone.
 
