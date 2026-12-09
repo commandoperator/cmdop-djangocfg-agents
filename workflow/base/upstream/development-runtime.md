@@ -107,14 +107,28 @@ Git's index and file stat modes without opening file contents:
   The check repeats before the actual build, but is not a concurrent
   writer lock: the deployment owner must keep its normal stage claim.
 - **Private env files are never made public by this check.** Untracked
-  secrets are not inspected; tracked private .env or .env.* files can be
-  excepted only by their exact project-relative paths in the runtime
-  mapping, for example:
-  `private_source_paths: ["config/.env.private"]`. That is a reviewed
-  exception for the file's access mode, not permission to bake its
-  bytes into an image: ensure the Docker build context excludes it with
-  .dockerignore, and leave the file mode 0600. No other source path,
-  glob, or parent-directory exception is supported.
+  secrets are not read or accepted as private-source exceptions; their
+  Docker exclusion is the project owner's separate credential-gate and
+  .dockerignore contract. A tracked private .env or .env.* file may be
+  excepted only by its **exact** project-relative path in the runtime
+  mapping, for example `private_source_paths: ["config/.env.private"]`.
+  No glob, public source file, tracked-executable, or directory exception
+  is supported. A physically **present** exception still must be excluded
+  from Docker COPY by .dockerignore; leave that file mode 0600.
+- **Sparse deployment checkout:** an exact listed private .env file that
+  Git tracks as regular 100644 is permitted to be physically **absent**
+  only when the Git INDEX has the literal `S` skip-worktree bit
+  (visible with `git ls-files -v`). The preflight checks the
+  index flag **and physical absence**, without reading or materializing
+  its contents. If the file unexpectedly appears on disk while the
+  skip-worktree bit remains, the build **refuses**: a late generator
+  might otherwise copy a secret into the image. Missing ordinary
+  Python/JS source, private without the S bit, symlinks, inaccessible
+  parent directories and missing/untracked private entries still fail.
+  A context containing only intentionally absent private files is not
+  an admissible application build input. A reviewed sparse exclusion
+  can therefore keep a private file safely out of a context without
+  writing fake empty files or broad chmod.
 - Fix a public source checkout or generation command to use umask 022
   and restore only the intended file/parent mode. Do not run recursive
   chmod over secrets or accept a root-only smoke as installed-runtime

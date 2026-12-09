@@ -198,7 +198,7 @@ def source_modes_preflight(root, mapping, config):
     for name in private:
         path = Path(name)
         require(not path.is_absolute() and ".." not in path.parts and
-                path.name.startswith(".env") and path.name != ".environment" and
+                (path.name == ".env" or path.name.startswith(".env.")) and
                 not any(part in ("", ".") for part in path.parts),
                 "invalid private source path; only exact tracked .env paths may be excepted")
         require(path.as_posix() not in private_paths,
@@ -214,8 +214,39 @@ def source_modes_preflight(root, mapping, config):
         raise ValueError("source-mode Git index cannot be verified") from exc
     require(len(inventory) <= 16_000_000 and inventory.endswith(b"\0"),
             "source-mode Git inventory missing or unbounded")
+    skip_worktree = None
+
+    def indexed_sparse_private(path):
+        """Real index S flag, not a filename glob or an absent working file."""
+        nonlocal skip_worktree
+        if skip_worktree is None:
+            try:
+                result = subprocess.run(
+                    ["git", "ls-files", "-v", "--cached", "-z"],
+                    cwd=root, capture_output=True, check=True, timeout=20,
+                ).stdout
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise ValueError("source-mode sparse Git index flags unavailable") from exc
+            require(len(result) <= 16_000_000 and result.endswith(b"\0"),
+                    "source-mode sparse Git index flag inventory incomplete")
+            skip_worktree = set()
+            inspected = set()
+            for row in result.split(b"\0"):
+                if not row:
+                    continue
+                require(len(row) >= 3 and row[1:2] == b" ",
+                        "source-mode sparse Git flags malformed")
+                name = row[2:].decode("utf-8", errors="surrogateescape")
+                require(name not in inspected, "source-mode sparse Git flags ambiguous")
+                inspected.add(name)
+                if row[:2] == b"S ":
+                    skip_worktree.add(name)
+        return path in skip_worktree
+
     seen = set()
     checked_per_context = {directory: 0 for directory in contexts}
+    public_per_context = {directory: 0 for directory in contexts}
+    skipped_private_absent = 0
     for record in inventory.split(b"\0"):
         if not record:
             continue
@@ -236,23 +267,10 @@ def source_modes_preflight(root, mapping, config):
         seen.add(relative)
         for directory in scope:
             checked_per_context[directory] += 1
-        try:
-            info = source.lstat()
-        except OSError as exc:
-            raise ValueError("source-mode tracked build file missing: " + relative) from exc
-        require(stat.S_ISREG(info.st_mode),
-                "source-mode tracked regular file changed type: " + relative)
-        if relative in private_paths:
-            continue
-        actual = stat.S_IMODE(info.st_mode)
-        expected = 0o5 if mode == b"100755" else 0o4
-        require(actual & expected == expected,
-                f"source-mode nonroot read/execute denied: {relative} "
-                f"Git {mode.decode()} checkout {actual:04o}")
-        for directory in scope:
             ancestor = source.parent
-            # The build-context root is not itself copied into an image.
-            # Only nested source directories retain modes under COPY.
+            # The build context root itself is not copied into an image,
+            # but nested directories retain their physical modes under COPY.
+            # This check also runs for intentionally absent private env files.
             while ancestor != directory and ancestor.is_relative_to(directory):
                 try:
                     permissions = ancestor.lstat().st_mode
@@ -263,14 +281,46 @@ def source_modes_preflight(root, mapping, config):
                         "source-mode nonroot directory traverse denied: " +
                         ancestor.relative_to(root).as_posix() +
                         f" checkout {stat.S_IMODE(permissions):04o}")
-                if ancestor == directory:
-                    break
                 ancestor = ancestor.parent
+
+        try:
+            info = source.lstat()
+        except FileNotFoundError as exc:
+            # A deliberately sparse checkout can keep a PRIVATE .env in
+            # Git's index (100644, S skip-worktree) while omitting it from
+            # the Docker context. Only that exact reviewed path is safe to
+            # miss. Never allow a missing public source or a guessed glob.
+            if (relative in private_paths and mode == b"100644"
+                    and indexed_sparse_private(relative)):
+                skipped_private_absent += 1
+                continue
+            raise ValueError("source-mode tracked build file missing: " + relative) from exc
+        except OSError as exc:
+            raise ValueError("source-mode tracked build file inaccessible: " + relative) from exc
+        require(stat.S_ISREG(info.st_mode),
+                "source-mode tracked regular file changed type: " + relative)
+        if relative in private_paths:
+            # A file intentionally omitted from a sparse Docker source
+            # checkout must STAY absent. If a generator puts it back while
+            # Git's S bit remains, COPY could unexpectedly include secrets.
+            require(not indexed_sparse_private(relative),
+                    "source-mode skipped private file unexpectedly present: " + relative)
+            continue
+        actual = stat.S_IMODE(info.st_mode)
+        expected = 0o5 if mode == b"100755" else 0o4
+        require(actual & expected == expected,
+                f"source-mode nonroot read/execute denied: {relative} "
+                f"Git {mode.decode()} checkout {actual:04o}")
+        for directory in scope:
+            public_per_context[directory] += 1
     require(private_paths <= seen, "private source path is not a tracked file inside the selected build contexts")
     require(all(count > 0 for count in checked_per_context.values()),
             "source-mode build context has no tracked regular files to verify")
+    require(all(count > 0 for count in public_per_context.values()),
+            "source-mode build context has no present public tracked regular files")
     return {"contexts": len(contexts), "tracked_regular_checked": len(seen),
-            "private_exact_exceptions": len(private_paths)}
+            "private_exact_exceptions": len(private_paths),
+            "skipped_private_absent": skipped_private_absent}
 
 
 def dependency_mounts(service):

@@ -126,8 +126,13 @@ its stage table.
   image's user. The shared `make update-runtime-preflight` now checks Git-tracked regular files in the
   selected Compose build contexts for physical mode drift before a cold Docker build: indexed 100644
   but checkout 0600, indexed 100755 but checkout 0644, or an untraversable nested directory all refuse.
-  An exact reviewed .env file is the only supported source-mode exception, and still must be kept out
-  of the Docker image; no blanket chmod and no dropped installed-dependency verification.
+  An exact reviewed .env file is the only supported source-mode exception and must stay out
+  of the image. In a registered sparse deploy checkout, an indexed 100644
+  private .env file can be physically absent only when the index carries
+  the exact skip-worktree S flag and the runtime mapping declares its full
+  path. Reappearing unexpectedly is a refusal, not a reason to COPY secrets.
+  Missing public source still refuses; no blanket chmod and no dropped
+  installed-dependency verification.
   (2026-12-08: a production deploy rolled back twice on an entrypoint built with umask 077.)
 - `docker compose` fails with `stat .: permission denied` when the current
   directory is not readable by the user running it: change into the project

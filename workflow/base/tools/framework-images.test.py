@@ -54,6 +54,116 @@ class RuntimeTests(unittest.TestCase):
             config["services"][svc]["build"]["context"] = str(root)
         return config
 
+    def sparse_private(self, root, *, tracked=True, flagged=True):
+        """Real skip-worktree index (S flag) and absent file, no secrets."""
+        root = Path(root)
+        config = self.source_fixture(root)
+        private = "src/.env.private"
+        if not tracked:
+            subprocess.run(["git", "rm", "--cached", "-q", private], cwd=root, check=True)
+        elif flagged:
+            subprocess.run(["git", "update-index", "--skip-worktree", private], cwd=root, check=True)
+        (root / private).unlink()
+        return config, private
+
+    def test_sparse_absent_exact_private_skip_worktree_is_safe(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config, private = self.sparse_private(root)
+            flag = subprocess.check_output(["git", "ls-files", "-v", "--", private], cwd=root, text=True)
+            self.assertEqual(flag[0], "S")
+            self.assertFalse((root / private).exists())
+            self.mapping["private_source_paths"] = [private]
+            result = f.source_modes_preflight(root, self.mapping, config)
+            self.assertEqual(result["private_exact_exceptions"], 1)
+            self.assertEqual(result["skipped_private_absent"], 1)
+            self.assertFalse((root / private).exists())
+            self.assertEqual(self.calls, [])
+
+    def test_missing_private_without_skipworktree_refuses(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config, private = self.sparse_private(root, flagged=False)
+            self.mapping["private_source_paths"] = [private]
+            with self.assertRaisesRegex(ValueError, "tracked build file missing"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_missing_public_is_not_excused_by_skipworktree(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = self.source_fixture(root)
+            name = "src/module.py"
+            subprocess.run(["git", "update-index", "--skip-worktree", name], cwd=root, check=True)
+            (root / name).unlink()
+            self.mapping["private_source_paths"] = ["src/.env.private"]
+            with self.assertRaisesRegex(ValueError, "tracked build file missing"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_sparse_private_unlisted_and_untracked_exceptions_refuse(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config, private = self.sparse_private(root)
+            with self.assertRaisesRegex(ValueError, "tracked build file missing"):
+                f.source_modes_preflight(root, self.mapping, config)
+            self.mapping["private_source_paths"] = [private, "src/.env.untracked"]
+            with self.assertRaisesRegex(ValueError, "private source path"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_skip_worktree_private_must_remain_absent_if_declared(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config, private = self.sparse_private(root)
+            self.mapping["private_source_paths"] = [private]
+            # Do not un-sparsify / materialize an actual secret in tests:
+            # this fixed fixture contains no real credentials.
+            (root / private).write_text("FIXTURE_NO_SECRET=1\\n")
+            os.chmod(root / private, 0o600)
+            with self.assertRaisesRegex(ValueError, "skipped private file unexpectedly present"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_missing_private_assume_unchanged_is_not_skip_worktree(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = self.source_fixture(root)
+            private = "src/.env.private"
+            subprocess.run(["git", "update-index", "--assume-unchanged", private],
+                           cwd=root, check=True)
+            (root / private).unlink()
+            flag = subprocess.check_output(["git", "ls-files", "-v", "--", private],
+                                           cwd=root, text=True)
+            self.assertNotEqual(flag[0], "S")
+            self.mapping["private_source_paths"] = [private]
+            with self.assertRaisesRegex(ValueError, "tracked build file missing"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_context_with_only_absent_sparse_private_is_not_green(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config, private = self.sparse_private(root)
+            # Declare the build context to be the nested empty directory,
+            # leaving only the sparse indexed env file in it.
+            for name in ("api", "site"):
+                config["services"][name]["build"]["context"] = str(root / "src")
+            for name in ("src/module.py", "src/entrypoint.sh"):
+                subprocess.run(["git", "rm", "-q", "--cached", name], cwd=root, check=True)
+                (root / name).unlink()
+            self.mapping["private_source_paths"] = [private]
+            with self.assertRaisesRegex(ValueError, "no present public tracked"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_sparse_private_symlink_substitution_or_inaccessible_parent_refuses(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config, private = self.sparse_private(root)
+            self.mapping["private_source_paths"] = [private]
+            (root / private).symlink_to("/etc/passwd")
+            with self.assertRaisesRegex(ValueError, "tracked regular file changed type"):
+                f.source_modes_preflight(root, self.mapping, config)
+            (root / private).unlink()
+            os.chmod(root / "src", 0o700)
+            with self.assertRaisesRegex(ValueError, "directory traverse denied"):
+                f.source_modes_preflight(root, self.mapping, config)
+
     def test_tracked_source_0600_vs_index_100644_refuses_prebuild(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
