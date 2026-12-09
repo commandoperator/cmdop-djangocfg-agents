@@ -134,6 +134,17 @@ its stage table.
   Missing public source still refuses; no blanket chmod and no dropped
   installed-dependency verification.
   (2026-12-08: a production deploy rolled back twice on an entrypoint built with umask 077.)
+- **Multiple owner-qualified Git build contexts.** A Compose build context
+  outside the coordinating checkout is not an implicit exception to
+  source mode checks. The optional per-service `build_source_roots`
+  contract requires the actual Git top-level, HEAD, index SHA256,
+  relative subdirectory context and tracked frozen-lock hash for
+  EVERY selected service. It reads each checkout's true physical
+  source permissions, refuses untracked or ignored Docker inputs and
+  hidden sparse/public files, and repeats the proof before build.
+  A non-Git stage parent and its unmanaged Dockerfile remain refused,
+  even if its nested Django source is Git-owned. See
+  [cross-root provenance](../upstream/development-runtime.md#cross-root-docker-build-context-provenance-opt-in).
 - **Local-only Docker FROM with --pull.** An owned development
   application based on a local-only tag must not ask Docker to pull
   that tag from an unrelated registry. The shared

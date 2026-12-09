@@ -54,6 +54,210 @@ class RuntimeTests(unittest.TestCase):
             config["services"][svc]["build"]["context"] = str(root)
         return config
 
+    def multiroot_fixture(self, parent):
+        """Real independent Git roots; coordination root owns neither context."""
+        import hashlib
+
+        parent = Path(parent)
+        root = parent / "coordinator"
+        root.mkdir()
+        config = self.source_fixture(root)
+        entries = []
+        owners = {}
+        for service, lock in (("api", "uv.lock"), ("site", "pnpm-lock.yaml")):
+            owner = parent / (service + "-source")
+            owner.mkdir()
+            (owner / "src").mkdir()
+            (owner / "src/app.py").write_text("answer = 42\n")
+            (owner / "src/Dockerfile").write_text("FROM python:3.12\nCOPY app.py /app/\n")
+            (owner / lock).write_text("PINNED_TEST_LOCK=1\n")
+            subprocess.run(["git", "init", "-q", str(owner)], check=True)
+            subprocess.run(["git", "add", "src/app.py", "src/Dockerfile", lock], cwd=owner, check=True)
+            subprocess.run(["git", "-c", "user.email=fixture@example.test", "-c",
+                            "user.name=Fixture", "commit", "-qm", "owned source"],
+                           cwd=owner, check=True)
+            def digest(data):
+                return hashlib.sha256(data).hexdigest()
+            index = subprocess.check_output(["git", "ls-files", "--stage", "--cached", "-z"],
+                                            cwd=owner)
+            revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=owner,
+                                               text=True).strip()
+            owners[service] = owner
+            config["services"][service]["build"]["context"] = str(owner / "src")
+            entries.append({
+                "service": service,
+                "git_root": str(owner),
+                "git_revision": revision,
+                "index_sha256": digest(index),
+                "context": "src",
+                "lock_file": lock,
+                "lock_sha256": digest((owner / lock).read_bytes()),
+            })
+        self.mapping["build_source_roots"] = entries
+        return root, config, owners
+
+    def test_crossroot_git_owned_contexts_before_build_are_accepted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, owners = self.multiroot_fixture(folder)
+            f.execute_stages(self.mapping, lambda _: (config, self.running),
+                             self.python, self.npm, self.calls.append,
+                             preflight=True, project_root=root)
+            self.assertEqual(self.calls, [])
+            counts = f.source_modes_preflight(root, self.mapping, config)
+            self.assertEqual(counts["contexts"], 2)
+            self.assertEqual(counts["tracked_regular_checked"], 4)
+            self.assertEqual(set(owners), {"api", "site"})
+            f.execute_stages(self.mapping, lambda _: (config, self.running),
+                             self.python, self.npm, self.calls.append, project_root=root)
+            self.assertTrue(any("build" in cmd for cmd in self.calls))
+            self.assertTrue(any("exec" in cmd for cmd in self.calls))
+
+    def test_crossroot_requires_exact_per_service_provenance(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, owners = self.multiroot_fixture(folder)
+            for mutation in (
+                lambda: self.mapping["build_source_roots"].pop(),
+                lambda: self.mapping["build_source_roots"][0].update(git_revision="a" * 40),
+                lambda: self.mapping["build_source_roots"][0].update(index_sha256="b" * 64),
+                lambda: self.mapping["build_source_roots"][0].update(lock_sha256="c" * 64),
+                lambda: self.mapping["build_source_roots"][0].update(context="../site-source/src"),
+                lambda: self.mapping["build_source_roots"][0].update(git_root=str(root)),
+            ):
+                saved = json.loads(json.dumps(self.mapping["build_source_roots"]))
+                mutation()
+                self.calls = []
+                with self.assertRaises(ValueError):
+                    f.execute_stages(self.mapping, lambda _: (config, self.running),
+                                     self.python, self.npm, self.calls.append,
+                                     preflight=True, project_root=root)
+                self.assertEqual(self.calls, [])
+                self.mapping["build_source_roots"] = saved
+
+    def test_crossroot_non_git_parent_wrong_context_and_symlink_are_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, owners = self.multiroot_fixture(folder)
+            self.calls = []
+            config["services"]["site"]["build"]["context"] = str(Path(folder))
+            with self.assertRaisesRegex(ValueError, "context"):
+                f.source_modes_preflight(root, self.mapping, config)
+            config["services"]["site"]["build"]["context"] = str(owners["site"] / "src")
+            self.mapping["build_source_roots"][1]["git_root"] = str(Path(folder))
+            with self.assertRaises(ValueError):
+                f.source_modes_preflight(root, self.mapping, config)
+            self.mapping["build_source_roots"][1]["git_root"] = str(owners["site"])
+            (owners["site"] / "src/app.py").unlink()
+            (owners["site"] / "src/app.py").symlink_to("/etc/passwd")
+            with self.assertRaises(ValueError):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_crossroot_dirty_tracked_and_untracked_context_are_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, owners = self.multiroot_fixture(folder)
+            (owners["site"] / "src/app.py").write_text("uncommitted change\n")
+            with self.assertRaises(ValueError):
+                f.source_modes_preflight(root, self.mapping, config)
+            (owners["site"] / "src/app.py").write_text("answer = 42\n")
+            (owners["site"] / "src/extra.py").write_text("untracked build source\n")
+            with self.assertRaisesRegex(ValueError, "untracked"):
+                f.source_modes_preflight(root, self.mapping, config)
+            (owners["site"] / "src/extra.py").unlink()
+            f.source_modes_preflight(root, self.mapping, config)
+
+    def test_crossroot_exact_sparse_private_absent_is_not_materialized(self):
+        from hashlib import sha256
+
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, owners = self.multiroot_fixture(folder)
+            owner = owners["api"]
+            private = owner / "src/.env.private"
+            private.write_text("SYNTHETIC_NO_REAL_KEY=1\n")
+            subprocess.run(["git", "add", "src/.env.private"], cwd=owner, check=True)
+            subprocess.run(["git", "-c", "user.email=fixture@example.test", "-c",
+                            "user.name=Fixture", "commit", "-qm", "tracked private env"],
+                           cwd=owner, check=True)
+            subprocess.run(["git", "update-index", "--skip-worktree", "src/.env.private"],
+                           cwd=owner, check=True)
+            private.unlink()
+            entry = self.mapping["build_source_roots"][0]
+            entry["private_source_paths"] = ["src/.env.private"]
+            entry["git_revision"] = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=owner, text=True).strip()
+            entry["index_sha256"] = sha256(subprocess.check_output(
+                ["git", "ls-files", "--stage", "--cached", "-z"], cwd=owner)).hexdigest()
+            result = f.source_modes_preflight(root, self.mapping, config)
+            self.assertEqual(result["skipped_private_absent"], 1)
+            self.assertFalse(private.exists())
+            # A materialized sparse private would be unreviewed Docker input.
+            private.write_text("SYNTHETIC_NO_REAL_KEY=1\n")
+            with self.assertRaises(ValueError):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_crossroot_symlinked_source_root_alias_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, owners = self.multiroot_fixture(folder)
+            alias = Path(folder) / "source-alias"
+            alias.symlink_to(owners["api"], target_is_directory=True)
+            self.mapping["build_source_roots"][0]["git_root"] = str(alias)
+            with self.assertRaisesRegex(ValueError, "canonical"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_crossroot_ignored_and_assume_unchanged_inputs_cannot_hide_drift(self):
+        from hashlib import sha256
+
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, owners = self.multiroot_fixture(folder)
+            owner = owners["site"]
+            (owner / ".gitignore").write_text("src/ignored-secret.env\n")
+            (owner / "src/ignored-secret.env").write_text("SYNTHETIC_NO_SECRET\n")
+            with self.assertRaisesRegex(ValueError, "untracked or ignored"):
+                f.source_modes_preflight(root, self.mapping, config)
+            (owner / "src/ignored-secret.env").unlink()
+            (owner / ".gitignore").unlink()
+            subprocess.run(["git", "update-index", "--assume-unchanged", "src/app.py"],
+                           cwd=owner, check=True)
+            (owner / "src/app.py").write_text("unsafely changed while assume unchanged\n")
+            with self.assertRaisesRegex(ValueError, "assume-unchanged"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_crossroot_context_cannot_be_entire_git_root_with_metadata(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, owners = self.multiroot_fixture(folder)
+            owner = owners["api"]
+            self.mapping["build_source_roots"][0]["context"] = "."
+            config["services"]["api"]["build"]["context"] = str(owner)
+            with self.assertRaisesRegex(ValueError, "Git-owned subdirectory"):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_crossroot_attested_git_index_change_and_absent_regular_source_refuse(self):
+        from hashlib import sha256
+
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, owners = self.multiroot_fixture(folder)
+            owner = owners["api"]
+            (owner / "src/new.py").write_text("new tracked source\n")
+            subprocess.run(["git", "add", "src/new.py"], cwd=owner, check=True)
+            with self.assertRaisesRegex(ValueError, "Git index differs"):
+                f.source_modes_preflight(root, self.mapping, config)
+            subprocess.run(["git", "reset", "-q", "HEAD", "src/new.py"], cwd=owner, check=True)
+            (owner / "src/new.py").unlink()
+            (owner / "src/app.py").unlink()
+            with self.assertRaises(ValueError):
+                f.source_modes_preflight(root, self.mapping, config)
+
+    def test_crossroot_nested_gitlink_inside_context_cannot_bypass_source_checks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, config, owners = self.multiroot_fixture(folder)
+            source = owners["api"]
+            (source / "src/thirdparty").mkdir()
+            (source / "src/thirdparty/hidden.py").write_text("not qualified\n")
+            subprocess.run(["git", "update-index", "--add", "--cacheinfo",
+                            "160000," + "a" * 40 + ",src/thirdparty"], cwd=source, check=True)
+            index = subprocess.check_output(["git", "ls-files", "--stage", "--cached", "-z"], cwd=source)
+            from hashlib import sha256
+            self.mapping["build_source_roots"][0]["index_sha256"] = sha256(index).hexdigest()
+            with self.assertRaises(ValueError):
+                f.source_modes_preflight(root, self.mapping, config)
+
     def sparse_private(self, root, *, tracked=True, flagged=True):
         """Real skip-worktree index (S flag) and absent file, no secrets."""
         root = Path(root)

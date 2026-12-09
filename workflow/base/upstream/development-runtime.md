@@ -157,6 +157,90 @@ SDK version or a floating latest, determines the expected version. Rebuilding th
 mask its dependencies. `FRAMEWORK_RUNTIME=none` is an explicit opt-out for a
 non-Docker project only and prints `SKIPPED`, not a container verification.
 
+## Cross-root Docker build context provenance (opt-in)
+
+The normal framework updater insists that each Compose build context is
+inside the **same Git-owned project checkout** as the runtime mapping.
+This is intentional: reading file modes from one Git index cannot
+validate Docker COPY from another checkout. Some owned developer stages
+hold a Django context in one detached Git worktree and a frontend
+context in an independent Git worktree. Those stages can now declare
+`build_source_roots` in their **existing per-stage** runtime map:
+
+```json
+{
+  "build_source_roots": [
+    {
+      "service": "django",
+      "git_root": "/srv/owned-django-checkout",
+      "git_revision": "<actual-40-character-Git-commit>",
+      "index_sha256": "<SHA256-of-git-ls-files---stage---cached--z>",
+      "context": "solution",
+      "lock_file": "solution/uv.lock",
+      "lock_sha256": "<actual-uv-lock-SHA256>",
+      "private_source_paths": []
+    },
+    {
+      "service": "frontend",
+      "git_root": "/srv/owned-frontend-checkout",
+      "git_revision": "<its-own-40-character-Git-commit>",
+      "index_sha256": "<its-own-Git-index-SHA256>",
+      "context": "frontend",
+      "lock_file": "frontend/pnpm-lock.yaml",
+      "lock_sha256": "<its-actual-frozen-lock-SHA256>",
+      "private_source_paths": []
+    }
+  ]
+}
+```
+
+Each selected Compose build service must have exactly one entry.
+Run the same exact build selection in every stage, including the
+same named containers and dependency volumes. These declarations
+are **proof requests**, not arbitrary path allowlists: before preflight
+or build the tool reads the actual Compose-resolved ABSOLUTE context,
+requires it to match the declared canonical, ordinary Git-root child
+directory, verifies the actual Git `rev-parse --show-toplevel`,
+HEAD, read-only `git ls-files --stage --cached -z` inventory hash,
+clean tracked worktree, and a recognized Git-tracked lock file with its
+exact current SHA256. Compute the index SHA with
+`git -C /srv/owned-checkout ls-files --stage --cached -z | sha256sum`
+at the current accepted source revision, not by hashing .git/index
+or by inferring it from the directory name.
+
+The tool also verifies actual physical indexed source read/execute
+permissions **under each independent Git root**, nested directory
+traversal, and exact per-root sparse private `.env` exceptions.
+An actual Gitlink inside a Docker context, a context containing
+ignored or untracked files, hidden assume-unchanged public inputs,
+materialized skip-worktree secrets, symlinked paths, missing public
+source or a source with no present public tracked regular files
+remains a refusal. In this strict cross-root mode the Docker build
+context must be a **subdirectory** of its Git root: building the entire
+Git root could copy its .git metadata and cannot be qualified by
+the ordinary tracked-file inventory. Use an independently reviewed
+subdirectory with all source input tracked; the operator must
+separately enforce its .dockerignore/credential gate. The tool does
+not print or open private .env values. Changing either Git revision,
+index, frozen lock, context or file modes invalidates the proof and
+requires the project owner to requalify it.
+
+**Not supported:** a persistent stage parent that is NOT itself a
+Git root, even if it contains a reviewed Dockerfile or files from a
+nested source worktree. A path string, revision guessed from a
+different checkout, manually copied lock, signed-in user or
+successful old installed-version check is NOT evidence of all build
+inputs. Do not enable a blanket `outside_root_allowed` flag
+or create a second Stage 2 to bypass this guard. The product owner
+must bring the frontend context under a separately qualified Git
+root/subdirectory (or return a specifically designed and tested
+generated-context provenance contract for Practices review), while
+preserving the existing stage's identity and immutable rollback
+assets. Consumer frameworks and images still require the frozen
+update, named-volume refresh, nonroot read and version acceptance
+in their own granted stage. This guard does **not** automatically
+declare an old pinned 2.4.185 stage up to date with PyPI 2.4.204.
+
 ## Qualifying a genuinely local-only Docker FROM (opt-in)
 
 Most applications continue to use the mandatory

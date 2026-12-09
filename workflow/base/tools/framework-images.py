@@ -162,6 +162,166 @@ def names(values, label, *, nonempty=True):
     return values
 
 
+_LOCK_FILES = {"uv.lock", "pnpm-lock.yaml", "package-lock.json", "yarn.lock",
+               "poetry.lock", "Cargo.lock", "requirements.lock"}
+
+
+def _qualified_build_source_roots(project_root, mapping, config):
+    """Prove each external Compose build context from its OWN clean Git checkout.
+
+    This is an explicit multi-root contract, not a flag to bypass source
+    modes when a context happens to be outside the coordinating checkout.
+    Every selected service has an exact Git root/revision/index/lock/context.
+    """
+    selections = mapping.get("build_source_roots")
+    builds = names(mapping["build"], "build services")
+    require(isinstance(selections, list) and len(selections) == len(builds)
+            and 1 <= len(selections) <= 8, "each build service needs one explicit source Git owner")
+    require(not mapping.get("private_source_paths"),
+            "multi-root private env exceptions must be scoped to each verified Git source root")
+    require(isinstance(config, dict) and isinstance(config.get("services"), dict),
+            "multi-root Compose source inventory missing")
+    proved = {}
+    for entry in selections:
+        require(isinstance(entry, dict) and
+                set(entry) in ({"service", "git_root", "git_revision", "index_sha256",
+                                "context", "lock_file", "lock_sha256"},
+                               {"service", "git_root", "git_revision", "index_sha256",
+                                "context", "lock_file", "lock_sha256", "private_source_paths"}),
+                "multi-root source qualification requires exact service/Git/index/context/lock fields")
+        service = entry["service"]
+        require(isinstance(service, str) and service in builds and service not in proved,
+                "duplicate or undeclared multi-root build service")
+        name = entry["git_root"]
+        require(isinstance(name, str) and name.startswith("/") and len(name) < 4096
+                and "\\" not in name and "\x00" not in name,
+                "multi-root Git source owner requires a canonical absolute path")
+        raw_root = Path(name)
+        owner = raw_root.resolve()
+        require(owner.is_dir() and str(owner) == name and not raw_root.is_symlink(),
+                "multi-root Git source root is missing, symlinked or not canonical")
+        revision, index_hash = entry["git_revision"], entry["index_sha256"]
+        lock_hash = entry["lock_sha256"]
+        require(isinstance(revision, str) and re.fullmatch(r"[0-9a-f]{40,64}", revision)
+                and isinstance(index_hash, str) and re.fullmatch(r"[0-9a-f]{64}", index_hash)
+                and isinstance(lock_hash, str) and re.fullmatch(r"[0-9a-f]{64}", lock_hash),
+                "multi-root Git commit/index/lock SHA256 evidence missing")
+        context = entry["context"]
+        require(isinstance(context, str) and context
+                and not context.startswith("/") and "\\" not in context
+                and (context == "." or all(part not in ("", ".", "..")
+                                           for part in context.split("/"))),
+                "multi-root context must be an exact owner-relative directory")
+        raw_context = owner / context
+        directory = raw_context.resolve()
+        require(directory.is_relative_to(owner) and directory == raw_context
+                and directory.is_dir() and not raw_context.is_symlink(),
+                "multi-root context is not an owned ordinary directory")
+        # An entire Git worktree may contain .git metadata that is
+        # invisible to git ls-files --others but visible to Docker COPY.
+        # Only a reviewed subdirectory is a safe portable source context.
+        require(directory != owner,
+                "multi-root Docker context must be a Git-owned subdirectory, not the .git root")
+        build = config["services"].get(service, {}).get("build")
+        selected_context = build.get("context") if isinstance(build, dict) else build
+        require(isinstance(selected_context, str) and
+                selected_context.startswith("/") and
+                Path(selected_context).resolve() == directory and
+                str(Path(selected_context)) == str(directory),
+                "multi-root Compose build context differs from attested Git owner context")
+
+        def git(*args):
+            try:
+                return subprocess.check_output(["git", *args], cwd=owner, timeout=20,
+                                               stderr=subprocess.DEVNULL)
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise ValueError("multi-root Git source identity unavailable") from exc
+
+        top = git("rev-parse", "--show-toplevel").decode("utf-8").strip()
+        current = git("rev-parse", "HEAD").decode("ascii").strip()
+        require(Path(top).resolve() == owner and top == name and current == revision,
+                "multi-root Git root or immutable revision differs from declared owner")
+        inventory = git("ls-files", "--stage", "--cached", "-z")
+        require(0 < len(inventory) <= 16_000_000 and inventory.endswith(b"\x00")
+                and hashlib.sha256(inventory).hexdigest() == index_hash,
+                "multi-root Git index differs from declared source inventory")
+        require(not git("status", "--porcelain", "--untracked-files=no"),
+                "multi-root Git source has uncommitted tracked changes")
+
+        lock_name = entry["lock_file"]
+        require(isinstance(lock_name, str) and lock_name and not lock_name.startswith("/")
+                and "\\" not in lock_name and all(part not in ("", ".", "..")
+                                                   for part in lock_name.split("/"))
+                and Path(lock_name).name in _LOCK_FILES,
+                "multi-root lock must be an exact recognized relative lock file")
+        lock_path = owner / lock_name
+        require(not lock_path.is_symlink() and lock_path.is_file() and
+                lock_path.resolve().is_relative_to(owner) and lock_path.stat().st_size <= 2_000_000,
+                "multi-root lock file missing, symlinked or unbounded")
+        tracked = {}
+        for record in inventory.split(b"\x00"):
+            if not record:
+                continue
+            try:
+                flags, rel = record.split(b"\t", 1)
+                mode, blob, stage = flags.split(b" ")
+                path = rel.decode("utf-8", errors="surrogateescape")
+            except (ValueError, UnicodeError) as exc:
+                raise ValueError("multi-root Git index record malformed") from exc
+            require(stage == b"0", "multi-root Git source has an unresolved index")
+            tracked[path] = mode
+            if mode == b"160000" and (owner / path).is_relative_to(directory):
+                raise ValueError("multi-root context includes unqualified nested Git submodule: " + path)
+        require(tracked.get(lock_name) in (b"100644", b"100755"),
+                "multi-root lock is not an indexed ordinary Git file")
+        require(hashlib.sha256(lock_path.read_bytes()).hexdigest() == lock_hash,
+                "multi-root lock SHA256 differs from attested owner")
+        # Untracked source files in this context could be silently copied
+        # by Docker without any Git index/mode/lock provenance.
+        # Do NOT use --exclude-standard: Git-ignored .env/cache files
+        # may still be sent to Docker unless .dockerignore excludes
+        # them, and this preflight does not pretend to parse all
+        # Dockerignore pattern/negation semantics.
+        unknown = git("ls-files", "--others", "-z")
+        require(len(unknown) <= 16_000_000 and unknown.endswith(b"\x00") if unknown
+                else True, "multi-root untracked inventory is too large")
+        for path in unknown.split(b"\x00"):
+            if path:
+                rel = path.decode("utf-8", errors="surrogateescape")
+                require(not (owner / rel).is_relative_to(directory),
+                        "multi-root Docker context contains untracked or ignored source: " + rel)
+
+        # The Git index hash proves WHAT is indexed, but skip-worktree
+        # or assume-unchanged hides physical edits from normal git
+        # status. Except explicitly declared, physically absent
+        # sparse private env files, no such shortcut can qualify
+        # a public Docker input as the indexed source.
+        flags = git("ls-files", "-v", "--cached", "-z")
+        require(0 < len(flags) <= 16_000_000 and flags.endswith(b"\x00"),
+                "multi-root Git index visibility flags missing")
+        private_names = entry.get("private_source_paths", [])
+        require(isinstance(private_names, list), "multi-root private paths must be an exact list")
+        for row in flags.split(b"\x00"):
+            if not row:
+                continue
+            require(len(row) >= 3 and row[1:2] == b" ",
+                    "multi-root Git visibility flag record malformed")
+            relative = row[2:].decode("utf-8", errors="surrogateescape")
+            physical = owner / relative
+            if not physical.is_relative_to(directory):
+                continue
+            if row[:2] == b"S ":
+                require(relative in private_names and tracked.get(relative) == b"100644"
+                        and not physical.exists() and not physical.is_symlink(),
+                        "multi-root skipped public or materialized private source: " + relative)
+            else:
+                require(row[:1].isupper(), "multi-root source is hidden by assume-unchanged: " + relative)
+        proved[service] = (owner, directory, private_names)
+    require(set(proved) == set(builds),
+            "multi-root attestation does not cover all build services")
+    return proved
+
+
 def source_modes_preflight(root, mapping, config):
     """Verify actual tracked Docker source modes BEFORE a cold build.
 
@@ -178,6 +338,20 @@ def source_modes_preflight(root, mapping, config):
     """
     root = Path(root).resolve()
     require(root.is_dir(), "source-mode build root missing")
+    if "build_source_roots" in mapping:
+        owned = _qualified_build_source_roots(root, mapping, config)
+        results = []
+        for service in names(mapping["build"], "build services"):
+            owner, directory, private = owned[service]
+            isolated = {key: value for key, value in mapping.items()
+                        if key not in ("build_source_roots", "private_source_paths")}
+            isolated["build"] = [service]
+            isolated["private_source_paths"] = private
+            results.append(source_modes_preflight(owner, isolated, config))
+        return {"contexts": sum(result["contexts"] for result in results),
+                "tracked_regular_checked": sum(result["tracked_regular_checked"] for result in results),
+                "private_exact_exceptions": sum(result["private_exact_exceptions"] for result in results),
+                "skipped_private_absent": sum(result["skipped_private_absent"] for result in results)}
     require(isinstance(config, dict) and isinstance(config.get("services"), dict),
             "source-mode Compose service inventory unavailable")
     require(isinstance(mapping, dict), "source-mode runtime selection missing")
@@ -527,7 +701,7 @@ def dependency_mounts(service):
 
 
 def validate(mapping, config, running, python, npm, *, require_coverage=True):
-    require({"compose", "build", "restart", "refresh", "verify"} <= set(mapping) <= {"compose", "build", "restart", "refresh", "verify", "image_only", "private_source_paths", "local_base_images"}, "unexpected runtime mapping fields")
+    require({"compose", "build", "restart", "refresh", "verify"} <= set(mapping) <= {"compose", "build", "restart", "refresh", "verify", "image_only", "private_source_paths", "local_base_images", "build_source_roots"}, "unexpected runtime mapping fields")
     compose = strings(mapping["compose"], "compose argv")
     require(compose[:2] == ["docker", "compose"], "compose must start with docker compose")
     # Only project/file/profile selection options, not a subcommand or remote context.
