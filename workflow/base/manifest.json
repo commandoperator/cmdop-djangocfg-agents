@@ -1,5 +1,5 @@
 {
-  "version": "3.6.46",
+  "version": "3.6.47",
   "django_cfg": "2.4.204",
   "framework_releases": [
     "npm-v0.1.70",
@@ -179,7 +179,7 @@
     "base/host/build-host.md": "93c4b4c09db7de916dcabb085a95ac94da2b63e754afbbd29274c55e237a9b6d",
     "base/host/disk-and-docker.md": "fb71e9bf50c73f58d8d4f93ee3155790efb56964f8d6a391126edb0d67f6687b",
     "base/host/docker-builds.md": "7fb04bf1a45d977420c2ee464e28223cbc053290ab9368691851e17483c8710b",
-    "base/host/heavy-write-window.md": "fca630994cd3ba9ad5d341ef5ce84cb85fe55ce576ab9731093bae38dfb81d04",
+    "base/host/heavy-write-window.md": "553f4e9887bc1dcda3c856925a0dba685faf0ce82e5d2f98847bd7d7e8e3e872",
     "base/host/monitoring.md": "37f6eea0134830a431b073fa374f8219c1b5e8f2fc9f0fce6143e856f778ddf3",
     "base/host/previews.md": "8e25eea68485f2ea280b7ea54e3d885df6c98bab12eba58e5a68ecac179d4c2b",
     "base/integrations/notion-crm.md": "9abb829dd2cf638310697a7c012b88d3e292c051caceb2a81660794de793bfaa",
@@ -230,8 +230,8 @@
     "base/tools/generator-pins.json": "588f3b0198f3ec6e7ae7a5e59a7f731896f7295f31d727dc9ca9fadcfa58aee6",
     "base/tools/host-footprint.py": "394c5a51dcdb7279362758002a3a73f7ac9ba115d1cbe7e8d425c81eac0badc3",
     "base/tools/host-footprint.test.py": "98012c2def3b794631c910a9f958defb2d09eaae3cdce15476255d351b629213",
-    "base/tools/host-window.py": "a86f67abde29b3687f7dca62b62c6b2590387dea985a39e2b2904de6645d18a1",
-    "base/tools/host-window.test.py": "3fc6a0075dd71369fa0c29130b751e18f5e00c6b8f6ca0c1c68149039eef2d2f",
+    "base/tools/host-window.py": "bb379f1c3170cbb71a2099744804e246b1f4925bed3bf16b980c1193b48261cd",
+    "base/tools/host-window.test.py": "4b4c61f3dad43d8c837f8d545fab43b1b8336358d922be748069ab7ccb0e2d1a",
     "base/tools/keep-pull.py": "2f30ac6f89107d40b35b03fe3ef0ed19b4e0f09c2c3222ace5c2413ba65974b0",
     "base/tools/keep-pull.test.py": "d96b197eb9a92b35c9cc7f16dfbb8dc611746ce6d04a8ba79f812dd3626bb09d",
     "base/tools/lane-audit.py": "63fc2056675a821b63a6902431a283e94b8c8911b994e89034a8f62966ca35a4",

@@ -19,7 +19,7 @@ What it does for a project's own phases (it adds no build logic):
     is never interrupted). The priority project retries with flock -n as usual.
 
   host-window run --project <mailbox> [--next <mailbox>] --out <lab> --planned-bytes N [--heavy] \
-      [--rollback src=dst ...] --phase name=command [...] [--image ref ...]
+      [--rollback src=dst ...] --phase name=command [...] [--image ref ...] [--write-image ref ...]
   host-window retire LIST     # "ID TAG" lines: exact ID, tag still on it, one tag, no container; no force, no prune
   host-window plan-retire --prefix <repo prefix> --plans <open plan dir> [--toolchain list] [--write list]
                               # rule-6 proposal: KEEP (container, newest2, open-plan, toolchain) or RETIRE
@@ -86,7 +86,7 @@ def mark_waiting(project, on):
         os.unlink(path)
 
 
-EXIT_BUSY, EXIT_NO_GRANT, EXIT_FLOOR = 75, 76, 3
+EXIT_BUSY, EXIT_NO_GRANT, EXIT_FLOOR, EXIT_OUTPUT_IMAGE_BUSY = 75, 76, 3, 77
 
 
 def alive(pid):
@@ -367,10 +367,119 @@ def image_id(ref):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+_IMAGE_COMPONENT = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+_IMAGE_TAG = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$")
+_IMAGE_DIGEST = re.compile(r"^(?:sha256:|[a-z0-9./:_-]+@sha256:)[0-9a-f]{64}$")
+
+
+def normalize_write_image(ref):
+    """One canonical Docker mutable tag for host-wide file-lock identity.
+
+    docker.io/library/foo:tag and foo:tag name the same mutable ref.
+    A digest is immutable and cannot be a write claim. Reject ambiguous
+    paths, extra separators, Unicode and shell characters.
+    """
+    if not isinstance(ref, str) or len(ref) > 250 or not ref or ref != ref.strip():
+        raise ValueError("write-image must be one literal Docker image tag")
+    if ("@" in ref or "://" in ref or "\\" in ref or any(ord(c) < 33 or ord(c) > 126 for c in ref)):
+        raise ValueError("write-image cannot contain a digest, URL or shell characters")
+    segments = ref.split("/")
+    last = segments[-1]
+    if ":" in last:
+        repo, tag = last.rsplit(":", 1)
+    else:
+        repo, tag = last, "latest"
+    if not _IMAGE_COMPONENT.fullmatch(repo) or not _IMAGE_TAG.fullmatch(tag):
+        raise ValueError("write-image repository or tag is not a safe Docker name")
+    for i, segment in enumerate(segments[:-1]):
+        if i == 0 and ":" in segment:
+            host, port = segment.rsplit(":", 1)
+            if (not _IMAGE_COMPONENT.fullmatch(host) or not port.isascii() or not port.isdigit()
+                    or not 0 < int(port) <= 65535 or str(int(port)) != port):
+                raise ValueError("write-image registry host/port invalid")
+        elif not _IMAGE_COMPONENT.fullmatch(segment):
+            raise ValueError("write-image repository path invalid")
+    # Docker Hub's historical index hostname and its public registry
+    # spelling select the same mutable local Docker reference.
+    if segments[0] == "index.docker.io":
+        segments[0] = "docker.io"
+    if len(segments) == 1:
+        segments = ["docker.io", "library", repo]
+    elif segments[0] == "docker.io" and len(segments) == 2:
+        segments.insert(1, "library")
+    elif "." not in segments[0] and ":" not in segments[0] and segments[0] != "localhost":
+        segments.insert(0, "docker.io")
+    return "/".join([*segments[:-1], segments[-1].split(":")[0]]) + ":" + tag
+
+
+def image_write_claims(args):
+    """Explicit phase outputs; rollback SRC and DST are also mutable refs."""
+    refs = list(args.write_image)
+    for entry in args.rollback:
+        src, sep, dst = entry.partition("=")
+        if not sep or not dst or not src:
+            raise ValueError("rollback needs exact SRC=DST image refs")
+        if not _IMAGE_DIGEST.fullmatch(src):
+            refs.append(src)
+        refs.append(dst)
+    return sorted({normalize_write_image(ref) for ref in refs})
+
+
+class OutputImageBusy(Exception):
+    def __init__(self, image):
+        self.image = image
+        super().__init__(image)
+
+
+def acquire_image_write_locks(images):
+    """Nonblocking per-tag kernel locks; explicit stable host STATE namespace."""
+    if not images:
+        return []
+    folder = os.path.join(os.path.expanduser(CFG["state_dir"]), "image-writers")
+    os.makedirs(folder, mode=0o775, exist_ok=True)
+    require_dir = os.lstat(folder)
+    if not stat.S_ISDIR(require_dir.st_mode):
+        raise ValueError("shared image writer lock folder must be a real directory")
+    owned = []
+    try:
+        for image in images:
+            key = hashlib.sha256(image.encode("ascii")).hexdigest()
+            path = os.path.join(folder, key + ".lock")
+            handle = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o664)
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                os.close(handle)
+                raise OutputImageBusy(image) from exc
+            except BaseException:
+                os.close(handle)
+                raise
+            owned.append(handle)
+        return owned
+    except BaseException:
+        release_image_write_locks(owned)
+        raise
+
+
+def release_image_write_locks(handles):
+    # NEVER call LOCK_UN: all writers share the same open-file description.
+    # We explicitly pass these descriptors to the running phase. If an
+    # uncatchable SIGKILL takes out the host-window parent, the child still
+    # owns the flock until it finishes; unlocking here would defeat that
+    # protection even if a child is still writing.
+    for handle in reversed(handles):
+        os.close(handle)
+
+
 def cmd_run(a):
     global RESV, STATE
     STATE = os.path.dirname(os.path.abspath(a.lock))
     RESV = os.path.join(STATE, "reservations")
+    try:
+        write_images = image_write_claims(a)
+    except ValueError as exc:
+        print(f"host-window: {exc}", file=sys.stderr)
+        return 2
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
     # Phases inherit the caller's umask (a stage checkout may need group modes); only our own
@@ -396,6 +505,7 @@ def cmd_run(a):
     afd = os.open(a.admit or os.path.join(STATE, "admission.lock"), os.O_RDWR | os.O_CREAT, 0o664)
     fcntl.flock(afd, fcntl.LOCK_EX)
     fd = None
+    output_lock_fds = []
     try:
         if light:
             for i in range(1, LIGHT_SLOTS + 1):
@@ -435,6 +545,22 @@ def cmd_run(a):
                 fcntl.flock(fd, fcntl.LOCK_UN)
                 os.close(fd)
                 return EXIT_NO_GRANT
+        # An ordinary --image is read-only receipt metadata. Output
+        # ownership requires --write-image; rollback src/dst are claimed
+        # automatically as they can be retagged or inspected mid-write.
+        try:
+            output_lock_fds = acquire_image_write_locks(write_images)
+        except OutputImageBusy as exc:
+            owner = next((r.get("project") for r in reservations()
+                          if exc.image in r.get("write_images", ())), None)
+            print(json.dumps({"result": "OUTPUT_IMAGE_BUSY", "image": exc.image,
+                              "owner_project": owner, "project": a.project,
+                              "phase_started": False}))
+            if fd is not None:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+                os.close(fd)
+                fd = None
+            return EXIT_OUTPUT_IMAGE_BUSY
         res = reservations()
         free_now = avail(DOCKER_FS)
         others = sum(still_reserved(r, free_now) for r in res)
@@ -454,11 +580,14 @@ def cmd_run(a):
             print(f"host-window: /var headroom {head} B (free - floor - reserved {others}) < needed {need} B; wait",
                   file=sys.stderr)
             fcntl.flock(fd, fcntl.LOCK_UN)
+            release_image_write_locks(output_lock_fds)
+            output_lock_fds = []
             return EXIT_FLOOR
         resv_path = os.path.join(RESV, f"{a.project}-{os.getpid()}.json")
-        json.dump({"project": a.project, "pid": os.getpid(), "planned": a.planned_bytes,
-                   "class": "light" if light else "heavy", "start": utc(),
-                   "var_free_start": avail(DOCKER_FS)}, open(resv_path, "w"))
+        with open(resv_path, "w") as reservation_file:
+            json.dump({"project": a.project, "pid": os.getpid(), "planned": a.planned_bytes,
+                       "write_images": write_images, "class": "light" if light else "heavy",
+                       "start": utc(), "var_free_start": avail(DOCKER_FS)}, reservation_file)
     finally:
         fcntl.flock(afd, fcntl.LOCK_UN)
         os.close(afd)
@@ -471,10 +600,12 @@ def cmd_run(a):
         phases.append((name.strip(), cmd.strip()))
     rec = {"tool": "host-window", "label": a.label, "declared_bytes": declared, "class": "light" if light else "heavy", "reserved_by_others": others,
            "project": a.project, "grant": line, "out": out,
+           "write_images": write_images,
            "floor_var": a.floor, "planned_bytes": a.planned_bytes, "start": utc(),
            "phases": [], "rollback": [], "images": {}, "result": None}
     current = {"proc": None}
     sampler = Sampler(a.floor)
+    interrupted = {"signal": None}
 
     def breach(s):
         p = current["proc"]
@@ -484,6 +615,17 @@ def cmd_run(a):
             except ProcessLookupError:
                 pass
 
+    def signal_stop(signum, _frame):
+        # Keep the writer's tag locks until the child process group has
+        # stopped AND its failed/aborted receipt has been written. Simply
+        # allowing SIGTERM to exit would release flock while a spawned
+        # docker build keeps writing the very same mutable image tag.
+        interrupted["signal"] = signum
+        breach(None)
+
+    previous_handlers = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
+    for sig in previous_handlers:
+        signal.signal(sig, signal_stop)
     sampler.on_breach = breach
     first = sampler.take()
     rc = 0
@@ -493,6 +635,8 @@ def cmd_run(a):
     else:
         sampler.start()
         for spec in a.rollback:
+            if interrupted["signal"] is not None:
+                break
             src, _, dst = spec.partition("=")
             sid = image_id(src)
             if not sid:
@@ -502,13 +646,24 @@ def cmd_run(a):
                 sh(["docker", "tag", src, dst])
             rec["rollback"].append({"src": src, "dst": dst, "id": image_id(dst)})
         for name, cmd in phases:
+            if interrupted["signal"] is not None:
+                break
             ph = {"name": name, "cmd": cmd, "start": utc(), "var_start": avail(DOCKER_FS)}
             with os.fdopen(os.open(os.path.join(out, f"{name}.log"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as log:
-                current["proc"] = subprocess.Popen(cmd, shell=True, stdout=log, stderr=subprocess.STDOUT,
-                                                   start_new_session=True, preexec_fn=lambda: os.umask(caller_umask))
+                current["proc"] = subprocess.Popen(
+                    cmd, shell=True, stdout=log, stderr=subprocess.STDOUT,
+                    start_new_session=True, preexec_fn=lambda: os.umask(caller_umask),
+                    # Kernel tag claims survive a SIGKILL of this wrapper
+                    # until the actual child exits, without a global mutex.
+                    pass_fds=tuple(output_lock_fds),
+                )
                 prc = current["proc"].wait()
             ph.update(end=utc(), var_end=avail(DOCKER_FS), rc=prc)
             rec["phases"].append(ph)
+            if interrupted["signal"] is not None:
+                rec["result"] = f"ABORTED_SIGNAL {interrupted['signal']} in {name}"
+                rc = 128 + interrupted["signal"]
+                break
             if sampler.breach:
                 rec["result"] = f"ABORTED_FLOOR in {name}: /var {sampler.breach[1]} < {a.floor}"
                 rc = EXIT_FLOOR
@@ -520,7 +675,10 @@ def cmd_run(a):
         sampler.stop_ev.set()
         sampler.join(timeout=5)
         sampler.take()
-    for ref in a.image:
+    if interrupted["signal"] is not None and not rec["result"]:
+        rec["result"] = f"ABORTED_SIGNAL {interrupted['signal']}"
+        rc = 128 + interrupted["signal"]
+    for ref in dict.fromkeys([*a.image, *a.write_image]):
         rec["images"][ref] = image_id(ref)
     rec["var"], rec["data"] = sampler.summary(1), sampler.summary(2)
     rec["samples"] = len(sampler.samples)
@@ -597,6 +755,9 @@ def cmd_run(a):
                     os.chmod(path, 0o664)
                 except FileExistsError:
                     pass
+    release_image_write_locks(output_lock_fds)
+    for sig, previous in previous_handlers.items():
+        signal.signal(sig, previous)
     print(json.dumps({"result": rec["result"], "receipt": rpath, "sha256": digest,
                       "var": rec["var"], "released": released, "queue_close": queue_close,
                       "next_holder": next_holder, "skipped_queue_lines": skipped[:12]}))
@@ -834,7 +995,9 @@ def main():
     r.add_argument("--heavy", action="store_true", help="force the exclusive heavy class (needs a QUEUE.md grant)")
     r.add_argument("--rollback", action="append", default=[], metavar="SRC=DST")
     r.add_argument("--phase", action="append", default=[], metavar="NAME=COMMAND")
-    r.add_argument("--image", action="append", default=[], help="image refs whose IDs go into the receipt")
+    r.add_argument("--image", action="append", default=[], help="read-only image IDs for receipt (not exclusive)")
+    r.add_argument("--write-image", action="append", default=[], metavar="REF",
+                   help="exclusive mutable image output tag claim; repeat per produced image")
     r.add_argument("--mail-root", default=None)
     pr = sub.add_parser("plan-retire", help="propose a rule-6 retire list (prints KEEP/RETIRE with reasons)")
     pr.add_argument("--prefix", action="append", required=True, help="image repository prefix owned by the project")

@@ -53,6 +53,240 @@ class HostWindowTests(unittest.TestCase):
         r = self.run_tool("run", "--project", "x", "--out", str(self.d / "o"), "--phase", "a=true")
         self.assertEqual(r.returncode, 2)
 
+    def image_writer(self, *refs, project="lightp", suffix="first", phase=None):
+        import shlex
+        out = self.d / suffix
+        command = [sys.executable, str(TOOL), "--config", str(self.cfg),
+                   "run", "--project", project, "--planned-bytes", "1000", "--out", str(out)]
+        for ref in refs:
+            command.extend(["--write-image", ref])
+        command.extend(["--phase", phase or "p=true"])
+        return command, out
+
+    def test_same_mutable_image_ref_is_exclusive_but_distinct_refs_concurrent(self):
+        ready = self.d / "writer-ready"
+        first, first_out = self.image_writer("shared:dev", suffix="writer",
+                                               phase=f"p=touch {ready}; sleep 1.5")
+        writer = subprocess.Popen(first, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            for _ in range(100):
+                if ready.exists():
+                    break
+                time.sleep(.02)
+            self.assertTrue(ready.exists(), "first producer did not start")
+            duplicate, duplicate_out = self.image_writer("shared:dev", project="other",
+                                                           suffix="duplicate", phase="p=touch " + str(self.d / "duplicate-phase"))
+            refused = subprocess.run(duplicate, text=True, capture_output=True, timeout=10)
+            self.assertEqual(refused.returncode, 77, refused.stderr)
+            busy = json.loads(refused.stdout)
+            self.assertEqual(busy["result"], "OUTPUT_IMAGE_BUSY")
+            self.assertEqual((busy["owner_project"], busy["project"]), ("lightp", "other"))
+            self.assertFalse((self.d / "duplicate-phase").exists())
+            self.assertFalse((duplicate_out / "receipt.json").exists())
+            independent, _ = self.image_writer("different:dev", project="another", suffix="independent")
+            allowed = subprocess.run(independent, text=True, capture_output=True, timeout=10)
+            self.assertEqual(allowed.returncode, 0, allowed.stderr)
+            stdout, stderr = writer.communicate(timeout=10)
+            self.assertEqual(writer.returncode, 0, stderr)
+            record = json.loads((first_out / "receipt.json").read_text())
+            self.assertEqual(record["write_images"], ["docker.io/library/shared:dev"])
+            after, _ = self.image_writer("shared:dev", suffix="after")
+            self.assertEqual(subprocess.run(after, capture_output=True, timeout=10).returncode, 0)
+        finally:
+            if writer.poll() is None:
+                writer.terminate()
+                writer.communicate(timeout=10)
+
+    def test_registry_aliases_and_reversed_multiple_claims_cannot_bypass_lock(self):
+        ready = self.d / "aliases-ready"
+        command, _ = self.image_writer("widget:preview", "second:dev", suffix="alias-writer",
+                                        phase=f"p=touch {ready}; sleep 1.1")
+        writer = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            for _ in range(100):
+                if ready.exists():
+                    break
+                time.sleep(.02)
+            self.assertTrue(ready.exists())
+            second, _ = self.image_writer("second:dev", "docker.io/library/widget:preview",
+                                          project="other", suffix="alias-second")
+            refused = subprocess.run(second, capture_output=True, text=True, timeout=10)
+            self.assertEqual(refused.returncode, 77, refused.stderr)
+            self.assertIn("OUTPUT_IMAGE_BUSY", refused.stdout)
+            writer.communicate(timeout=10)
+            self.assertEqual(writer.returncode, 0)
+        finally:
+            if writer.poll() is None:
+                writer.terminate()
+                writer.communicate(timeout=10)
+
+    def test_interrupted_writer_stops_its_child_before_releasing_tag(self):
+        """Cancellation must not orphan a background image writer."""
+        marker = self.d / "started"
+        leaked = self.d / "child-finished-after-stop"
+        next_marker = self.d / "should-not-start"
+        writer, out = self.image_writer(
+            "interrupted:dev", suffix="cancel-owner",
+            phase=f"p=touch {marker}; sleep 2; touch {leaked}")
+        writer.extend(["--phase", f"after=touch {next_marker}"])
+        proc = subprocess.Popen(writer, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            for _ in range(100):
+                if marker.exists():
+                    break
+                time.sleep(.02)
+            self.assertTrue(marker.exists(), "worker phase never started")
+            proc.send_signal(__import__("signal").SIGTERM)
+            stdout, stderr = proc.communicate(timeout=10)
+            self.assertEqual(proc.returncode, 143, (stdout, stderr))
+            self.assertFalse(next_marker.exists())
+            receipt = json.loads((out / "receipt.json").read_text())
+            self.assertIn("ABORTED_SIGNAL", receipt["result"])
+            self.assertEqual(list((self.d / "state/reservations").glob("*.json")), [])
+            # Wait past the original phase timer to prove its child process
+            # was stopped before the write lock could be claimed again.
+            time.sleep(2.2)
+            self.assertFalse(leaked.exists(), "child phase continued after host-window exited")
+            retry, _ = self.image_writer("interrupted:dev", suffix="after-stop")
+            self.assertEqual(subprocess.run(retry, capture_output=True, timeout=10).returncode, 0)
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                proc.communicate(timeout=10)
+
+    def test_sigkill_owner_does_not_unlock_child_still_writing(self):
+        """The phase inherits lock FD so even an uncatchable parent kill is safe."""
+        ready = self.d / "kill-ready"
+        done = self.d / "child-finished-after-kill"
+        command, _ = self.image_writer(
+            "kill-resilient:dev", suffix="kill-parent",
+            phase=f"p=touch {ready}; sleep 1.7; touch {done}")
+        proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            for _ in range(120):
+                if ready.exists():
+                    break
+                time.sleep(.02)
+            self.assertTrue(ready.exists())
+            proc.kill()
+            proc.communicate(timeout=10)
+            self.assertEqual(proc.returncode, -9)
+            racer, _ = self.image_writer("kill-resilient:dev", suffix="kill-racer")
+            refused = subprocess.run(racer, capture_output=True, text=True, timeout=10)
+            self.assertEqual(refused.returncode, 77, refused.stderr)
+            self.assertIn("OUTPUT_IMAGE_BUSY", refused.stdout)
+            for _ in range(140):
+                if done.exists():
+                    break
+                time.sleep(.02)
+            self.assertTrue(done.exists(), "the synthetic child should finish and release its inherited FD")
+            retry, _ = self.image_writer("kill-resilient:dev", suffix="kill-retry")
+            self.assertEqual(subprocess.run(retry, capture_output=True, timeout=10).returncode, 0)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate(timeout=10)
+
+    def test_rollback_destination_tag_is_exclusive_too(self):
+        ready = self.d / "destination-ready"
+        writer, _ = self.image_writer("backup:dev", suffix="destination-writer",
+                                      phase=f"p=touch {ready}; sleep 1.1")
+        p = subprocess.Popen(writer, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            for _ in range(100):
+                if ready.exists(): break
+                time.sleep(.02)
+            self.assertTrue(ready.exists())
+            response = self.run_tool("run", "--project", "other",
+                                     "--planned-bytes", "1000", "--out", str(self.d / "other-rollback"),
+                                     "--rollback", "sha256:" + "a" * 64 + "=backup:dev",
+                                     "--phase", "safe=true")
+            self.assertEqual(response.returncode, 77, response.stderr)
+            self.assertIn("OUTPUT_IMAGE_BUSY", response.stdout)
+            p.communicate(timeout=10)
+        finally:
+            if p.poll() is None:
+                p.terminate()
+                p.communicate(timeout=10)
+
+    def test_only_canonical_mutable_tags_admitted(self):
+        marker = self.d / "unapproved-claim-phase"
+        for ref in (
+            "https://docker.io/library/foo:dev",
+            "docker.io/library/foo@sha256:" + "b" * 64,
+            "foo:tag with spaces", "FOO:tag", "repo:tag;injection",
+            "registry:00050/foo:tag", "registry:65536/foo:tag", "foo//bar:tag",
+            "foo/../bar", "foo:bad@ref",
+        ):
+            with self.subTest(ref=ref):
+                command, _ = self.image_writer(ref, suffix="invalid-claim",
+                                                phase=f"p=touch {marker}")
+                result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 2, (ref, result.stderr))
+                self.assertFalse(marker.exists())
+
+    def test_default_tag_dockerhub_alias_and_repeated_ref_normalize_consistently(self):
+        command, out = self.image_writer("alpine", "index.docker.io/library/alpine:latest",
+                                          "docker.io/library/alpine:latest", suffix="normalize")
+        r = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        receipt = json.loads((out / "receipt.json").read_text())
+        self.assertEqual(receipt["write_images"], ["docker.io/library/alpine:latest"])
+        self.assertIn("alpine", " ".join(receipt["images"]))
+
+    def test_failed_image_writer_releases_its_claim(self):
+        bad, out = self.image_writer("ephemeral:dev", suffix="bad", phase="p=exit 7")
+        result = subprocess.run(bad, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 7, result.stderr)
+        self.assertIn("FAILED", json.loads((out / "receipt.json").read_text())["result"])
+        retry, _ = self.image_writer("ephemeral:dev", suffix="retry")
+        self.assertEqual(subprocess.run(retry, capture_output=True, timeout=10).returncode, 0)
+
+    def test_read_only_image_receipt_does_not_claim_a_mutable_output(self):
+        ready = self.d / "read-only-ready"
+        first, _ = self.image_writer("readonly:dev", suffix="reader-writer",
+                                      phase=f"p=touch {ready}; sleep 1.1")
+        writer = subprocess.Popen(first, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            for _ in range(100):
+                if ready.exists():
+                    break
+                time.sleep(.02)
+            self.assertTrue(ready.exists())
+            # --image is purely a receipt lookup and remains non-exclusive.
+            allowed = self.run_tool("run", "--project", "reader", "--planned-bytes", "1000",
+                                    "--out", str(self.d / "reader"),
+                                    "--image", "readonly:dev", "--phase", "p=true")
+            self.assertEqual(allowed.returncode, 0, allowed.stderr)
+            writer.communicate(timeout=10)
+            self.assertEqual(writer.returncode, 0)
+        finally:
+            if writer.poll() is None:
+                writer.terminate()
+                writer.communicate(timeout=10)
+
+    def test_mutating_rollback_refs_claimed_before_tag_or_phase(self):
+        ready = self.d / "rollback-ready"
+        first, _ = self.image_writer("source:dev", suffix="source-write",
+                                      phase=f"p=touch {ready}; sleep 1.1")
+        writer = subprocess.Popen(first, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            for _ in range(100):
+                if ready.exists():
+                    break
+                time.sleep(.02)
+            self.assertTrue(ready.exists())
+            r = self.run_tool("run", "--project", "other", "--planned-bytes", "1000",
+                              "--out", str(self.d / "rollback-other"),
+                              "--rollback", "source:dev=backup:dev", "--phase", "p=true")
+            self.assertEqual(r.returncode, 77, r.stderr)
+            self.assertIn("OUTPUT_IMAGE_BUSY", r.stdout)
+            writer.communicate(timeout=10)
+        finally:
+            if writer.poll() is None:
+                writer.terminate()
+                writer.communicate(timeout=10)
+
     def test_light_runs_without_grant_and_writes_private_receipt(self):
         r = self.run_tool("run", "--project", "lightp", "--planned-bytes", "1000", "--out", str(self.d / "o"),
                           "--phase", "one=true", "--phase", "two=true")

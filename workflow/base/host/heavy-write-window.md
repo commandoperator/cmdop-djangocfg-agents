@@ -66,6 +66,30 @@ window.
   phase check records `FAILED` with its receipt, never auto-retries.
   The host operator deploys the versioned tool before relying on this behavior;
   publishing Practice alone does not replace an installed host executable.
+- **Exclusive mutable Docker image output tags.** Aggregate LIGHT capacity
+  does NOT make two builds writing one mutable `repo:tag` safe. Every
+  build producer must explicitly declare each output with
+  `--write-image repo:tag` in addition to optional `--image repo:tag`
+  (read-only receipt lookup). The tool takes a nonblocking **per-ref**
+  kernel flock under one host-state directory; `image:tag`,
+  `docker.io/library/image:tag` and `index.docker.io/library/image:tag`
+  select the same output. Two projects writing the same tag refuse
+  **77 OUTPUT_IMAGE_BUSY** before rollback or phases, including the
+  owning project where its reservation is available. Different tags
+  may use separate LIGHT slots in parallel when budget permits.
+  Repeat `--write-image` for every image the phase creates/retags.
+  A `--rollback source=backup` reserves source and backup mutable
+  tags before touching Docker; an immutable sha256 source needs only
+  the backup tag. Output locks stay held through receipt completion.
+  The phase inherits the kernel descriptor, so even SIGKILL to its
+  host-window parent does not free the lock while the phase still
+  writes; SIGTERM/SIGINT stop the phase group and record failure.
+  This is **opt-in for phase outputs**: `--image` remains a
+  read-only receipt lookup and is not automatically exclusive.
+  Undeclared outputs are not protected, and parsing arbitrary shell
+  phase text is NOT a reliable substitute. The product owner adds
+  explicit `--write-image` to each image-producing run; there
+  is no second host-window, daemon or global serial build lock.
 - **Hold.** Take the lock with `flock -n` only (never wait or retry), check
   free space against the floor plus the planned write before the first
   write, sample the Docker and data filesystems every 2 s, and stop the
@@ -78,8 +102,10 @@ window.
   receipt says; nothing is half-built.
 - **Read the answer, not only the exit code.** `retire` proves each removal with a
   `removed <tag> <id>` line; a list of bare IDs exits 0 and removes nothing, so check
-  for those lines (or that the tags are gone). The window owns three exit codes: 75
-  (lock or slots busy), 76 (no grant) and 3 (`/var` headroom short); a phase never
+  for those lines (or that the tags are gone). The window has four
+  reserved admission outcomes: 75 (lock or slots busy), 76 (no grant),
+  77 (OUTPUT_IMAGE_BUSY, machine-readable JSON), and 3
+  (`/var` headroom short); a phase never
   exits with one of them, because the window passes a phase's code through. One
   bounded wait loop in the project's window wrapper (callers write none) retries 75,
   and 3 only when the window log shows no failed phase; any other code is a refusal
@@ -100,7 +126,7 @@ window.
   is not on `PATH`, and `command not found` (rc 127) burns the queue line. Run
   `host-window run --project <mailbox> [--next <mailbox>] --out <lab>
   --planned-bytes N [--heavy] [--rollback src=dst] --phase name=command ...
-  [--image ref]`. It checks the class and the grant, admits atomically
+  [--image ref] [--write-image ref]`. It checks the class and the grant, admits atomically
   against the shared reservations, samples, stops the running phase at the
   floor (each phase in its own process group, with the caller's umask),
   writes a private `receipt.json` and mails the release. `retire <list>`
