@@ -24,7 +24,7 @@
 // Only Markdown is vendored from the rules. Node >= 22, no dependencies.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -278,6 +278,23 @@ function tree(path) {
   return entries;
 }
 
+// Only shared, published Practice trees pass through here. They are Git 100644
+// files or 100755 executables, never project secrets. A checkout's physical
+// 0600/0700 can differ from its public Git mode; cpSync faithfully copies it.
+// Normalize the staged public tree before rename, without touching the source
+// submodule, existing project-owned files, or private recovery folders.
+function publicStageModes(path) {
+  const info = entry(path);
+  if (info?.isDirectory()) {
+    for (const name of readdirSync(path)) publicStageModes(join(path, name));
+    chmodSync(path, 0o755);
+  } else if (info?.isFile()) {
+    chmodSync(path, info.mode & 0o111 ? 0o755 : 0o644);
+  } else {
+    throw new Error('unexpected staged public entry: ' + path);
+  }
+}
+
 function validateDestinations(project, paths, reserved) {
   const overlaps = (a, b) => a === b || a.startsWith(b + sep) || b.startsWith(a + sep);
   for (const [i, path] of paths.entries()) {
@@ -419,7 +436,10 @@ function syncPlan(project, base, rules, kinds, linked, skillTargets) {
   const changes = [];
   const add = (dest, write, { skill = false } = {}) => changes.push({ dest, write, skill });
   add(basePath, linked ? path => symlinkSync(LINK, path, 'dir') :
-    path => cpSync(base, path, { recursive: true, filter: src => src.split(sep).at(-1) !== '.DS_Store' }));
+    path => {
+      cpSync(base, path, { recursive: true, filter: src => src.split(sep).at(-1) !== '.DS_Store' });
+      publicStageModes(path);
+    });
   for (const [kind, rel] of Object.entries(kinds)) {
     add(resolve(project, rel), path => {
       mkdirSync(path);
@@ -429,6 +449,7 @@ function syncPlan(project, base, rules, kinds, linked, skillTargets) {
         mkdirSync(dirname(dest), { recursive: true });
         cpSync(join(rules, source), dest);
       }
+      publicStageModes(path);
     });
   }
   for (const [target, rel] of Object.entries(SKILL_DIRS)) {
@@ -454,8 +475,14 @@ function syncPlan(project, base, rules, kinds, linked, skillTargets) {
     kinds, ...(skillTargets.length ? { skills: skillTargets } : {}), manifest: manifestHash,
     index: createHash('sha256').update(index).digest('hex'),
   };
-  add(indexPath, path => writeFileSync(path, index));
-  add(lockPath, path => writeFileSync(path, JSON.stringify(lock, null, 2) + '\n'));
+  add(indexPath, path => {
+    writeFileSync(path, index);
+    publicStageModes(path);
+  });
+  add(lockPath, path => {
+    writeFileSync(path, JSON.stringify(lock, null, 2) + '\n');
+    publicStageModes(path);
+  });
   return { changes, rootLinked, version };
 }
 
@@ -470,7 +497,11 @@ function restoreProjection(project, work) {
   if (!plainFile(journalPath)) return;
   const { moves, parents } = JSON.parse(readFileSync(journalPath, 'utf8'));
   const paths = moves.map(move => resolve(project, move.path));
-  validateDestinations(project, paths, [join(project, '.git'), join(project, PRACTICE), dirname(work)]);
+  // A one-shot work folder is a direct child of project; reserving its
+  // parent would falsely reject every destination and prevent rollback.
+  // Persistent recovery instead reserves the whole private state directory.
+  const privateState = dirname(work) === project ? work : dirname(work);
+  validateDestinations(project, paths, [join(project, '.git'), join(project, PRACTICE), privateState]);
   for (const [i, move] of Array.from(moves.entries()).reverse()) {
     const dest = paths[i];
     const backup = join(work, 'before', String(i));
@@ -528,6 +559,13 @@ function applyProjection(project, changes) {
       moves, parents: [...parents].sort((a, b) => b.split(sep).length - a.split(sep).length),
     }));
     renameSync(journal + '.tmp', journal);
+    // Only missing public projection parents are made traversable. Existing
+    // project directories (including private state) retain their modes.
+    for (const parent of [...parents].sort((a, b) => a.split(sep).length - b.split(sep).length)) {
+      const dir = resolve(project, parent);
+      mkdirSync(dir, { recursive: true });
+      chmodSync(dir, 0o755);
+    }
     for (const [i, { dest, write }] of changes.entries()) {
       mkdirSync(dirname(dest), { recursive: true });
       if (moves[i].existed) renameSync(dest, join(work, 'before', String(i)));
@@ -623,6 +661,7 @@ function materialize(project, design) {
     try {
       const staged = join(work, 'file');
       writeFileSync(staged, bytes);
+      publicStageModes(staged);
       // A complete file becomes visible in one operation, without replacing a
       // concurrent writer. A retry accepts completed files and fills missing ones.
       try { linkSync(staged, dest); }

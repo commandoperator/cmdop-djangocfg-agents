@@ -1,5 +1,5 @@
 {
-  "version": "3.6.50",
+  "version": "3.6.51",
   "django_cfg": "2.4.204",
   "framework_releases": [
     "npm-v0.1.70",
@@ -185,7 +185,7 @@
     "base/integrations/notion-crm.md": "9abb829dd2cf638310697a7c012b88d3e292c051caceb2a81660794de793bfaa",
     "base/integrations/service-usage-alerts.md": "4a0e20e3601d6919cece545f99a884729b512885fa1fda73894eb39836893883",
     "base/moves.tsv": "4c6f8beed6b366e26815310854f57b33b5f23d45674fdeb845f503c8e7b016c1",
-    "base/practice.mjs": "38490c0bca82fd7e4a4384a7ffdede68855f721375b6625f95cfe8a33ea6ca77",
+    "base/practice.mjs": "4b8ebd49f2e6e22c3eb530f656905ae1f672bd3e4e3c0c1ad44686973e8a6faf",
     "base/release/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/release/data-safety.md": "79a11e68135db349c29ee8fbb2299dac7da4ef5b1148a16088dd43f38849349a",
     "base/release/performance.md": "631f17ac04b3a5b7401fe1bbcfa82fbe341d0cd65b68e01702141da7b1630087",
