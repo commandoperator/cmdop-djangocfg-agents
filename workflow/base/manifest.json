@@ -1,5 +1,5 @@
 {
-  "version": "3.6.49",
+  "version": "3.6.50",
   "django_cfg": "2.4.204",
   "framework_releases": [
     "npm-v0.1.70",
@@ -110,7 +110,7 @@
   "files": {
     "base/README.md": "e748e812e072e2f683e7bc49bdf2a101d99989423abe2a2b5b06678f265a3075",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
-    "base/custom-template/Makefile.practice": "4b9042837553d5d171b7f0947cc66c9bcf506f2f72a31abec466084b5fff960b",
+    "base/custom-template/Makefile.practice": "651c78fad81c88f42389c0a2b3ea23cad41a1b302766d6969944433a739ea8dd",
     "base/custom-template/README.md": "6bfcba4980b25838c8e8a5c0add2bd056428486456183188a92cab79e3f049ff",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
     "base/custom-template/design/README.md": "66f70f8bd0ed7ae9fb8370e8e15bcf959c30b895deb12e87244ccea27225ac93",
@@ -225,8 +225,8 @@
     "base/tools/framework-finish.test.py": "8223b9868b0494e09ba20ac086781da5d0613da8abba1987607bf96b203a748b",
     "base/tools/framework-images.py": "c924a675e97b36ff21803610af112199be18bf55028b33232525ce52165c87c6",
     "base/tools/framework-images.test.py": "a85f978220e0fcf12f7ca042968ac78783765b664cf24ba831af338ad4eada78",
-    "base/tools/framework.mjs": "7fcccd0ea1e00c51d665cc00710549c9b7965f755ca03e088a34817306a029e6",
-    "base/tools/framework.test.mjs": "e6aad3afd919f395103ffd197bd1f2114c115635af5598ee5a2f0d6cf7b765d3",
+    "base/tools/framework.mjs": "2958f199987dd6ac531d51ebb63048f7ea12d688122736bdca4284c692fe8ca6",
+    "base/tools/framework.test.mjs": "e8e1a1426471be13e5ccc3150813eca0bab74aa514786f0307a50f598a90a1e4",
     "base/tools/generator-pins.json": "588f3b0198f3ec6e7ae7a5e59a7f731896f7295f31d727dc9ca9fadcfa58aee6",
     "base/tools/host-footprint.py": "394c5a51dcdb7279362758002a3a73f7ac9ba115d1cbe7e8d425c81eac0badc3",
     "base/tools/host-footprint.test.py": "98012c2def3b794631c910a9f958defb2d09eaae3cdce15476255d351b629213",
@@ -246,7 +246,7 @@
     "base/tools/wait-routed.py": "308795f9effcf99c2219732bf8aa591818c6f54e6964f1d4812a3a17c09d3173",
     "base/tools/wait-routed.test.py": "34c95215961a1b8fd8751d70c1ad9c41db0a8a2308d502d2458d1055121b6d3b",
     "base/upstream/contributing.md": "78bcfed7f214043c7cb8f65e7c28dac70c5cf703229423b10fd82364021f7039",
-    "base/upstream/development-runtime.md": "5be3e69246dcdf903f61e2915a0212f6fbd5f233c970156b826f7d27b9836c96",
+    "base/upstream/development-runtime.md": "6d33f394518981b0b7cc4d8eb34e324ee773438b881f3b6ca7e2d98e138881c6",
     "base/upstream/framework-updates.md": "d28a8711af117d26d3e45c966dc1213a6394adc2824003edd660154a45b8e7be",
     "base/upstream/practice-repository.md": "400e78e19c436c930e3622885c9dcf376e01013d85aa9ee40ae6b8db63946ca2",
     "base/upstream/public-repositories.md": "afff42e1ecfbdb2d159f8142c2d8cc8aad2d0f5626b5fd9fbd1187d791d157af",

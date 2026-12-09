@@ -268,6 +268,110 @@ test('Makefile keep-Python skips uv entirely and retains its full lock while qua
   assert.equal(readFileSync(join(f.py,'uv.lock'),'utf8'),before);
 });
 
+test('pnpm9 lockfile-only is noninteractive, updates 22 importers and preserves node_modules',t=>{
+  const f=fixture(t,'2.4.157','2.1.684');
+  const base=fileURLToPath(new URL('..',import.meta.url));
+  mkdirSync(join(f.root,'@workflow'));
+  symlinkSync(base,join(f.root,'@workflow/base'),'dir');
+  const rootManifest=join(f.fe,'package.json');
+  const rootDoc=JSON.parse(readFileSync(rootManifest,'utf8'));
+  rootDoc.packageManager='pnpm@9.15.4';
+  writeFileSync(rootManifest,JSON.stringify(rootDoc));
+  const importerPaths=['.','apps/site'];
+  for(let i=0;i<20;i++){
+    const member='apps/member-'+String(i).padStart(2,'0');
+    mkdirSync(join(f.fe,member),{recursive:true});
+    writeFileSync(join(f.fe,member,'package.json'),JSON.stringify({
+      name:'synthetic-member-'+i,
+      dependencies:{'@djangocfg/api':'2.1.684'},
+    }));
+    importerPaths.push(member);
+  }
+  writeFileSync(join(f.fe,'pnpm-workspace.yaml'),"packages:\n  - 'apps/*'\n");
+  const body=['lockfileVersion: \'9.0\'','importers:'];
+  for(const member of importerPaths){
+    const manifest=JSON.parse(readFileSync(join(f.fe,member,'package.json'),'utf8'));
+    body.push('  '+member+':');
+    for(const group of ['dependencies','devDependencies','peerDependencies','optionalDependencies']){
+      const declared=Object.entries(manifest[group]??{}).filter(([name])=>name.startsWith('@djangocfg/'));
+      if(!declared.length)continue;
+      body.push('    '+group+':');
+      for(const [name,spec] of declared){
+        body.push("      '"+name+"':",'        specifier: '+spec,
+                  '        version: '+spec.replace(/^[~^]/,''));
+      }
+    }
+  }
+  body.push('packages:',"  '@djangocfg/ui-core@2.1.684':",
+            '    resolution: {}',"  '@djangocfg/api@2.1.684':",
+            '    resolution: {}',"  '@djangocfg/widget-data@0.1.30':",
+            '    resolution: {}','snapshots:');
+  const lock=join(f.fe,'pnpm-lock.yaml');
+  writeFileSync(lock,body.join('\n')+'\n');
+  const modules=join(f.fe,'node_modules');
+  mkdirSync(modules);
+  const sentinel=join(modules,'EXISTING_NONDESTRUCTIVE_SENTINEL');
+  writeFileSync(sentinel,'keep this installed tree intact');
+  const beforeSentinel=readFileSync(sentinel,'utf8');
+  const mock=join(f.root,'registry.mjs');
+  writeFileSync(mock,[
+    "globalThis.fetch=async (url,opts={})=>{",
+    " if(!url.startsWith('https://registry.npmjs.org/')) throw Error('unapproved HTTP');",
+    " if(opts.method==='HEAD') return new Response(null,{status:200,headers:{'Content-Type':'application/octet-stream'}});",
+    " const [name,suffix]=url.slice('https://registry.npmjs.org/'.length).split('/').map(decodeURIComponent);",
+    " const version=name.endsWith('widget-data')?'0.1.39':'2.1.689';",
+    " const doc={name,version,dist:{integrity:'sha512-'+Buffer.alloc(64,1).toString('base64'),tarball:'https://registry.npmjs.org/'+encodeURIComponent(name)+'/-/fixture.tgz'}};",
+    " if(suffix==='latest'||suffix===version) return new Response(JSON.stringify(doc));",
+    " if(suffix) throw Error('unexpected exact version');",
+    " return new Response(JSON.stringify({name,time:{[version]:new Date(Date.now()-3600000).toISOString()},versions:{[version]:doc}}));",
+    "};",
+  ].join('\n'));
+  const fakePnpm=join(f.root,'fake-pnpm9.mjs');
+  const recorded=join(f.root,'pnpm-observed.json');
+  writeFileSync(fakePnpm,[
+    "import {readFileSync,writeFileSync} from 'node:fs';",
+    "if(process.argv[2]==='--version') console.log('9.15.4');",
+    "else if(process.argv[2]==='install'){",
+    " if(process.env.CI!=='true'){console.error('ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY');process.exit(1);}",
+    " const flags=process.argv.slice(3);",
+    " if(!['--lockfile-only','--ignore-scripts','--no-frozen-lockfile'].every(x=>flags.includes(x)))process.exit(4);",
+    " writeFileSync("+JSON.stringify(recorded)+",JSON.stringify({ci:process.env.CI,flags}));",
+    " const path='pnpm-lock.yaml';",
+    " writeFileSync(path,readFileSync(path,'utf8').replaceAll('2.1.684','2.1.689').replaceAll('0.1.30','0.1.39'));",
+    "}else process.exit(2);",
+  ].join('\n'));
+  writeFileSync(join(f.root,'Makefile'),'PY_DIR=django\nFE_DIR=frontend\nUV=false\nPNPM='+process.execPath+' '+fakePnpm+'\ninclude @workflow/base/custom-template/Makefile.practice\n');
+  const opts={cwd:f.root,encoding:'utf8',
+    env:{...process.env,CI:'',NODE_OPTIONS:'--import '+mock}};
+  const args=['-s','update-locks','NODE='+process.execPath,'DJANGOCFG_PY=keep'];
+  const stdout=execFileSync('make',args,opts);
+  assert.match(stdout,/lock versions verified/);
+  assert.deepEqual(JSON.parse(readFileSync(recorded,'utf8')).ci,'true');
+  assert.equal(readFileSync(sentinel,'utf8'),beforeSentinel);
+  assert.equal(importerPaths.length,22);
+  const updated=readFileSync(lock,'utf8');
+  assert.equal((updated.match(/specifier: 2.1.689/g)||[]).length,21);
+  assert.equal((updated.match(/specifier: \^2.1.689/g)||[]).length,1);
+  assert.equal((updated.match(/version: 2.1.689/g)||[]).length,22);
+  assert.ok(!updated.includes('2.1.684'));
+  verifyLocks(f.pins(),{...Object.fromEntries(f.pins().declarations.map(x=>[x.name,x.version])),'django-cfg':'2.4.157'});
+  const target={...Object.fromEntries(f.pins().declarations.map(x=>[x.name,x.version])),
+                'django-cfg':'2.4.157'};
+  for(const invalid of [
+    updated.replace('specifier: 2.1.689','specifier: 2.1.684'),
+    updated.replace('version: 2.1.689','version: 2.1.684'),
+    updated.replace('importers:', 'missing-importers:'),
+    updated.replace('specifier: 2.1.689','specifier: 2.1.689\n        specifier: 2.1.689'),
+    updated.replace('  apps/member-00:', '  apps/ghost:\n    dependencies:\n      \'@djangocfg/api\':\n        specifier: 2.1.689\n        version: 2.1.689\n  apps/member-00:'),
+  ]){
+    writeFileSync(lock,invalid);
+    assert.throws(()=>verifyLocks(f.pins(),target),/importer/);
+  }
+  writeFileSync(lock,updated);
+  verifyLocks(f.pins(),target);
+  assert.equal(readFileSync(sentinel,'utf8'),beforeSentinel);
+});
+
 test('generator pin: orval must be exactly the django-cfg generator pin in manifests and lock',async t=>{
   const { generatorPin, generatorPins, verifyGenerator } = await import('./framework.mjs');
   const table={orval:[{django_cfg:'2.4.0',version:'8.48.0'},{django_cfg:'2.5.0',version:'8.60.0'}]};
@@ -318,7 +422,7 @@ test('UV and PNPM default to the pinned dev image, host tools only without one',
   assert.match(run(),/^UV=uv\nPNPM=pnpm\n$/);
   const pinned=run('DEV_IMAGE=example-dev:2026');
   assert.match(pinned,/UV=docker run --rm --pull=never .* --entrypoint uv "?example-dev:2026"?/);
-  assert.match(pinned,/PNPM=docker run --rm --pull=never .* --entrypoint pnpm "?example-dev:2026"?/);
+  assert.match(pinned,/PNPM=docker run --rm --pull=never .* -e CI --entrypoint pnpm "?example-dev:2026"?/);
   assert.match(run('DEV_IMAGE=a','PNPM_IMAGE=b'),/--entrypoint pnpm "?b"?/);
   assert.match(run('DEV_IMAGE=a','UV=custom-uv'),/^UV=custom-uv$/m);
   assert.match(run('DEV_IMAGE=a','UV_IMAGE='),/^UV=uv$/m);

@@ -241,6 +241,54 @@ update, named-volume refresh, nonroot read and version acceptance
 in their own granted stage. This guard does **not** automatically
 declare an old pinned 2.4.185 stage up to date with PyPI 2.4.204.
 
+## pnpm9 lockfile-only refresh without interactive node_modules prompts
+
+A pinned pnpm **9** workspace with an existing node_modules tree can
+prompt to remove/reinstall that directory during lockfile-only repair.
+In a noninteractive stage, this can return
+`ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY` before all
+workspace importers move to the new framework version, leaving a
+partially updated package.json and an old lock. The strict verifier
+must NOT report a pass in that state.
+
+The shared `make update-locks` now runs only the already
+selected pnpm lockfile-only solver with `CI=true`:
+`pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile`.
+The pinned Docker solver forwards that CI environment into its
+container using `-e CI`, rather than silently setting it only
+on the outer Docker CLI process. The version gate still checks the
+project's `packageManager` (for example, pnpm@9.15.4)
+against the actual solver. This is a **lockfile refresh**, not a
+package install, and must not execute lifecycle scripts, run a
+forced reinstall, delete node_modules, change the frozen
+dependency volumes or change pnpm major versions.
+
+After updating manifest pins, `verify-locks` checks both:
+(1) exact public framework package keys in the complete lock
+graph without stale transitive versions, and (2) the exact
+specifier/resolved version of each declared first-party dependency
+in its own pnpm9+ `importers` member record. A stale
+importer in just one of 22 members is a refusal even if the
+top-level packages section is already current. When the manifest
+pins and lock already match, no solver runs at all. If a
+workspace with a declared pnpm9+ packageManager omits importer
+records, the verifier refuses rather than pretending the lock
+is complete. Peer-only declarations are not always installed
+and may be absent from importer records, but any present peer
+record must match its exact specifier and version.
+
+Source regression: an isolated 22-member workspace with a
+synthetic existing node_modules sentinel and fake pinned pnpm9
+CLI first refused without CI, then updated all importer
+entries under CI without changing the sentinel. Deliberately
+stale, missing, duplicated or unowned importers then refused.
+The fixture is not a real registry install: first product
+receiving still needs the project's actual pinned pnpm9 solver,
+fully frozen install, read-only node_modules confirmation and
+in-container installed package/version checks under its own
+stage and host-window claim. Never use `--force` to
+silence the prompt or ignore an importer mismatch.
+
 ## Qualifying a genuinely local-only Docker FROM (opt-in)
 
 Most applications continue to use the mandatory

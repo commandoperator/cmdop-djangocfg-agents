@@ -1,6 +1,6 @@
 /** Read and align the consuming project's framework pins. No dependencies; Node >=22. */
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -238,13 +238,105 @@ export function alignNpm(pins,selected) {
   }
 }
 
+function verifyImporterPins(pins, selected, text) {
+  // pnpm 9+ puts exact declared dependencies under an importer for
+  // every workspace member. Old package keys alone can look correct
+  // while a stale importer still resolves an earlier version at runtime.
+  const manager = json(join(pins.fe, 'package.json')).packageManager;
+  const managerVersion = /^pnpm@(\d+)\./.exec(manager ?? '');
+  const importersPresent = /^importers:[ \t]*$/m.test(text);
+  if (!importersPresent) {
+    if (managerVersion && Number(managerVersion[1]) >= 9) {
+      throw new Error('pnpm lock importer entries missing for pinned pnpm 9+ workspace');
+    }
+    return; // Old minimal single-package lock test fixtures.
+  }
+  const found = new Map();
+  let inImporters = false;
+  let member = null, group = null, dependency = null;
+  const unquote = value => value?.replace(/^['"]|['"]$/g, '');
+  // pnpm can include nested peer suffixes such as
+  // 2.1.689(react@19(@types/react@19)); only its numeric identity
+  // is the installed package version, and the suffix must be closed.
+  const exactBaseVersion = value => {
+    const match = /^(\d+\.\d+\.\d+)(.*)$/.exec(value ?? '');
+    if (!match || (match[2] && (!match[2].startsWith('(') || !match[2].endsWith(')')))) return null;
+    return match[1];
+  };
+  for (const line of text.split(/\r?\n/)) {
+    if (/^importers:[ \t]*$/.test(line)) {
+      inImporters = true; member = group = dependency = null;
+      continue;
+    }
+    if (/^[^ \t#]/.test(line)) {
+      inImporters = false;
+      member = group = dependency = null;
+    }
+    if (!inImporters) continue;
+    const item = line.match(/^  (['"]?[^\s:'"]+['"]?):[ \t]*$/);
+    if (item) {
+      member = unquote(item[1]);
+      group = dependency = null;
+      continue;
+    }
+    const section = line.match(/^    (dependencies|devDependencies|peerDependencies|optionalDependencies):[ \t]*$/);
+    if (section) { group = section[1]; dependency = null; continue; }
+    const pkg = line.match(/^      (['"]?(@djangocfg\/[a-z0-9-]+)['"]?):[ \t]*$/);
+    if (pkg && member && group) {
+      dependency = pkg[2];
+      const id = [member, group, dependency].join('\0');
+      if (found.has(id)) throw new Error('duplicate pnpm importer: ' + member + '/' + dependency);
+      found.set(id, {});
+      continue;
+    }
+    const field = line.match(/^        (specifier|version):[ \t]*(.+?)[ \t]*$/);
+    if (field && member && group && dependency) {
+      const id = [member, group, dependency].join('\0');
+      const current = found.get(id);
+      if (current) {
+        if (current[field[1]] !== undefined) throw new Error('duplicate pnpm importer ' + field[1]);
+        current[field[1]] = unquote(field[2]);
+      }
+      continue;
+    }
+    if (/^      [^ \t#]/.test(line) && !pkg) dependency = null;
+  }
+  const declarations = new Map();
+  for (const d of pins.declarations) {
+    const member = relative(pins.fe, dirname(d.path)).replaceAll('\\', '/') || '.';
+    const id = [member, d.group, d.name].join('\0');
+    if (declarations.has(id)) throw new Error('duplicate declared importer: ' + d.name);
+    declarations.set(id, d);
+    const locked = found.get(id);
+    // A pure peerDependency need not install a package and can be
+    // omitted from pnpm importers, but a present entry MUST match.
+    if (!locked && d.group === 'peerDependencies') continue;
+    if (!locked) throw new Error('pnpm lock missing importer for ' + member + '/' + d.name);
+    const version = exactBaseVersion(locked.version);
+    if (locked.specifier !== d.spec || version !== selected[d.name]) {
+      throw new Error('pnpm lock importer mismatch: ' + member + '/' + d.name);
+    }
+  }
+  for (const [key, locked] of found) {
+    const [, , name] = key.split('\0');
+    if (selected[name] && !declarations.has(key)) {
+      throw new Error('pnpm lock has an unowned importer pin: ' + name);
+    }
+    // Packages may be aligned while an importer resolves a stale copy.
+    if (selected[name] && locked.version &&
+        exactBaseVersion(locked.version) !== selected[name]) {
+      throw new Error('pnpm lock importer retains stale framework pin: ' + name);
+    }
+  }
+}
+
 export function verifyLocks(pins,selected) {
   if ((pins.python || selected['django-cfg']) && pins.python!==selected['django-cfg']) throw new Error('uv.lock does not match selected django-cfg');
   for (const d of pins.declarations) if (d.version!==selected[d.name]) throw new Error('manifest does not match selected version: '+d.name);
   if (!pins.declarations.length) return;
   const text=readFileSync(join(pins.fe,'pnpm-lock.yaml'),'utf8');
-  // pnpm 9 packages keys, excluding peer-suffixed snapshots. Match full key
-  // lines, not references to dependencies in importer records.
+  // pnpm 9 packages keys, excluding peer-suffixed snapshots. Check
+  // the package graph AND per-member importer resolutions separately.
   const locked=new Map();
   // pnpm 12 can prefix a package-manager lock document before the workspace
   // document. Inspect every top-level packages section, never snapshots.
@@ -264,6 +356,7 @@ export function verifyLocks(pins,selected) {
     const found=locked.get(d.name);
     if (found?.size!==1 || !found.has(selected[d.name])) throw new Error('pnpm lock is not aligned: '+d.name);
   }
+  verifyImporterPins(pins, selected, text);
 }
 
 // Generator pins shipped with the practice: which Orval the django-cfg generator expects, by the django-cfg

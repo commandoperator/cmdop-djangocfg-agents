@@ -51,7 +51,7 @@ PNPM_IMAGE    ?= $(DEV_IMAGE)
 # One solver run: no pull (the image is pinned and present), the caller's uid, the current directory at its own path
 # (the recipes `cd` into PY_DIR/FE_DIR first), tool caches kept under that directory's ignored .cache.
 SOLVER_RUN = docker run --rm --pull=never -u $$(stat -c %u . 2>/dev/null || id -u) -v "$$PWD:$$PWD" -w "$$PWD" \
-	-e HOME="$$PWD/.cache/solver-home" -e UV_CACHE_DIR="$$PWD/.cache/uv" -e npm_config_store_dir="$$PWD/.cache/pnpm-store"
+	-e HOME="$$PWD/.cache/solver-home" -e UV_CACHE_DIR="$$PWD/.cache/uv" -e npm_config_store_dir="$$PWD/.cache/pnpm-store" -e CI
 UV            ?= $(if $(strip $(UV_IMAGE)),$(SOLVER_RUN) --entrypoint uv "$(UV_IMAGE)",uv)
 DJANGOCFG_PY ?= latest
 DJANGOCFG_NPM ?= latest
@@ -266,7 +266,7 @@ update-locks:  ## align only the declared framework packages with a verified reg
 		$(FRAMEWORK) check-pnpm-version --tool-version "$$N" || exit 1; fi; \
 	if [ -n "$$V" ] && [ "$(DJANGOCFG_PY)" = latest ]; then echo "update: django-cfg $$V (PyPI; practice pin is advisory)"; (cd "$(PY_DIR)" && $(UV) lock --refresh-package django-cfg --upgrade-package "django-cfg==$$V") || exit 1; fi; \
 	if [ -n "$(FE_DIR)" ] && [ "$(DJANGOCFG_NPM)" = latest ] && [ -f "$(FE_DIR)/package.json" ]; then \
-		$(FRAMEWORK) align-npm --plan "$$P" && (cd "$(FE_DIR)" && $(PNPM) install --lockfile-only --ignore-scripts --no-frozen-lockfile) || exit 1; fi; \
+		$(FRAMEWORK) align-npm --plan "$$P" && (cd "$(FE_DIR)" && CI=true $(PNPM) install --lockfile-only --ignore-scripts --no-frozen-lockfile) || exit 1; fi; \
 	$(FRAMEWORK) verify-locks --plan "$$P"
 
 update-runtime-preflight:  ## verify explicit development target before editing dependency locks
