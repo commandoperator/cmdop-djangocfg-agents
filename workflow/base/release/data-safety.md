@@ -75,6 +75,9 @@ restore of everything.
   the same major version: its own container, no network, data directory on the large data disk, low CPU and I/O
   priority, a disk reservation with the build host's window tool, removed afterwards. Never into the live database
   container, never on the filesystem the builds use.
+  The throwaway server gets the shared memory a restore needs (`--shm-size 1g` or more): Docker's default
+  64 MB `/dev/shm` fails parallel index builds (`could not resize shared memory segment`, seen on HNSW vector
+  indexes), so a sound archive reads as a failed drill. The drill keeps `pg_restore`'s error output in its log.
 - **When a dump gets too big** (owned data over about 20 GB, or a nightly dump over about 30 minutes): move it to
   physical backups with WAL archiving (pgBackRest or WAL-G): incremental, point-in-time recovery and checksum
   verification; the drill restores from them. The host operator plans that change with the project.
