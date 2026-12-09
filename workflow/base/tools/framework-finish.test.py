@@ -2,6 +2,8 @@
 import importlib.util
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -26,6 +28,92 @@ class StepsTests(unittest.TestCase):
                     {'images': 'x'}):
             with self.assertRaises(ValueError):
                 f.steps(doc)
+
+
+class FrontendSelectionTests(unittest.TestCase):
+    def test_top_level_update_passes_one_selected_fe_dir_to_every_recursive_phase(self):
+        template = (Path(__file__).resolve().parent.parent /
+                    "custom-template" / "Makefile.practice").read_text()
+        marker = "update: practice-update"
+        begin = template.index(marker)
+        end = template.index("\nupdate-locks:", begin)
+        recipe = template[begin:end]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            # This is the exact shared top-level recipe. Consumer target-
+            # scoped overrides would otherwise lead the preflight and finish
+            # steps to entirely different frontend trees.
+            quote = next(line for line in template.splitlines()
+                         if line.startswith("practice_quote ="))
+            stub = ["FE_DIR := build/owned workspace",
+                    quote,
+                    recipe,
+                    "practice-update:\n\t@true",
+                    ]
+            for name in ("update-runtime-preflight", "update-locks",
+                         "update-images", "update-finish"):
+                stub.append(f"{name}: FE_DIR := {'frontend' if name in ('update-runtime-preflight', 'update-images') else 'build/owned'}")
+                stub.append(f"{name}:\n\t@printf '%s:%s\\n' '{name}' '$(FE_DIR)' >> selection.log")
+            (root / "Makefile").write_text("\n".join(stub) + "\n")
+            result = subprocess.run(["make", "--no-print-directory", "update"], cwd=root,
+                                    capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            selected = (root / "selection.log").read_text().splitlines()
+            self.assertEqual(selected, [
+                "update-runtime-preflight:build/owned workspace",
+                "update-locks:build/owned workspace",
+                "update-images:build/owned workspace",
+                "update-finish:build/owned workspace",
+            ])
+
+    def test_materialized_independent_submodule_must_not_change_owned_lock_graph(self):
+        from importlib.util import spec_from_file_location, module_from_spec
+
+        candidate = Path(__file__).with_name("framework-images.py")
+        spec = spec_from_file_location("framework_images_test", candidate)
+        images = module_from_spec(spec)
+        spec.loader.exec_module(images)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            frontend = root / "frontend"
+            projection = root / "build/owned"
+            for base in (frontend, projection):
+                (base / "apps/site").mkdir(parents=True)
+                (base / "package.json").write_text(json.dumps({
+                    "name": "owned-root", "dependencies": {"@djangocfg/analytics": "2.1.713"}
+                }))
+                (base / "apps/site/package.json").write_text(json.dumps({
+                    "name": "owned-site", "dependencies": {"@djangocfg/api": "2.1.713"}
+                }))
+                (base / "pnpm-lock.yaml").write_text(
+                    "lockfileVersion: '9.0'\npackages:\n"
+                    "  '@djangocfg/analytics@2.1.713':\n    resolution: {}\n"
+                    "  '@djangocfg/api@2.1.713':\n    resolution: {}\n"
+                    "snapshots:\n")
+            (frontend / "apps/independent").mkdir()
+            (frontend / "apps/independent/package.json").write_text(json.dumps({
+                "name": "independently-versioned-submodule",
+                "dependencies": {"@djangocfg/analytics": "^2.1.664"}
+            }))
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            subprocess.run(["git", "add", "frontend/package.json", "frontend/pnpm-lock.yaml",
+                            "frontend/apps/site/package.json"], cwd=root, check=True)
+            subprocess.run(["git", "update-index", "--add", "--cacheinfo",
+                            "160000," + "a" * 40 + ",frontend/apps/independent"], cwd=root, check=True)
+            gitlink = subprocess.check_output(["git", "ls-files", "--stage", "--",
+                                                "frontend/apps/independent"], cwd=root, text=True)
+            self.assertTrue(gitlink.startswith("160000 "))
+            with self.assertRaisesRegex(ValueError, "pnpm lock"):
+                images.expected_pins(root, "", "frontend", check_lock=True)
+            want = images.expected_pins(root, "", "build/owned", check_lock=True)
+            self.assertEqual(want, (None, [
+                ("apps/site/package.json", "@djangocfg/api", "2.1.713"),
+                ("package.json", "@djangocfg/analytics", "2.1.713"),
+            ]))
+            self.assertEqual(f.locked_versions(root, "", "build/owned"),
+                             {"@djangocfg/analytics": "2.1.713", "@djangocfg/api": "2.1.713"})
+            with self.assertRaises(ValueError):
+                f.locked_versions(root, "", "frontend")
 
 
 class RunTests(unittest.TestCase):

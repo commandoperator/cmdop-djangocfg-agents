@@ -1,5 +1,5 @@
 {
-  "version": "3.6.43",
+  "version": "3.6.44",
   "django_cfg": "2.4.204",
   "framework_releases": [
     "npm-v0.1.70",
@@ -110,7 +110,7 @@
   "files": {
     "base/README.md": "e748e812e072e2f683e7bc49bdf2a101d99989423abe2a2b5b06678f265a3075",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
-    "base/custom-template/Makefile.practice": "fd0b6b3a52577987daaa37b1929a5b0148c5884820f5cff125b04e1f6575b7f6",
+    "base/custom-template/Makefile.practice": "4b9042837553d5d171b7f0947cc66c9bcf506f2f72a31abec466084b5fff960b",
     "base/custom-template/README.md": "6bfcba4980b25838c8e8a5c0add2bd056428486456183188a92cab79e3f049ff",
     "base/custom-template/claude-settings.example.json": "2f36cead00d485803faedb28f7d9eeef7d5213651b7ca87d12dae739fa3d3d41",
     "base/custom-template/design/README.md": "66f70f8bd0ed7ae9fb8370e8e15bcf959c30b895deb12e87244ccea27225ac93",
@@ -222,7 +222,7 @@
     "base/tools/egress-proxy.py": "cc69653d7945857cfad6cfaef5defadc4757746c425b106a9d534e28da8551d8",
     "base/tools/egress-proxy.test.py": "1b7b13b1117a85341d16f227be1436dbc552560bb5f74186dd49572c76af7b2e",
     "base/tools/framework-finish.py": "5d32aa13d220a0fa0412cc5bcdd976bc5b2b2157edf8fce4acdd114f62750e66",
-    "base/tools/framework-finish.test.py": "ea42020017449aa8b9580e05af85052d42c122f370b93b7e244c924163eacff8",
+    "base/tools/framework-finish.test.py": "99a8a24172b7cc7386f92f6115092cddbf523b56b1eee20ba99b7fe812defeea",
     "base/tools/framework-images.py": "419710eefdb65868376b71ba3c84929f30087247bc3c14cdea8c0d24b325e018",
     "base/tools/framework-images.test.py": "91880f4d0b057d251ac138866480fafdfbbd8fb2319d80a04894c982d99a8f3c",
     "base/tools/framework.mjs": "7fcccd0ea1e00c51d665cc00710549c9b7965f755ca03e088a34817306a029e6",
@@ -246,7 +246,7 @@
     "base/tools/wait-routed.py": "308795f9effcf99c2219732bf8aa591818c6f54e6964f1d4812a3a17c09d3173",
     "base/tools/wait-routed.test.py": "34c95215961a1b8fd8751d70c1ad9c41db0a8a2308d502d2458d1055121b6d3b",
     "base/upstream/contributing.md": "78bcfed7f214043c7cb8f65e7c28dac70c5cf703229423b10fd82364021f7039",
-    "base/upstream/development-runtime.md": "1447500792c66bf9a634af5b155f4ee1bbc6645b23b8e50c5bed82b616bad87d",
+    "base/upstream/development-runtime.md": "c4cb3fb806e18151f8580e2dc7243b00da9a40fd8a2e6c4dc886af4696ec31a1",
     "base/upstream/framework-updates.md": "d28a8711af117d26d3e45c966dc1213a6394adc2824003edd660154a45b8e7be",
     "base/upstream/practice-repository.md": "400e78e19c436c930e3622885c9dcf376e01013d85aa9ee40ae6b8db63946ca2",
     "base/upstream/public-repositories.md": "afff42e1ecfbdb2d159f8142c2d8cc8aad2d0f5626b5fd9fbd1187d791d157af",

@@ -22,7 +22,9 @@
 # PRACTICE_KIND as for practice.mjs sync: frontend | django | frontend=<dir>,django=<dir>
 # DEV_IMAGE     the project's dev image, used when the host has no node
 # PY_DIR        where pyproject.toml lives (empty: no Python part)
-# FE_DIR        where the frontend workspace's package.json lives (empty: no frontend)
+# FE_DIR        one selected frontend workspace whose package.json and lock are the current Git-owned runtime
+#               inputs (empty: no frontend). make update pins this value to ALL recursive phases; target-scoped
+#               FE_DIR overrides no longer change the finish vs preflight tree.
 # UV            how uv runs. Default with DEV_IMAGE: uv inside the pinned dev image (UV_IMAGE, the current directory
 #               mounted at the same path), so the solver never depends on host tools; without DEV_IMAGE: host uv.
 #               Or a project command (`docker compose run --rm api uv`).
@@ -241,10 +243,13 @@ practice-sync: practice-update
 
 update: practice-update  ## take practice, published framework locks, rebuild and verify the owned dev runtime
 	@# Re-read the included template after practice-update; old make recipes are not a release boundary.
-	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-runtime-preflight
-	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-locks
-	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-images
-	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-finish
+	@# Pin the caller's ONE owned frontend input. A consumer's target-scoped FE_DIR
+	@# overrides must not make the finalizer inspect a different physical tree
+	@# after building and checking a Git-owned workspace projection.
+	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-runtime-preflight FE_DIR=$(call practice_quote,$(FE_DIR))
+	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-locks FE_DIR=$(call practice_quote,$(FE_DIR))
+	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-images FE_DIR=$(call practice_quote,$(FE_DIR))
+	@$(MAKE) --no-print-directory -f $(firstword $(MAKEFILE_LIST)) update-finish FE_DIR=$(call practice_quote,$(FE_DIR))
 	@echo "review the diff and the receipt, commit"
 
 update-locks:  ## align only the declared framework packages with a verified registry snapshot

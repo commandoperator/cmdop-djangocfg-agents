@@ -16,6 +16,39 @@ and review the mapping before invoking the new `make update`. The lock step chec
 tool commands and the frontend packageManager pin before modifying locks. The latter
 re-reads the updated Makefile include before the lock and image steps.
 
+### One selected frontend workspace across all update phases
+
+`make update` passes its **top-level selected** `FE_DIR` explicitly to all
+four recursive Make phases: `update-runtime-preflight`, `update-locks`,
+`update-images`, `update-finish`. A target-specific Make override
+for only one phase cannot change the frontend tree behind the caller's back.
+Set `FE_DIR` ONCE in the host project Makefile before including the shared
+targets, or invoke `make update FE_DIR=build/owned-frontend` with a reviewed
+project-relative path. Do not rely on a target-only override or guess.
+
+When an independently versioned nested Git submodule has an older package
+manifest in a materialized checkout, the product's own
+source/lock projection must select **only Git-parent-owned** frontend
+inputs and their matching lock. Keep a validated projection (root
+package/lock and every parent-owned importer) as a product prerequisite
+before the shared update. The shared `frontend_manifests()` intentionally
+inspects the SELECTED physical tree, not a guessed Git ownership filter:
+the raw frontend tree with an unselected submodule is WRONG input, not
+a reason to globally ignore `apps/*/package.json` or weaken pnpm
+lock checks.
+
+The portable source regression uses a real temporary Git index whose
+`apps/independent` is a 160000 Gitlink and whose physical directory
+contains an older package. The raw FE_DIR correctly fails lock
+verification while the separate parent-owned projection passes
+the same pin and finalizer checks. The shared update recipe is executed
+with conflicting target-specific variables: every phase must still
+receive the selected top-level FE_DIR. A stale/incomplete project
+projection must refuse in the project's own input gate, never appear
+as a successful installation. Frozen installs, mounted volume and
+in-container version checks are unchanged.
+
+
 Example `@workflow/custom/framework-runtime.json`, with the actual paths and
 service names supplied by the project owner:
 
