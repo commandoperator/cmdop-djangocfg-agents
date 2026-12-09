@@ -1,5 +1,5 @@
 {
-  "version": "3.6.47",
+  "version": "3.6.48",
   "django_cfg": "2.4.204",
   "framework_releases": [
     "npm-v0.1.70",
@@ -221,8 +221,8 @@
     "base/tools/credential-gate.test.py": "f840042436a7abe9ee830966a59d0b513d1aaf2dfdc85c6c59c0d967da32efd9",
     "base/tools/egress-proxy.py": "cc69653d7945857cfad6cfaef5defadc4757746c425b106a9d534e28da8551d8",
     "base/tools/egress-proxy.test.py": "1b7b13b1117a85341d16f227be1436dbc552560bb5f74186dd49572c76af7b2e",
-    "base/tools/framework-finish.py": "5d32aa13d220a0fa0412cc5bcdd976bc5b2b2157edf8fce4acdd114f62750e66",
-    "base/tools/framework-finish.test.py": "99a8a24172b7cc7386f92f6115092cddbf523b56b1eee20ba99b7fe812defeea",
+    "base/tools/framework-finish.py": "697865fadf79c6858ba9d230ea5c615136864c5c99741b1b319ff1a3425eea87",
+    "base/tools/framework-finish.test.py": "8223b9868b0494e09ba20ac086781da5d0613da8abba1987607bf96b203a748b",
     "base/tools/framework-images.py": "9540bdba48f133258345a04e66057632a7caee55691c8a7114bed32908fc7ae4",
     "base/tools/framework-images.test.py": "4eda78b33582ac3859b60f7cb713388eb93b18eea25a68c7a17e43d25d9f80d2",
     "base/tools/framework.mjs": "7fcccd0ea1e00c51d665cc00710549c9b7965f755ca03e088a34817306a029e6",
@@ -246,7 +246,7 @@
     "base/tools/wait-routed.py": "308795f9effcf99c2219732bf8aa591818c6f54e6964f1d4812a3a17c09d3173",
     "base/tools/wait-routed.test.py": "34c95215961a1b8fd8751d70c1ad9c41db0a8a2308d502d2458d1055121b6d3b",
     "base/upstream/contributing.md": "78bcfed7f214043c7cb8f65e7c28dac70c5cf703229423b10fd82364021f7039",
-    "base/upstream/development-runtime.md": "36497829179a1a0e8a6cad0614d427ec13d3537a5b0f825f3e56b3da60c13dbb",
+    "base/upstream/development-runtime.md": "e1c82b82fd9a4edd76a4cdf70f39156e09025fec3845dd232789f1696fc9464a",
     "base/upstream/framework-updates.md": "d28a8711af117d26d3e45c966dc1213a6394adc2824003edd660154a45b8e7be",
     "base/upstream/practice-repository.md": "400e78e19c436c930e3622885c9dcf376e01013d85aa9ee40ae6b8db63946ca2",
     "base/upstream/public-repositories.md": "afff42e1ecfbdb2d159f8142c2d8cc8aad2d0f5626b5fd9fbd1187d791d157af",

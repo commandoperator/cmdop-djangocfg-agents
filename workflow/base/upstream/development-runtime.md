@@ -230,6 +230,24 @@ host-window capacity grants, image rollbacks, frozen dependency-volume
 refresh, all in-container installed-version checks and inactive-stage
 separation. Never infer consumer deployment from a public Practice tag.
 
+### Finalizer does not mutate managed Practice
+
+After the frozen lock/build/installed check, `make update-finish`
+imports the shared `framework-images.py` code to read current
+version pins. The shared finalizer disables CPython bytecode generation
+**only during that import**, so running plain Python 3.12 does not put
+`__pycache__/framework-images.*.pyc` into the linked
+`@agents` managed Practice checkout and make
+`make practice-check` report dirty source.
+
+Keep the normal strict practice-check: never ignore or whitelist the
+generated file to hide a packaging defect. If a prior Practice left
+one untracked bytecode file, the owning project's release agent must
+verify its exact path, status and hash before removing only that file,
+then rerun practice-check. A public tag does not clean consumer
+worktrees automatically. This source fix does not alter UPDATE_PYTHON
+or its usage as the executable for frozen runtime checks.
+
 ## Check installed drift without another rebuild
 
 Use `make update-runtime-check` in the existing authorized development

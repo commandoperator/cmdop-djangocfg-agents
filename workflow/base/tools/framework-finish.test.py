@@ -116,6 +116,73 @@ class FrontendSelectionTests(unittest.TestCase):
                 f.locked_versions(root, "", "frontend")
 
 
+class ManagedPracticePurityTests(unittest.TestCase):
+    def test_plain_python_finalizer_keeps_real_linked_practice_git_clean(self):
+        """Normal update-finish invocation must never create managed pycache."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            managed = root / "@agents"
+            tools = managed / "workflow/base/tools"
+            tools.mkdir(parents=True)
+            source = Path(__file__).resolve().parent
+            shutil.copyfile(source / "framework-finish.py", tools / "framework-finish.py")
+            shutil.copyfile(source / "framework-images.py", tools / "framework-images.py")
+            (root / "@workflow").mkdir()
+            (root / "@workflow/base").symlink_to(
+                managed / "workflow/base", target_is_directory=True)
+            (root / "uv.lock").write_text(
+                'version = 1\n[[package]]\nname = "django-cfg"\nversion = "2.4.204"\n'
+                'source = { registry = "https://pypi.org/simple" }\n')
+            subprocess.run(["git", "init", "-q", str(managed)], check=True)
+            subprocess.run(["git", "add", "workflow/base/tools"], cwd=managed, check=True)
+            subprocess.run(["git", "-c", "user.email=fixture@example.test", "-c",
+                            "user.name=Fixture", "commit", "-qm", "managed Practice"],
+                           cwd=managed, check=True)
+            before = subprocess.check_output(
+                ["git", "status", "--porcelain", "--untracked-files=all"], cwd=managed, text=True)
+            self.assertEqual(before, "")
+            env = dict(__import__("os").environ)
+            env.pop("PYTHONDONTWRITEBYTECODE", None)
+            env.pop("PYTHONPYCACHEPREFIX", None)
+            out = root / "out"
+            result = subprocess.run([
+                sys.executable, str(root / "@workflow/base/tools/framework-finish.py"),
+                "--config", "missing-finish.json", "--runtime-config", "none",
+                "--project", str(root), "--py-dir", ".", "--fe-dir", "",
+                "--out", str(out),
+            ], cwd=root, env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+            receipt = json.loads((out / "receipt.json").read_text())
+            self.assertEqual(receipt["result"], "OK")
+            self.assertEqual(receipt["versions"]["django-cfg"], "2.4.204")
+            after = subprocess.check_output(
+                ["git", "status", "--porcelain", "--untracked-files=all"],
+                cwd=managed, text=True)
+            self.assertEqual(after, "", "framework-finish dirtied managed Practice with " + after)
+            self.assertFalse((tools / "__pycache__").exists())
+            self.assertTrue((root / "@workflow/base").is_symlink())
+
+    def test_locked_versions_restores_bytecode_policy_on_success_and_error(self):
+        original = sys.dont_write_bytecode
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder)
+            shutil.copyfile(Path(__file__).with_name("framework-images.py"),
+                            target / "framework-images.py")
+            project = target / "project"
+            project.mkdir()
+            (project / "uv.lock").write_text(
+                'version = 1\n[[package]]\nname = "django-cfg"\nversion = "2.4.204"\n'
+                'source = { registry = "https://pypi.org/simple" }\n')
+            with mock.patch.object(f, "HERE", target):
+                self.assertEqual(f.locked_versions(project, ".", "")["django-cfg"], "2.4.204")
+                self.assertEqual(sys.dont_write_bytecode, original)
+                (project / "uv.lock").unlink()
+                with self.assertRaises(ValueError):
+                    f.locked_versions(project, ".", "")
+                self.assertEqual(sys.dont_write_bytecode, original)
+                self.assertFalse((target / "__pycache__").exists())
+
+
 class RunTests(unittest.TestCase):
     def project(self, finish=None):
         root = Path(tempfile.mkdtemp())

@@ -16,6 +16,9 @@ so pnpm does not start an implicit install. Gates are the project's own commands
 The receipt has the shape of the build host's window receipts: start/end, var and data bytes (start, min, end),
 phases [{name, rc, start, end}], images {ref: id}, plus the locked framework versions and the result.
 Logs and the receipt go to `.cache/framework-update/<utc>/` (ignored); nothing else is written.
+The dynamic import of framework-images.py has bytecode generation disabled
+only for that import: linked immutable @agents/@workflow Practice source must
+not acquire an untracked __pycache__ and fail the later practice-check gate.
 """
 from __future__ import annotations
 
@@ -102,7 +105,18 @@ def steps(document):
 def locked_versions(root, py_dir, fe_dir):
     spec = importlib.util.spec_from_file_location("framework_images", HERE / "framework-images.py")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # The tools file is often a symlink into the immutable managed
+    # @agents Practice tree. Loading it as a module with ordinary Python
+    # creates __pycache__/framework-images.*.pyc there and makes
+    # practice-check reject a successful update as locally modified.
+    # Suppress bytecode ONLY around this dynamic import; leave the
+    # caller's interpreter and --python executable untouched.
+    previous = sys.dont_write_bytecode
+    try:
+        sys.dont_write_bytecode = True
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = previous
     python, npm = module.expected_pins(root, py_dir, fe_dir)
     versions = {name: version for _, name, version in sorted(npm)}
     if python:
