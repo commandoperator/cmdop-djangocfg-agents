@@ -10,8 +10,9 @@ local Docker CLI with operator-granted Docker API access.
   host-footprint [--root PATH ...] [--capacity-only] [--reserve PATH FLOOR BYTES ...] [--cache] [--strict]
   host-footprint kept --root PATH [--root PATH ...] [--today YYYY-MM-DD] [--no-docker] [--json]
 
-`kept` lists kept copies without a live review date (MANIFESTs without or past `review: YYYY-MM-DD`, image
-archives and restic repositories under them, rollback/previous/pre-/rescue- Docker tags older than a newer
+`kept` lists kept copies without a live review date (MANIFESTs without or past `review: YYYY-MM-DD`
+in text, or a top-level JSON `"review": "YYYY-MM-DD"` string; image archives and restic repositories
+under them, rollback/previous/pre-/rescue- Docker tags older than a newer
 image of the repository): paths and sizes only. Exit 0 none, 1 listed, 2 nothing listed but discovery incomplete.
 """
 from __future__ import annotations
@@ -330,11 +331,33 @@ def review_state(manifest: Path, today) -> tuple[str, str | None]:
             text = stream.read(MANIFEST_READ_BYTES).decode("utf-8", errors="replace")
     except OSError:
         return "unreadable", None
-    match = REVIEW_RE.search(text)
-    if not match:
+    # A JSON manifest uses an exact top-level date string. Reject ambiguous
+    # duplicate keys, rather than accept whichever review date appeared last.
+    def unique_keys(pairs):
+        values = {}
+        for key, value in pairs:
+            if key in values:
+                raise ValueError("Duplicate JSON MANIFEST key")
+            values[key] = value
+        return values
+
+    try:
+        payload = json.loads(text, object_pairs_hook=unique_keys)
+    except (json.JSONDecodeError, ValueError):
+        # Malformed or truncated JSON has unknown retention metadata. It must
+        # not pass by accidentally matching a line inside its broken body.
+        if text.lstrip().startswith(("{", "[")):
+            return "undated", None
+        match = REVIEW_RE.search(text)
+        value = match.group(1) if match else None
+    else:
+        value = payload.get("review") if isinstance(payload, dict) else None
+        if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            return "undated", None
+    if value is None:
         return "undated", None
     try:
-        date = datetime.strptime(match.group(1), "%Y-%m-%d").date()
+        date = datetime.strptime(value, "%Y-%m-%d").date()
     except ValueError:
         return "undated", None
     return ("past" if date <= today else "dated"), date.isoformat()
@@ -534,7 +557,8 @@ def kept_main(argv: list[str]) -> int:
 
     Kept copies without a live review date (host/disk-and-docker.md "Every kept copy has a review date"):
       manifest_without_review / manifest_past_review  MANIFEST, MANIFEST.md or MANIFEST.txt under a root with no
-          `review: YYYY-MM-DD` line at a line start (case-insensitive), or one on or before today;
+          `review: YYYY-MM-DD` line at a line start, or a JSON MANIFEST's top-level `"review": "YYYY-MM-DD"`
+          string (ISO calendar date). Invalid/nested/non-string dates are undated; a date due today is past review;
       image_archive / restic_repo  *.tar, *.tar.gz, *.tgz, *.tar.zst, *.tar.xz, *.oci.tar* files and restic repositories (config + data/ +
           keys/) whose nearest MANIFEST (same directory or a parent up to the root) is missing, undated or past;
       kept_tag  a docker repo:tag whose tag contains rollback/previous or starts with pre-/rescue- and whose image

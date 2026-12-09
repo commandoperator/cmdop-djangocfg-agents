@@ -275,6 +275,61 @@ class KeptCopiesTests(unittest.TestCase):
         self.assertEqual(a["lab-f/backup"]["kind"], "restic_repo")
         self.assertEqual(r["unreadable"], [])
 
+    def test_json_manifest_top_level_review_is_live_and_past_at_due_date(self):
+        valid = self.write("live/MANIFEST", json.dumps({
+            "owner": "synthetic", "review": "2027-01-31",
+            "details": {"review": "2026-01-01"},
+        }))
+        expired = self.write("expired/MANIFEST", json.dumps({"review": "2026-12-08"}))
+        self.write("live/images.tar", "x")
+        self.write("expired/images.tar", "y")
+        self.assertEqual(h.review_state(valid, self.today), ("dated", "2027-01-31"))
+        self.assertEqual(h.review_state(expired, self.today), ("past", "2026-12-08"))
+        report = h.scan_kept([str(self.root)], self.today, min_archive_bytes=0)
+        manifests = {Path(row["path"]).relative_to(self.root).as_posix(): row for row in report["manifests"]}
+        self.assertNotIn("live/MANIFEST", manifests)
+        self.assertEqual(manifests["expired/MANIFEST"]["kind"], "manifest_past_review")
+        archives = {Path(row["path"]).relative_to(self.root).as_posix(): row for row in report["archives"]}
+        self.assertNotIn("live/images.tar", archives)
+        self.assertEqual(archives["expired/images.tar"]["reason"], "review_past")
+
+    def test_json_manifest_rejects_non_top_level_or_invalid_dates(self):
+        cases = [
+            {"meta": {"review": "2027-01-31"}},
+            {"review": 20270131},
+            {"review": None},
+            {"review": "2027-1-31"},
+            {"review": "2027-01-31T00:00:00Z"},
+            {"review": "2027-02-30"},
+            ["review: 2027-01-31"],
+            {"note": "\nreview: 2027-01-31"},
+        ]
+        for i, payload in enumerate(cases):
+            p = self.write(f"invalid-{i}/MANIFEST", json.dumps(payload))
+            with self.subTest(payload=payload):
+                self.assertEqual(h.review_state(p, self.today), ("undated", None))
+        broken = self.write("broken/MANIFEST", '{"review": "2027-01-31",')
+        self.assertEqual(h.review_state(broken, self.today), ("undated", None))
+        duplicate = self.write("duplicate/MANIFEST", '{"review": "2026-01-01", "review": "2027-01-31"}')
+        self.assertEqual(h.review_state(duplicate, self.today), ("undated", None))
+
+    def test_json_manifest_cli_exposes_only_status_and_never_content(self):
+        import sys
+        cli = str(Path(__file__).with_name("host-footprint.py"))
+        self.write("clean/MANIFEST", json.dumps({"owner": "SECRET_CONTENT_MARKER",
+                                                       "review": "2027-01-31"}))
+        cmd = [sys.executable, cli, "kept", "--root", str(self.root),
+               "--no-docker", "--today", "2026-12-08", "--json"]
+        ok = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        self.assertNotIn("SECRET_CONTENT_MARKER", ok.stdout)
+        self.write("late/MANIFEST", json.dumps({"review": "2026-01-01"}))
+        bad = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+        self.assertNotIn("SECRET_CONTENT_MARKER", bad.stdout)
+        report = json.loads(bad.stdout)
+        self.assertEqual(report["manifests"][0]["kind"], "manifest_past_review")
+
     def test_today_override_changes_past(self):
         self.write("lab/MANIFEST", "review: 2026-12-20\n")
         self.assertEqual(h.scan_kept([str(self.root)], self.today)["manifests"], [])

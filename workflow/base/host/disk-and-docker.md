@@ -185,7 +185,10 @@ protections.
 
 A kept copy is anything left on the host on purpose: an image archive (`docker save`, OCI tar, restic repository),
 a rollback, `previous`, `pre-*` or `rescue-*` tag, a lab or evidence directory. Each one names a date, not a
-condition: a `review: YYYY-MM-DD` line in its MANIFEST, or the date in the tag name with the receipt that made it.
+condition: a `review: YYYY-MM-DD` line in its text MANIFEST, or a top-level `"review": "YYYY-MM-DD"`
+string in a JSON MANIFEST, or the date in the tag name with the receipt that made it.
+The JSON field must be on the root object, not nested in a receipt; invalid or non-string dates are undated.
+The date is checked as a real calendar date and is due **on** the review day, not the day after.
 "While needed for history" is not a date.
 
 - A rollback copy (archive or tag) retires with the next successful update after which nobody would roll back to
