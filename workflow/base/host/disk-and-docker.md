@@ -71,19 +71,26 @@ image tags (a rollback tag per deploy, qa, pilot and experiment tags), 170 stopp
   destination before the process exits. For a container you expect to restart, [check its lifecycle](#before-stopping-a-container).
 - **Name everything after the project** (`<project>-<purpose>`: images, compose projects, volumes), so anyone can
   see whose it is.
-- **Test stacks and sandboxes** (acceptance runs, pilots, a lane's own stack): when done, `docker compose -p
-  <name> down -v --remove-orphans`. `-v` only on a stack made for that run, never on one that holds real data.
-- **Images: the current one and one rollback per component.** Making a new rollback tag removes the older one by
-  exact name (`docker image rm <repository>:<tag>`, no `-f`). Qa, pilot and experiment tags go in the task that made
-  them.
-- **Volumes**: dependency caches, `node_modules` and build-target volumes of a merged lane or a finished sandbox
-  are removed by exact name.
-- **Build cache** is shared and capped by the host's own timer. `--no-cache` adds a full set of layers: use it only
-  where the practice asks (a framework update), not by default.
-- **Dev servers run on demand.** A dev server, watcher or Storybook that nobody has opened for a day is stopped
-  and started again when needed; only the environments in the stage table stay up. Observed: a documentation dev
-  server held about half a CPU core for nine days and a long-lived dev container about 6.5 GB of memory, unseen.
-  Its start command is in the project's custom layer, so stopping it loses nothing.
+- **Test stacks and sandboxes:** retire only a finished, explicitly owned disposable lab after reconciling its
+  exact Compose project, all containers, mounts and data. Use ordinary scoped down; volume/orphan removal is
+  allowed only when each affected resource is proven disposable and within the task's authority. Never infer
+  that from a test-like name.
+- **Images:** retain current and one recoverable previous per component, plus protected candidates, all
+  running/stopped consumers and open plan/toolchain pins. Advance eligible old QA/pilot/rollback retirement in
+  the same task only after [exact scoped proof](#fast-bounded-retirement-batches). A newer tag is not deletion
+  authority.
+- **Volumes:** retire only proven regenerable, unmounted dependency/build volumes of a finished owned task,
+  after checking all container and rollback consumers. Use exact identity, never volume prune. A merged lane
+  alone is insufficient.
+- **Build cache** is a shared host resource under its existing operator retention policy. Confirm actual
+  limits and [GC activity](https://docs.docker.com/build/cache/garbage-collection/), not a presumed timer.
+  `--no-cache` adds a full set of layers: use it for the mandated framework receiving or another specifically
+  qualified cold build, not by default. Follow the [operation
+  matrix](docker-builds.md#choose-the-operation-from-the-changed-inputs).
+- **Dev servers run on demand outside registered stages.** Review idle task-owned servers for safe retirement;
+  do not stop the sole registered Storybook or Integration server merely because it has not been opened for a
+  day. Before stopping, prove lifecycle, data/rollback and actual ownership. Its start command and preserved
+  state belong in the custom layer.
 - **End of every task**: list your running dev servers and your stopped containers, tags and volumes (`docker ps -a --filter
   name=<project>`, `docker images "<project>*"`, `docker volume ls --filter name=<project>`), remove what the task
   made and no longer needs, and name what you removed in the final message.
@@ -166,8 +173,13 @@ rituals per candidate.
   protected runtime/rollback use. Use the builder's native exact-ID filter,
   one ID at a time, in dependency-safe leaf-first order. Recheck before
   removal, verify absence and preserved runtime identities afterward.
-  Multiple IDs in one filter are not assumed supported. Shared/ambiguous
-  records stay protected. A zero-byte/no-op removal is not success.
+  Use the existing exclusive operator admission that actually covers
+  competing build/GC/retirement writers. If automatic GC or another
+  worker can change the reviewed DAG during the operation, HOLD; changed
+  parents/children or unexpected added/disappeared IDs are an incident,
+  not proof of attributed savings. Multiple IDs in one filter are not
+  assumed supported. Shared/ambiguous records stay protected. A
+  zero-byte/no-op removal is not success.
 - Report actual work in one compact private receipt: inventory, candidates
   and holds, exact before/after identities, preservation/rebuild references (actual recovery proof only when required),
   monotonic phase durations, retired counts, exclusive allocated bytes,
@@ -191,18 +203,19 @@ The JSON field must be on the root object, not nested in a receipt; invalid or n
 The date is checked as a real calendar date and is due **on** the review day, not the day after.
 "While needed for history" is not a date.
 
-- A rollback copy (archive or tag) retires with the next successful update after which nobody would roll back to
-  it: the host keeps the current set and one previous set (rule 6), nothing older.
-- **A newer build retires the older one at once.** The step that releases or promotes a version also removes
-  what it superseded: intermediate candidates and `-rc` builds, retry and preview tags, labs of the old candidate,
-  `latest` pointing at an old build. What stays is the current set and one rollback with a review date. Delete
-  by exact tag or ID, only images no container runs, never with prune. A release receipt lists what it retired.
+- A rollback copy (archive or tag) becomes eligible after the next successful update only when the owner proves it is no longer required. Keep the current and one previous recoverable set, plus any additional protected/open-plan reference under rule 6.
+- **A newer accepted build triggers a retirement review in the same task.** Qualify superseded
+  intermediate/RC/retry/preview tags and lab bulk using the exact cohort proof above, preserving all protected
+  references and open review links. Remove only proved eligible resources by exact identity and non-force
+  operation, never prune. The receipt names removals, retained resources and explicit holds.
   *Observed 2026-12-08:* after three releases in a day one project still held four superseded candidate tags,
   an old RC pair and two retry builds.
 - A lab or evidence directory: 14 days unless its MANIFEST gives another date and the reason.
 - Anything else: 30 days.
 
-On the review date the owner deletes it, or writes a new date and why. `tools/host-footprint.py kept --root
+On the review date the owner verifies eligibility and retires only a proved disposable resource, or records
+the hold, owner, reason and new review date. A date alone does not authorize deletion of unique data, backup,
+rollback or open evidence. `tools/host-footprint.py kept --root
 <path>` lists what has no date or is past it (MANIFESTs, image archives, rollback and `pre-*` tags); the
 coordinator runs it on the host, each project before its own cleanup. Observed 2026-12-08: a 2.2 GB archive of
 superseded dev images kept "while needed for history" outlived two framework updates; a host scan the same day

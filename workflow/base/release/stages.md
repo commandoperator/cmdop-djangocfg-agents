@@ -37,6 +37,12 @@ The numbered steps in the [design flow](../design/README.md#stages) describe wor
 A small change skips the stages it does not touch (a backend fix has no stage 1); it never skips an exit it does
 touch. Stage 3 for an ordinary release of an existing site is the project's staging host, or none when the project
 has none: then stage 4 goes ahead with the rollback ready, and the project's custom layer says so.
+An existing docs-only static publication may use isolated artifact acceptance
+without a standing public RC only under its documented owner-approved direct
+publication procedure (for example an existing Nextra documentation site).
+Exact artifact/link/SEO, strict origin/public readback and paired asset
+retention/rollback still apply. This does not waive the new-site/redesign
+or changed-authentication/data release gates.
 
 **Optional browser proxy, signed SSR and third-party public OAuth MCP have
 feature-specific release gates, not automatic installation requirements.**
@@ -84,7 +90,9 @@ existing canonical Trusted Publishing gates.
    not start its own copy of them. A lane may run a task-scoped integration dev server only where the project
    admits it, and stops it when the task ends. **Storybook is not a per-lane server**: apply
    [one project, one running Storybook](../storybook/README.md#one-project-one-running-storybook).
-   A pinned review or rollback comparison keeps artifacts, not an additional live Storybook.
+   Ordinary review, including milestones, uses the same live HMR workbench and source-bound evidence. A frozen
+   interactive artifact is only the rare owner-approved exception in [HMR first](../storybook/live-first.md),
+   never an additional live Storybook.
    Other admitted labs follow rule 5.
 2. **What moves forward is a commit of `main`.** Develop and test in admitted lanes;
    the shared Stage 1 catalog runs from the committed canonical integration source
@@ -105,11 +113,15 @@ existing canonical Trusted Publishing gates.
    on `main`. Serving lines such as a shared Storybook mirror `main` plus pinned external versions; they are
    not a separate development branch.
    A long-lived stage environment builds from a **git worktree detached at its registered commit**, never from a
-   copied source tree. Advancing it is one heavy-write window: a paired database and media backup with a restore
-   check, `git checkout --detach <commit>`, `make update-images`, the schema check, `make update-runtime-check`
-   (MATCH) and the stage gates. Rollback is the previous commit, the rollback image tags and a dependency-volume
-   refresh, plus the backup restore only if the schema moved. No per-release exchange scripts. A code advance and a
-   framework update may share the window when neither migrations nor Dockerfiles change.
+   copied source tree. Advance the existing stage to the reviewed commit using the [operation
+   matrix](../host/docker-builds.md#choose-the-operation-from-the-changed-inputs). For changed mounted source
+   with unchanged runtime inputs use refresh or bounded reload/restart and verify the actual served commit,
+   installed runtime and affected gates. Do not call `make update-images` or refresh dependency volumes solely
+   because HEAD moved. Actual framework/runtime dependency receiving uses the mandatory cold build/frozen
+   install/installed-version check (MATCH) under its admitted host window. A data-writing change requires its
+   scoped database/media backup, schema and recovery gates in [data safety](data-safety.md). Rollback restores
+   the previous source/image, refreshes dependencies if they changed, and follows the reviewed data way back
+   if needed. No per-release exchange scripts or duplicate stage.
    The stage worktree is prepared once so a checkout can be mounted and built as is: a sparse set that excludes
    tracked secrets (`.env*` except examples, key and certificate files, provider key JSON), so they never reach a
    bind mount or a build context; the mountpoint directories that nested mounts need (media, staticfiles);
@@ -133,14 +145,17 @@ existing canonical Trusted Publishing gates.
    - is trimmed by its owner when the task ends, in the same task: the bulk (`source/`, toolchains, copied
      dependencies) goes, evidence and receipts stay. A folder without a manifest is reported to the owner.
 6. **Builds kept.** Release and preview builds: the current one, the previous one and anything a container mounts.
-   The rest goes when a new one is published. An image is also kept while an **open** plan pins it as its rollback
+   Review superseded builds for qualified retirement when a new one is accepted; do not remove protected or unknown resources. An image is also kept while an **open** plan pins it as its rollback
    or release candidate. A receipt or a closed plan that only records an image ID as history does not keep the
-   image; the receipt keeps the ID as text. Remove by exact image ID, never by prune, and record the bytes freed.
+   image; the receipt keeps the ID as text. Follow the [exact retirement
+   procedure](../host/disk-and-docker.md#fast-bounded-retirement-batches), including stopped consumers and
+   code-pin proof; record actual observed physical bytes, never use prune.
    Pinned toolchain images (code generators, native SDK builders, linters) that the project lists by digest in a
    checked-in toolchain list are kept like a current build; the stage table names the list (for example
    `deploy/toolchain-images.txt`). A tool must not hide its pin inside a script where retention cannot see it.
-   A build-only image (codegen, toolbox) has no rollback: the previous ID left untagged by a rebuild is removed by
-   exact ID in the same window, unless a container or an open plan uses it.
+   A build-only image may still be a required toolchain or previous reproducible input. Retain the previous
+   identity while needed for rollback, active jobs, reviewed pins or recovery. An untagged ID is not
+   disposable solely because a rebuild succeeded.
 7. **Before a heavy build**, the build host's storage preflight; the project's custom layer names the command and the
    free-space floor ([concurrency](../teamwork/concurrency.md)).
 
@@ -200,7 +215,7 @@ existing canonical Trusted Publishing gates.
    saw live there.** This is for the framework, a shared library or any project whose release is cut from `main`
    several times a week. Its Stage 2 runs from a worktree detached at `origin/main`, separate from every working
    checkout; Storybook and other serving lines mount the same worktree. A host timer (every few minutes, a light
-   window job) fetches; on a new commit it checks it out, migrates, restarts or reloads and runs the smoke. On a
+   window job) fetches; on a new commit it selects the necessary source refresh, migration, reload/restart or actual dependency image transition by the operation matrix, then runs the smoke. On a
    failed migration or smoke the stand returns to the previous commit and records the refusal. Every run writes
    one state file: commit, previous commit, promoted and smoked times, smoke result with its checks, refusal, a
    proof that the code runs from the stage tree (the imported file of the package), receipt path. **Release gate:**
@@ -216,9 +231,10 @@ existing canonical Trusted Publishing gates.
 
 ## After every release or promotion
 
-Retire what the new version superseded in the same window: candidates, intermediate tags and labs of older
-builds; keep the current set and one rollback with a review date
-([kept copies](../host/disk-and-docker.md#every-kept-copy-has-a-review-date)). The receipt lists what was retired.
+Review superseded candidates, intermediate tags and lab bulk in the same task; retire only proved disposable
+resources. Keep current and one recoverable previous set, plus protected/open-plan resources with review dates
+([kept copies](../host/disk-and-docker.md#every-kept-copy-has-a-review-date)). The receipt lists removals and
+holds.
 
 ## Who owns what
 

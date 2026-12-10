@@ -46,7 +46,7 @@ When the host has no Node, set `DEV_IMAGE` to the local project image that suppl
 
 Projects using the Django-CFG Docker workspace use its released `docker-cfg/` image recipe.
 Keep the shared toolbox and Storybook layers below, and source them from the framework release.
-A product image owned by another project is outside that build chain.
+A product image owned by another project is outside that build chain. Choose reload, restart, dependency receiving or an actual release by [changed inputs](docker-builds.md#choose-the-operation-from-the-changed-inputs), not by a blanket rebuild command.
 
 1. **Toolbox** (node, pnpm, Python; `uv` is not in it yet, see below): `docker-cfg/toolbox/`, the verified
    image compose names as `CANONICAL_TOOLBOX_IMAGE`. A shared build host keeps
@@ -73,12 +73,16 @@ docker build --build-arg BASE_IMAGE=<project>-toolbox:dev --build-arg PLAYWRIGHT
 Run it with the checkout mounted at the same path, the same port inside and out,
 `--ulimit nofile=65536:65536`, the polling env, and your uid. The full recipe is
 in `WORKBENCH.md`, section 2. Pass the image to the practice targets as
-`DEV_IMAGE=<project>-storybook-dev:local`. Rebuild after a release that changes
-either Dockerfile or the Playwright pin.
+`DEV_IMAGE=<project>-storybook-dev:local`. Build this dependency layer only on an actual qualified base,
+Dockerfile or browser/dependency pin change, inside the existing admitted host window. Reuse an already
+accepted compatible image/runner. Ordinary reviews, source and asset changes follow [HMR
+first](../storybook/live-first.md).
 
-`make update` runs `uv lock`, and the toolbox has no `uv` yet (a framework gap, reported 2026-12-01). Until it
-ships, run it with a pinned uv: `pip install --target /tmp/uv uv==<pin>` inside the container and
-`PATH=/tmp/uv/bin:$PATH`. An unpinned uv may rewrite `uv.lock` to a newer lock revision.
+`make update` runs `uv lock`. Verify the actual pinned toolchain and use the project's reviewed `UV` command.
+If its accepted toolbox lacks uv, use an already qualified pinned tool or an explicit bounded temporary
+install (`pip install --target /tmp/uv uv==<pin>` and `PATH=/tmp/uv/bin:$PATH`), not a new image solely for
+that omission. An unpinned uv may rewrite the lock. See [the runtime
+mapping](../upstream/development-runtime.md#explicit-development-runtime-mapping).
 
 On a fresh `node_modules`, the first story-suite run can fail with "Vitest
 failed to find the current suite" while Vite fills its deps cache. Run it once

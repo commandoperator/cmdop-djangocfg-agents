@@ -8,6 +8,77 @@ from the sparse set), [rule 6](../release/stages.md#rules) (builds kept) or
 project against the [checklist](#checklist) before its first Stage 3 and
 after any change to its Dockerfiles or compose files.
 
+## Ownership: one rule in three layers
+
+The shared Practice owns portable source, build, serving, security and
+retirement contracts. The host operator's private runbook owns actual
+Docker/containerd paths, disk floors, engine/OS and ingress settings,
+database/pooler and backup operations, build reservations and signing
+custody. Each product's custom layer owns its one stage table, checkout,
+Compose services, lock/volume mapping, routes, access, data classification
+and recovery procedure. Document an actual choice in its owning layer,
+not in three competing copies. Neither a shared recipe nor a host
+inventory transfers authority over another product's data or runtime.
+
+## Choose the operation from the changed inputs
+
+Start from the actual registered stage, its source revision, installed
+runtime and effective mounts, not from a new release number or a healthy
+container alone. The cheapest operation that can deliver the reviewed
+change is the default; retain all applicable stage exit gates.
+
+| Changed input | Operation in the existing owned environment | Required evidence |
+|---|---|---|
+| Mounted story/component/fixture/CSS/reference/asset or ordinary review | Sync reviewed source, use HMR on the one live workbench; no static compilation or image build | Actual mounted source, index/story IDs, affected render and focused review/test proof ([HMR contract](../storybook/live-first.md)) |
+| Mounted application code with unchanged runtime/locks | Refresh the existing checkout and use the app's actual reload mechanism | Exact served source, unchanged installed image/dependencies, affected smoke |
+| Config, importer map or mount change | One supervised process restart if needed; recreate only the same affected service when Compose/mount inputs require it, without building | Effective config/source and image IDs, original dependencies/data, route/access and smoke |
+| Changed baked application source | Build one exact source-owned candidate through the existing admitted image path, reuse qualified dependency layers where permitted | Source/recipe/lock and image provenance, frozen and installed checks, applicable release gates |
+| Actual framework dependency update | Reviewed `make update`, mandatory cold image build for mapped affected development services and frozen dependency-volume refresh | Exact official pins, frozen locks, installed-version equality, rollback and normal gates ([development runtime](../upstream/development-runtime.md)) |
+| Relevant base/OS/runtime/dependency/security-input change | Qualify affected immutable images once; reuse accepted TLS-family preflight only where its evidence matches | Exact base/architecture and security scope, final effective linked-runtime readback ([TLS reuse](../upstream/security-and-dependencies.md#qualify-each-immutable-tls-runtime-family-once)) |
+| Production release or actual Stage 3 candidate | Existing release procedure, exact accepted immutable candidate; do not rebuild it merely to promote to the next stage | Source-to-image-to-serving identity, applicable isolated acceptance, backup/rollback and public route/content checks |
+| Stale or failed inspection of a retained candidate | Correct/re-run the cheap read-only check on that exact artifact; hold on unknown or real failure | Same immutable identity and corrected proof; no automatic cold rebuild |
+
+A routine Practice-only update, unrelated source commit or upstream
+announcement is not by itself a reason to rebuild every image. Reuse the
+existing reload/watch mechanism. If the product already uses
+[Compose Watch](https://docs.docker.com/compose/how-tos/file-watch/),
+keep its sync/restart actions distinct from image rebuilds; no ordinary
+Storybook edit may select rebuild. Do not introduce a second watcher
+or allow implicit rebuild/prune outside the owned admission and
+rollback procedure. Actual
+framework dependency updates retain their mandated no-cache/pull (or
+reviewed local-only base) and frozen-install requirements. Use the
+existing [source-bound freshness](heavy-write-window.md#source-bound-release-freshness-before-an-immutable-build)
+gate when the operator has enrolled the receiving job. It checks before
+the writer, not after spending the disk. Never infer enrollment merely
+from a newer published Practice.
+
+## Source to installed to serving, with the way back
+
+Keep one source-owned receipt in the existing plan/release evidence.
+Bind the reviewed Git commit and build contexts, frozen input/lock and
+recipe hashes, actual base/runner and candidate image IDs, effective
+Compose/mount and dependency-volume mapping, and the security/credential
+gate results. Before activation, confirm the exact image ID to be
+started and the previous recoverable source, image and data contract.
+Activate separately from building (no implicit build after the gate).
+Verify the actual interpreter/packages and served source or artifact,
+not just container health. After a recreate, check the real route's
+convergence and the expected content/identity, auth/tenant denials and
+the affected service smoke. Preserve failure evidence before rollback.
+For a source-only refresh, prove no image/dependency/data change; do not
+manufacture new image or data receipts. For changed data/schema, follow
+[data safety](../release/data-safety.md); image rollback alone is not a
+data rollback.
+
+Record physical write budget and start/min/end on the actual devices
+when an admitted write occurs. At closure review the resulting
+identities and retire only verified disposable resources using
+[the retention procedure](disk-and-docker.md#fast-bounded-retirement-batches).
+A receipt records a hold with its owner and next review when retirement
+is not proved. Do not produce a new image or backup merely to prove
+ordinary source/HMR work.
+
 ## One deploy checkout per environment
 
 Each long-lived environment (Stage 2, 3, 4) runs from exactly one checkout.
@@ -16,7 +87,7 @@ Its path is the `Deploy checkout:` row of the project's
 production was started from. Before a release, the compose label
 `com.docker.compose.project.working_dir` of the running containers must equal
 that row; a mismatch stops the release until the row or the deployment is
-corrected. A development tree never serves an environment.
+corrected. A writer lane never serves a shared stage; a Stage 2 development server may mount its own registered clean integration checkout.
 
 ## Every serving image says where it came from
 
@@ -38,11 +109,15 @@ corrected. A development tree never serves an environment.
 
 ## Build context and secrets
 
-- Build from a directory: the compose `build.context` or `docker build <dir>`,
-  with a `.dockerignore` beside the Dockerfile that excludes `.env*` (except
-  examples), keys, certificates, provider key JSON and VCS metadata. Do not
-  pipe an archive into `docker build -`: in one project that path did not
-  apply `.dockerignore` and keys reached the image again.
+- Build from the reviewed directory context: the Compose `build.context`
+  or `docker build <dir>`. The effective ignore file is `.dockerignore`
+  at the context root, or the selected Dockerfile-specific
+  `<Dockerfile>.dockerignore` beside that Dockerfile, which takes
+  precedence. Check the effective rules of every admitted source context
+  against `.env*` (except empty examples), keys, certificates, provider
+  key JSON, VCS metadata and generated waste. Do not pipe an archive into `docker build -`: in one project
+  that path did not apply the intended ignore file and keys reached
+  the image again. See [Docker build context](https://docs.docker.com/build/concepts/context/#dockerignore-files).
 - Secrets reach containers at run time only, never through `COPY`, `ARG` or `ENV` with a value in a
   Dockerfile. At run time any of these is fine: compose `env_file`, compose secrets, or `environment:` entries
   interpolated from an untracked `--env-file` (`KEY: ${KEY}`). What fails is a value in a tracked file
@@ -153,7 +228,7 @@ its stage table.
   exact Dockerfile, current clean source/lock and independently
   verified successful base pull/build receipts. Only the exact
   qualified service omits --pull, and it still uses --no-cache.
-  All registry-resolvable services retain --no-cache --pull.
+  All registry-resolvable services selected by that framework update retain --no-cache --pull. This is not the default for ordinary source or Storybook updates.
   Never trust an unqualified local tag or skip frozen dependency
   and installed-version checks. See
   [development runtime](../upstream/development-runtime.md#qualifying-a-genuinely-local-only-docker-from-opt-in).
@@ -177,7 +252,7 @@ Run it read-only; it needs no rebuild.
 - [ ] Serving images carry the revision label; their files match that commit (`credential-gate --revision`).
 - [ ] Builds use a directory context with a `.dockerignore`; no archive piped to `docker build -`.
 - [ ] The credential gate runs before every `up` and passes on the serving images.
-- [ ] Secrets arrive by `env_file` or secrets only.
+- [ ] Secrets arrive only through reviewed runtime `env_file`, Compose secrets or runtime environment interpolation, never through a tracked value or image.
 - [ ] The preview covers every production route, or the gap is written with its owner.
 - [ ] Shared parts have one version across surfaces.
 - [ ] The stage table names the hotfix path (controller, or "full release only").

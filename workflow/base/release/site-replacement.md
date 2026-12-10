@@ -1,11 +1,15 @@
 # Replacing a live site: `new.<domain>` first
 
-A new version of a public site never replaces the live one in one step. It is
+A new public site or a redesign never replaces the live one in one step. It is
 published first at **`https://new.<domain>`**, looked at there by the owner and
 the agents, and only then takes over the main hostname. A private preview
 ([build host and previews](../host/build-host.md)) is a short-lived share for review
 during development; `new.<domain>` is the standing staging address of the
 release candidate.
+For ordinary existing-site releases and the narrowly owner-approved existing
+static documentation direct-publication procedure, use the documented
+[stage applicability](stages.md#the-line); a local immutable artifact test
+is not a new public staging site.
 
 ## What `new.<domain>` is
 

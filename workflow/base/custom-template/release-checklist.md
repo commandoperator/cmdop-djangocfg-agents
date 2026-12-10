@@ -9,12 +9,18 @@ The order follows the [stages](../release/stages.md); the search rows follow [si
 ## Stages 0–2: built and integrated
 
 - [ ] Every page and state of the roadmap has accepted references (stage 0).
-- [ ] Every page has stories, compared with its reference, light and dark, 390 and 1440, axe clean (stage 1).
+- [ ] Every affected page has stories, compared with its reference, light and dark, 390 and 1440, axe clean (stage 1); same HMR workbench, source/index evidence, no routine static build.
 - [ ] Live data through generated clients; components unchanged from their stories (stage 2).
 - [ ] Gates green once on the batch: type-check, tests, story suite, `make practice-check`.
-- [ ] Framework and practice current (`make practice-status`): no `BEHIND`.
+- [ ] Framework and Practice status checked with official published pins; exact locked and installed
+  identities verified. Any allowed unrelated frozen-release delta has the explicit reviewed admission receipt,
+  not a guessed waiver. Unknown/affected stale inputs HOLD.
 
 ## Stage 3: release candidate
+
+For a documented inapplicable stage under [stage applicability](../release/stages.md#the-line), record the
+reason and the actual required artifact/isolated acceptance and rollback evidence instead of inventing a
+public hostname.
 
 - [ ] Built from commit `<sha>` of `main`, clean tree; the same commit is the one stage 4 will deploy.
 - [ ] Served at `https://new.<domain>` (or the staging host) by the shared Traefik labels; no nginx in front.
@@ -35,7 +41,7 @@ The order follows the [stages](../release/stages.md); the search rows follow [si
 
 ## Stage 4: cutover
 
-- [ ] Rollback ready: the previous build or image kept, the way back written in one command.
+- [ ] Rollback ready: exact previous source/image and effective installed dependencies/data contract retained, tested way back recorded. Verify the candidate image ID and credential gate before activation; no implicit rebuild.
 - [ ] Release dump of every database the release writes, minutes before the switch, with its MANIFEST (time, commit,
   SHA-256, object count); restored once into a throwaway database for a migration that rewrites tables.
 - [ ] The live host's router moved to the new build in one reviewed change.
@@ -46,5 +52,5 @@ The order follows the [stages](../release/stages.md); the search rows follow [si
 
 - [ ] Sitemap resubmitted; coverage watched daily for a week; a report written.
 - [ ] `new.<domain>` either kept as the next staging address or removed from DNS, edge rule and labels in one change.
-- [ ] Labs of this release trimmed by their owner; only the current and previous builds kept.
-- [ ] Release dumps deleted once the release is accepted (or kept to the next release), noted in the plan.
+- [ ] Labs and superseded builds reviewed by their owner; proved disposable resources retired, current/previous and protected/open-plan references kept, holds and measured device deltas recorded.
+- [ ] Release dumps reviewed under the approved data-retention and recovery policy; authorized retirement or explicit hold recorded.

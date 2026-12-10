@@ -98,17 +98,21 @@ window.
 - **Release.** Release the lock directly to the next holder named in the
   queue, by mail to its inbox with a copy to the coordinator. Include the
   result, start/min/end bytes of both filesystems, phases and a receipt
-  path with its SHA-256. Images, volumes and services are left as the
-  receipt says; nothing is half-built.
-- **Read the answer, not only the exit code.** `retire` proves each removal with a
-  `removed <tag> <id>` line; a list of bare IDs exits 0 and removes nothing, so check
-  for those lines (or that the tags are gone). The window has five
+  path with its SHA-256. The receipt distinguishes accepted results from incomplete/failed outputs, retained
+  immutable artifacts with promotion HOLD and required recovery. Never activate or automatically delete an
+  incomplete output merely because the capacity lock was released.
+- **Read the answer, not only the exit code.** The current `retire` requires
+  the exact ID/TAG list and matching reviewed proposal; malformed, bare-ID
+  and unqualified lists are refused. Verify each actual removal and the
+  absence of the retired identity, not just a successful exit or logical
+  byte count. The window has five
   reserved admission outcomes: 75 (lock or slots busy), 76 (no grant),
   77 (OUTPUT_IMAGE_BUSY, machine-readable JSON), 78 (FRESHNESS_HOLD for enrolled build-only receiving), and 3
-  (`/var` headroom short); a phase never
-  exits with one of them, because the window passes a phase's code through. One
-  bounded wait loop in the project's window wrapper (callers write none) retries 75,
-  and 3 only when the window log shows no failed phase; any other code is a refusal
+  (`/var` headroom short). A phase's own exit code is passed through, so use the
+  receipt/log to distinguish a true admission refusal before any phase
+  from a failed or partial phase. One bounded wait loop in the existing
+  project wrapper retries genuine admission 75 or 3 only when no phase
+  started; any other code is a refusal
   to read and fix, never a reason to run again two minutes later. (2026-12-08: a retire that removed nothing was
   reported done, and a gate refused for running from a worktree was retried ten times.)
 - **Archives from a Mac.** A tar made on macOS carries `._*` resource files and

@@ -112,7 +112,7 @@ links and commands to them.
 | [previews.md](host/previews.md) | Reviewing through a private preview, and how an agent looks at what is built |
 | [heavy-write-window.md](host/heavy-write-window.md) | One heavy-write window for several projects: classes, grants, priority, release |
 | [disk-and-docker.md](host/disk-and-docker.md) | Disk, footprint and preflight, Docker cleaned as you go, stopping and retiring safely |
-| [docker-builds.md](host/docker-builds.md) | Images: one deploy checkout, revision label, build context, credential gate, hotfix path |
+| [docker-builds.md](host/docker-builds.md) | Portable ownership and operation matrix; source-to-installed-to-serving proof, credential gate, hotfix path |
 | [monitoring.md](host/monitoring.md) | Hourly coverage, immediate storage recovery, build windows and incident routing |
 
 **[release/](release/stages.md): the way to production**

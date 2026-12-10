@@ -84,8 +84,10 @@ restore of everything.
 
 ## After the change
 
-- Keep the release dump until the release is accepted (stage 5) and at most the next release after it; then delete
-  it in one step and note it in the plan. Dumps hold personal data: same access as the database, no copies to laptops.
+- Keep the release dump until acceptance and its reviewed recovery window close. At the next release review it
+  against the owner-approved retention policy; retire only the authorized expired copy when no incident,
+  rollback or legal/data custody requirement needs it. Record the disposition and any hold in the plan. Dumps
+  hold personal data: same access as the database, no copies to laptops.
 - Delete nothing of the host backup and no live volume as part of a release; trimming is the host operator's.
 - A rollback that needs the data way back is run by the project's release procedure: stop writes, restore the release
   dump into the live database (or apply the reverse migration), start the previous image, run the post-cutover checks.

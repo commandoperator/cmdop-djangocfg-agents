@@ -88,17 +88,17 @@ adapter. Record the chosen runner, commands and private preview in
 for visual and interaction review.
 
 For the independently locked app, run the following in a clean checkout. The
-sample package declares `check`, `build` and `build:storybook`. Use the script
-names from the actual app. Run its configured tests, including the story
-interaction and accessibility suite. A static Storybook build verifies bundling.
-The browser suite exercises behavior.
+sample package declares `check`, `build` and an explicit `build:storybook` script. Use the actual app scripts.
+An admitted new app/frozen dependency receiving or actual application release qualifies the app build. Run
+configured story interaction and accessibility tests on the single live workbench. Ordinary story/source
+reviews do not call `build:storybook`; use [HMR first](../storybook/live-first.md). A required frozen
+interactive review is separately approved.
 
 ```sh
 cd apps/web
 npm ci
 npm run check
 npm run build
-npm run build:storybook
 ```
 
 If a root npm workspace owns the lock, set `FE_DIR := .`, run `npm ci` at the

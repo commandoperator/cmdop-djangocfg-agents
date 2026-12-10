@@ -13,7 +13,8 @@ does not have says "none" and why.
 | 5 | After | — | — | monitors | `<monitor names>` |
 
 Storybook source: `<canonical repository/main or integrated source pins>`.
-One running catalog; use [the shared consolidation rule](../storybook/README.md#one-project-one-running-storybook).
+One running catalog; use [the shared consolidation rule](../storybook/README.md#one-project-one-running-storybook) and [HMR first](../storybook/live-first.md).
+Runtime mapping: `<actual frozen input/lock, services, image IDs, dependency volumes, reload/restart/build path and rollback>` ([operation matrix](../host/docker-builds.md#choose-the-operation-from-the-changed-inputs)).
 Browser automation: `<existing pinned browser runner or none with reason>`.
 Deploy checkout: `<path per environment; must equal the running compose working_dir label>`.
 Hotfix path: `<controller, or full release only>`.
