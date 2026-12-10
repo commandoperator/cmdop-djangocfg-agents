@@ -55,6 +55,68 @@ Review resource hygiene at entry/exit, weekly and after large batches;
 over-budget worktrees or disk pressure must advance qualified retirement,
 never authorize deletion of unique data or rollback resources.
 
+## Linked TLS release floors before expensive receiving
+
+A distribution package version, Python's linked TLS, a cryptography wheel's
+bundled TLS, and Node's linked TLS are independent observations. Verify
+the applicable reviewed floor for **each** inside the exact pinned
+candidate runtime before committing to a cold build; repeat on the final
+installed image and retain the readback. The floor and supported release
+line come from the owning advisory and image plan, not a static universal
+number. A linked version passing its floor does not establish provenance,
+support status or the distribution's backported patch level.
+
+Do not compare `ssl.OPENSSL_VERSION_INFO[:3]` as a semantic version.
+Python may report the actual stable OpenSSL 3.5.10 as the legacy tuple
+`(3, 5, 0, 10, 0)`; slicing it yields a false 3.5.0. Use the full
+`ssl.OPENSSL_VERSION` release banner, and fail closed on an unknown,
+forked, prerelease or unsupported decorated version. Use the read-only
+[stable release comparator](../tools/tls-version-floor.py) from the
+pinned Practice. Its adjacent [fixtures](../tools/tls-version-floor.test.py)
+exercise exact patched, old, malformed and independent bundled versions.
+
+For example, for a reviewed **Debian 13** candidate using the particular
+3.5.10 floor, run the following in that candidate (or pass observations
+from its actual interpreter to the pinned comparator). The paths and
+versions are examples of one accepted baseline, not defaults for other
+platforms or future security advisories:
+
+```sh
+set -eu
+gate=@workflow/base/tools/tls-version-floor.py
+linked=$(python -c 'import ssl; print(ssl.OPENSSL_VERSION)')
+python3 "$gate" --format openssl-banner --minimum 3.5.10 --observed "$linked"
+
+# Distribution patch revision is not a semantic triplet.
+package=$(dpkg-query -W -f='${Version}' libssl3t64)
+dpkg --compare-versions "$package" ge '3.5.10-1~deb13u1'
+
+# Only for a runtime that uses the separately bundled cryptography backend.
+crypto=$(python -c 'import cryptography; print(cryptography.__version__)')
+bundled=$(python -c 'from cryptography.hazmat.backends.openssl.backend import backend; print(backend.openssl_version_text())')
+python3 "$gate" --format stable-version --minimum 51.0.1 --observed "$crypto"
+python3 "$gate" --format openssl-banner --minimum 4.1.1 --observed "$bundled"
+
+# Probe the actual Node runtime, separately from Python and Debian packages.
+node_version=$(node -p 'process.versions.node')
+node_tls=$(node -p 'process.versions.openssl')
+python3 "$gate" --format stable-version --minimum 22.24.0 --observed "$node_version"
+python3 "$gate" --format stable-version --minimum 3.5.10 --observed "$node_tls"
+```
+
+Where the Node-only image has no Python, collect its two observations
+inside the exact image and run the pinned comparator on the owning build
+host. Do not substitute host Python/Node versions for image values. Use
+the distribution's own version comparator for its package revisions
+(including epoch and backports); a numeric TLS release floor cannot
+replace it. A vendor-decorated runtime version outside this comparator's
+strict format needs a separately reviewed vendor-specific gate, not
+suffix stripping. Missing required observations or a refused fixture
+hold the build. Qualify the cheap version predicate against an actual
+patched candidate plus known old/fork/prerelease negatives before the
+expensive writer. Reuse retained exact candidate images when already
+qualified; do not rebuild solely to correct a false-negative test.
+
 ## Independent package-family updates
 
 Normally `make update` selects the latest eligible versions of both
