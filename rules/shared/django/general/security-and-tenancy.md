@@ -116,38 +116,75 @@ A bot that talks to staff is a second sign-in surface, so it follows the same ru
 - **Groups are read-only.** Linking one needs an admin seat; buttons that act are refused in a group.
 - The platform bot token and webhook secret are plain write-only columns where the product's decision says so: never returned by a serializer, left out of the admin, masked in `repr`, never in a log line or a job argument.
 
-## The API is not on the internet
+## The public business API is an explicit protected door
 
-Owner rule, 2026-12-04, for every project from its first deploy. A public API is the widest door for bulk copying
-and attacks, and behind server rendering it cannot even tell visitors apart (all of them arrive as the site's own
-server).
+Owner decision, 2026-12-10: **an intentionally reachable, protected
+`https://api.<domain>` is the ordinary default** for products offering
+REST/JSON, browser, SDK, mobile, webhook or partner API clients.
+Publicly reachable is **not** anonymously readable or authorized.
+A project with no public business API can keep it closed and use
+[reviewed same-origin browser routes](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/frontend/djangocfg/api-and-others.md#browser-calls-when-the-api-is-closed).
 
-- **Django listens only on the project's internal Docker network**: API, admin, MCP and workers have no Traefik
-  router, no published port and no public DNS name of their own.
-- **Server rendering calls Django inside that network** by an explicit absolute internal origin (for example
-  `http://<project>-django:8000`), never through the public edge. When the API needs the visitor, the frontend
-  server forwards it as a signed, short-lived header that Django trusts only from that network.
-- **The browser never calls Django directly.** It calls the site's own origin, and only a listed set of method +
-  path: a route handler on the site forwards those to Django's internal origin, and where there is no Next server
-  (static export, realtime, large uploads) the gateway routes only the listed paths. A blanket `/api/*` rewrite or
-  path prefix to Django is the public API again. Page reads go through server rendering, not the browser. The
-  mechanics: [Browser calls when the API is closed](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/frontend/djangocfg/api-and-others.md#browser-calls-when-the-api-is-closed).
-- **Authorize the observed canonical operation, not URL spelling.** A trusted ingress may normalize a request
-  before the browser handler sees it. Check the actual method, reviewed operation, typed path and complete query;
-  forward exactly that admitted target to the fixed internal origin. Django applies that operation's own auth,
-  tenant/object scope and limits. Do not claim to recover discarded original bytes or trust browser original-URI
-  headers; an operation whose signature really binds raw bytes needs a separately proved earlier boundary.
-  Keep ingress sanitation and default-deny for unknown/ambiguous operations, unsupported methods and parameters.
-- **One server-issued visitor envelope.** Reuse the signed visitor receiver in the common edge layer for optional
-  visitor IP and public origin attribution. Explicit trusted socket peers and a server secret are required.
-  Neither a signed visitor nor an attributed origin grants account, tenant, entitlement, bot exemption or CSRF
-  authority. Preserve the actual connecting peer and ordinary authorization checks.
-- **Admin and operator tools are reached privately** (a CMDOP private preview), never through a public path, secret
-  or not: [Operator surfaces are private](#operator-surfaces-are-private).
-- **What must be public goes through one gateway host with an explicit allow-list**, path by path: a paid API by key,
-  MCP, provider webhooks and OAuth callbacks. Everything else answers 404 at the gateway.
-- **An exception is a recorded decision**: a project whose product is a public API writes it in
-  `@rules/custom/` together with the gateway allow-list.
+- **Keep Django's process on its private container network.** An approved
+  public `api.<domain>` router forwards only reviewed Host/method/path
+  business operations, not the full Django URL namespace. Workers,
+  databases, `/admin/`, private MCP, debug, schema of a closed API,
+  `/cfg/*` and dashboards remain unavailable on every public Host.
+  Never add a wildcard router to make one client work.
+- **Public does not mean anonymous.** Django keeps the authority:
+  deliberate session/JWT, OAuth, API key or webhook HMAC grants;
+  object/tenant/field/lifecycle permissions; limits on pagination,
+  queries, rate, spend and served data; privacy-safe audit.
+  A public Host, browser Origin, crawler flag or signed visitor
+  envelope never grants account or staff permissions.
+- **A browser can use the declared public API directly.** Configure
+  an explicit HTTPS typed client `api_url`, never a Docker hostname
+  or private secret in `NEXT_PUBLIC_*`. Validate exact CORS origins,
+  preflight and `Vary: Origin`; never reflect an arbitrary origin
+  with credentials. Cookie sessions need matching SameSite,
+  domain, CSRF and logout tests, and Bearer clients need controlled
+  refresh and per-user tenancy tests.
+- **A same-origin Next BFF or gateway is optional, not mandatory.**
+  A product whose API is deliberately closed, or which needs
+  a bounded first-party browser/cookie/stream surface, may
+  review an exact method, typed path and query allowlist.
+  Reject encoded ambiguous requests, untrusted forwarding
+  headers, wrong Origin, body overrun and unlisted operations.
+  Forward with private no-store by default; Django still checks
+  auth, tenant, CSRF, rate and spend. No blanket `/api/*` rewrite,
+  `PathPrefix(/cfg)`, or implicit server-side Next handler for
+  a static export.
+- **Server-side rendering stays private where used.** A real
+  renderer calls Django on its private service address rather
+  than via the CDN. Only an explicitly enabled signed SSR bridge
+  may attribute a public site or visitor, with exact trusted
+  peer/Host/path and expiry checks. It does not grant staff,
+  tenant or payment privileges. Test multisite canonical/OG,
+  renderer quotas and no internal URLs in HTML.
+- **Public third-party OAuth MCP is independently opt-in.** Only a
+  product with actual external MCP clients enables a public
+  profile with approved issuer/resource, PKCE/consent/stream,
+  Redis replay and negative tests. A private operator-key MCP
+  and the Admin have separate trust boundaries. Installing
+  Django-CFG does not auto-publish `/mcp` or `/cfg/mcp/`.
+  Do not retire legacy clients without a named migration.
+- **Protect delivered catalogue data, including caches.**
+  An intentionally public API host may still require a key for
+  bulk inventory, while SSR catalogue and narrow Saved/Compare
+  reads use a server-only key. Use the existing Cloudflare
+  E0/E1 Host/path observation and one edge list writer plus
+  Django per-identity/tenant entitlement, window, row/field
+  and distinct-item budgets. An origin counter misses cache-hit
+  HTML/Flight; prove which identity receives cached item-bearing
+  responses or hold that enforcement in shadow. Include alternate
+  list/detail/export/MCP routes, verified crawlers, assistants
+  and approved paid clients. Pick thresholds from seven-day
+  measured replay and rollback, not a universal `30 x 20` limit.
+- **Prove the chosen API boundary in the existing stages.**
+  Exercise real allowed/hostile CORS and credentials, CSRF on
+  cookie writes, anonymous versus logged-in tenant/field denial,
+  auth expiry, token refresh, quota, SSE, cache, raw/encoded path
+  negatives, public Admin 404 and source/image/ingress rollback.
 
 ## Operator surfaces are private
 
@@ -159,19 +196,22 @@ database consoles, the API schema and docs of a closed API, and any side service
 - **No public DNS name, no Traefik router, no published port** for an operator surface, on any environment that
   faces the internet. A secret path, an unlisted subdomain, basic auth or an IP allow-list alone is not private:
   scanners find hostnames through certificate logs and DNS within hours.
-- **It is reached through the machine's private tunnel**: the container is labelled
-  `cmdop.preview.name=<name>` (and `cmdop.preview.port=<port>` when it publishes several), its port published on
-  `127.0.0.1` only, and the team opens it through the private preview address of the server's machine, signed in
-  through the workspace ([previews](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/host/build-host.md#reviewing-a-private-preview-not-a-port)).
-  A guest gets a time-limited share link to that one surface. Adding the label on a production machine is the
-  machine owner's decision, like any exposure.
-- **Authenticated private transport plus ordinary application authorization.** The tunnel decides who may reach
-  the operator surface and enforces workspace identity, scoped access and revocation. Django retains its normal
-  staff sign-in, permissions and CSRF checks. For a verified tunnel-only deployment, an additional application-level
-  OTP/TOTP challenge is optional, not a mandatory release gate. Do not require enrollment, a package upgrade or
-  duplicate login infrastructure merely to add that challenge. This does not permit a public Admin route or replace
-  the tunnel with BasicAuth. Preserve existing protections until the private path and external/direct-origin denial
-  are actually verified.
+- **Use a qualified private browser-capable HTTP transport.** CMDOP
+  reverse preview supports browser GET/POST, cookies, WS/SSE and
+  revocation, but generic preview/MCP tool access is NOT proof of
+  a working Django Admin session. Its optional `cmdop.preview.name`/
+  `cmdop.preview.port` labels and loopback port require machine-owner
+  approval. Verify actual workspace authentication, request Host,
+  Origin/Referer, cookies and CSRF, Django staff MFA/OTP, expiry,
+  revocation, audit, redirects and emergency recovery on the REAL
+  browser link. Until admitted, use an independently verified private
+  Access ingress or authorized SSH forward; do not open Admin publicly.
+- **Private transport is not Django authorization.** Keep staff login,
+  OTP/TOTP/MFA, model/tenant/field permissions, CSRF and audit.
+  A disabled import/export feature must deny the actual named and
+  fallback routes, including on a private Admin. Do not relax an
+  existing MFA challenge merely because CMDOP workspace login works,
+  or treat a hidden button/global permission code as route denial.
 - **Django refuses the admin on public hosts** even if a router appears by mistake: `admin_access.allowed_networks`
   can restrict the caller network. Set `operator_access.hosts` for shared staff routes and
   `admin_access.hosts` if the admin uses a different private host. Guarded routes answer 404 on public hosts.
@@ -180,9 +220,13 @@ database consoles, the API schema and docs of a closed API, and any side service
   private admins use the admin path. The guard (`admin_access.hosts` naming only the private host) is what keeps
   `/admin/` at 404 on every public host; Django's W011 about the default path is expected on such a deployment.
   A project that moves from a secret path keeps the old path answering 404, not redirecting.
-- **Verify the private path through the real tunnel link**, signed in through the workspace, never with a request
-  that sets the private `Host` header by hand: the tunnel may forward another host to the application, and only
-  the real link shows it. The CMDOP preview reaches the application with the loopback host of the published port, so `admin_access.hosts` lists the preview host plus `localhost` and `127.0.0.1` (loopback cannot reach Django through the public proxy). Guard by host, not by network: preview requests carry the edge address in `X-Forwarded-For`, so `admin_access.allowed_networks` set to loopback or the gateway would refuse the preview. *Observed 2026-12-08:* a forged-Host check answered 302 while the real link gave 404.
+- **Verify stable native `/admin/` on the real private link.**
+  The preview may rewrite upstream Host to localhost, consume
+  Authorization or alter Origin/Referer. A successful bare GET
+  or hand-set Host is NOT a browser authorization gate: test
+  actual login/MFA, cookies/CSRF, allowed CRUD, denied transfers,
+  logout/revocation and public-host 404. The product's frontend
+  Admin shell is not Django's native Admin.
 - **Without CMDOP** the same rule holds with another private path the owner chooses (a zero-trust access proxy, an
   SSH forward for a one-off); the choice is recorded in `@rules/custom/`. Never a public login page in front of it.
 - **Check with [`tools/outside-check.py`](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/workflow/base/tools/outside-check.py)**:
@@ -224,11 +268,15 @@ are **server-owned**.
 - Is tenant scope derived from server-side identity **before** any object is
   loaded, rendered, or enqueued?
 - Does the endpoint use its intended auth mechanism, at least privilege?
-- Is Django reachable only on the internal network, and is every public path on the gateway allow-list?
-- Does the browser reach only a listed set of method + path on the site origin (no blanket `/api/*` rewrite or prefix
-  to Django), and does the built bundle contain no internal hostname?
-- Is every operator surface (admin, dashboards, monitoring, side services) without a public DNS name, router or
-  port, reached only through the private tunnel, and does every public host answer 404 for it?
+- Does the business API have an explicitly approved public Host and
+  exact method/path, Django auth/tenant/field/quotas, CORS/CSRF and
+  no unlisted Admin, schema or private MCP exposure?
+- Is the browser's selected direct `api.<domain>` or optional bounded
+  same-origin BFF supported by real client tests, without internal
+  Docker URLs or credentials in built bundles?
+- Is every operator surface denied on ALL public Hosts, with a
+  qualified private browser HTTP transport, Django staff MFA/CSRF,
+  role/field restrictions and revoked-session tests?
 - Is any client-supplied value being trusted as authorization or as a price?
 - Are secrets absent from responses, logs, generated artifacts and task
   arguments?

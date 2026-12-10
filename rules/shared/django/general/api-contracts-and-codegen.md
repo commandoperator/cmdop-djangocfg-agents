@@ -224,6 +224,16 @@ pattern on `retrieve` (a router's default lookup is `{id}`; set
 (`orders.all`) on `list`. Only GET operations get a query; a mark on a write
 changes nothing in the client.
 
+OpenAPI `security` and per-view Django permission/tenant/field
+checks remain authoritative for either direct public `api_url` or
+an explicitly opted-in site BFF. Generated `x-cfg-browser` and
+`browser_reviewed` operation metadata describes a selected
+transport; it NEVER grants public ingress, account rights,
+anonymous catalogue export, staff access or `/cfg/*`.
+Direct-API clients do not need the optional reviewed BFF
+compiler, but their actual published Host/method/auth/CORS/
+CSRF/quotas and installed rollback still need qualification.
+
 Before any external client tool runs, django-cfg validates the generated
 document with the equivalent of `manage.py spectacular --validate
 --fail-on-warn`. `DJANGO_CFG_GEN_ALLOW_SCHEMA_WARNINGS=1` is an explicit,

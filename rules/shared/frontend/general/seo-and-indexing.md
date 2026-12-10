@@ -158,8 +158,10 @@ test conversion, the server event appears in the first-party analytics.
 ## Protection without leaving search
 
 Protect the data, not the site: challenges and limits only on catalogue paths, by network, rate and crawl shape,
-at the edge first; verified search bots, AI search, assistants and render paths are never challenged; the API is not
-on the internet ([security and tenancy](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/general/security-and-tenancy.md#the-api-is-not-on-the-internet)).
+at the edge first; verified search bots, AI search, assistants and render paths are never challenged.
+An explicitly protected public `api.<domain>` may serve business clients, but bulk
+catalogue extraction still needs tenant/key budgets and cached-delivery coverage
+([security and tenancy](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/general/security-and-tenancy.md#the-public-business-api-is-an-explicit-protected-door)).
 Never: Bot Fight Mode on a zone that also serves an API (it cannot be skipped), e-mail obfuscation together with a
 disallowed `/cdn-cgi/`, a challenge on robots.txt or sitemaps.
 

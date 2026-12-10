@@ -131,11 +131,43 @@ were dropped on purpose and are not coming back.
   Nothing resolved is an `APIConfigurationError` before `fetch`, never a
   silent request to the page's own origin.
 
+### Browser calls to a protected public business API
+
+A reviewed public `https://api.<domain>` is the ordinary transport
+for a product's explicitly authorized browser, SDK and mobile
+business API. Configure the typed client with a public HTTPS
+`NEXT_PUBLIC_API_URL` or `configureApi({ apiUrl })`, never with
+a private Docker address or key. Django checks each operation's
+auth, tenant, object and field permissions, API quotas and
+pagination. Select only trusted credentialed CORS origins,
+handle preflight and `Vary: Origin`, and test cookie-domain/
+SameSite/CSRF, Bearer refresh/logout, stream and retry behavior
+as applicable. A public API host does **not** mean anonymous
+bulk catalogue, public Admin, private `/cfg/*` or operator MCP.
+
+Use a narrow protected SSR/catalogue projection when bulk data
+needs a server-only key. Existing Cloudflare E0/E1 edge observation
+must include cached item-bearing HTML/Flight delivery; a Django
+origin-only counter cannot measure item coverage delivered from
+cache. Enforce only after seven-day owner-approved shadow/replay
+thresholds and a known rollback, preserving verified crawlers,
+human readers, user-triggered assistants and paid clients.
+No global BFF, extra collector or universal `30 x 20` quota
+follows from choosing a separate API host.
+
 ### Browser calls when the API is closed
 
-Django has no public host ([security and tenancy](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/general/security-and-tenancy.md#the-api-is-not-on-the-internet)),
-yet a reactive page still calls the API from the browser. **The browser calls only the site's own origin, and only
-a listed set of method + path; everything else answers 404.** One contract, two places that enforce it:
+The remainder of this section applies **only** to a product that
+intentionally keeps its business API private or opts into reviewed
+same-origin browser transport. Its handler/codegen requirements
+are NOT mandatory for an approved direct `api.<domain>` client
+or a static export with no server runtime.
+
+In this **closed-API** mode Django has no public business API
+host, yet a reactive page may need a small authorized subset.
+The browser calls only its reviewed site origin on explicit
+method/path rules; all other operations return 404.
+One contract with two supported enforcement points:
 
 | Call | Goes through |
 |---|---|
@@ -168,9 +200,12 @@ a listed set of method + path; everything else answers 404.** One contract, two 
   a 502 without internals when Django is unreachable.
 - **Edge challenges stay off the listed API paths.** A script call cannot solve a browser challenge: bot rules
   and challenges apply to page paths, the listed API paths get per-visitor limits in Django instead.
-- **The backend and the frontend packages move together.** A framework release can move a page the backend
-  links to (an OAuth consent page, a callback); the release that takes the backend version takes the matching
-  `@djangocfg` packages in the same window, and the gate opens that flow end to end. *Observed 2026-12-08:* a
+- **Enabled cross-package flows move together.** When a product
+  actually uses a frontend OAuth consent page, BFF callback or
+  widget requiring matching framework and `@djangocfg` versions,
+  take the compatible packages in the same qualified window
+  and test that flow end to end. An API-only product with no
+  enabled BFF/OAuth does not need those frontend upgrades. *Observed 2026-12-08:* a
   backend on a newer framework sent MCP consent to a frontend route the older frontend package did not have;
   the gate rolled the release back.
 - **Responses are `Cache-Control: private, no-store`** unless the entry is marked public. *Why:* the API now shares
@@ -180,8 +215,8 @@ a listed set of method + path; everything else answers 404.** One contract, two 
   `configureApi({ apiUrl: process.env.DJANGO_INTERNAL_URL })` in server-only code (`instrumentation.ts`, a
   `server-only` module). For the framework handler at `app/api/[...path]/route.ts`, set
   `NEXT_PUBLIC_API_PROXY_URL=/api` so the browser calls the route handler on the same origin.
-- **Server-side calls take the private network, in every stage.** Server rendering and any backend-to-backend
-  call reach Django at `DJANGO_INTERNAL_URL` (a bare `http(s)` origin on the container network, validated: no
+- **An enabled server renderer uses the private network in every stage.**
+  Server rendering and backend-to-backend calls reach Django at `DJANGO_INTERNAL_URL` (a bare `http(s)` origin on the container network, validated: no
   credentials, no path), **never** through the public origin and the CDN: that path adds the edge round trip and
   fails in bursts (`ETIMEDOUT`). Production sets it like Stage 3 does; a stage where it is unset renders through
   the public host and is not a rehearsal of production. *Observed:* about 300 failed SSR fetches in 40 minutes on a
@@ -193,7 +228,8 @@ a listed set of method + path; everything else answers 404.** One contract, two 
   (`WEBSITE_THROTTLE_EXEMPT_IPS` or the project's equivalent). The release gate at Stage 3 and 4 checks it: an SSR
   page renders through the internal origin, Django logs the renderer's address, and a burst of SSR requests returns
   no 429.
-- **The internal call keeps the public host.** A Django that picks a site, brand or tenant by `Host`, or builds
+- **An enabled multisite renderer keeps the reviewed public host.**
+  A Django that picks a site, brand or tenant by `Host`, or builds
   absolute URLs (`build_absolute_uri` for canonical, `og:image`, sitemaps), sees `<project>-django:8000` on an
   internal call and serves the wrong site with internal links. The renderer sends the public host (and https) in
   a header that Django accepts only with a valid service signature and only for hosts in its own allow-list,
@@ -210,7 +246,8 @@ a listed set of method + path; everything else answers 404.** One contract, two 
 - **Check from outside before release**: an unlisted path under the handler and the admin path answer 404; the
   schema path answers 404; the built `.next/static` contains no internal hostname (`grep -r <project>-django`).
 
-Use `createApiProxyRoute` from `@djangocfg/nextjs/api-proxy`. Generate its method and path entries
+For an **opted-in Next server BFF**, use `createApiProxyRoute`
+from `@djangocfg/nextjs/api-proxy`. Generate its method and path entries
 with the TypeScript target's `browser_tags` or the schema's `x-cfg-browser: true`. Run
 `pnpm exec djangocfg-check-static-origin` after building the frontend.
 
