@@ -102,9 +102,9 @@ window.
   receipt says; nothing is half-built.
 - **Read the answer, not only the exit code.** `retire` proves each removal with a
   `removed <tag> <id>` line; a list of bare IDs exits 0 and removes nothing, so check
-  for those lines (or that the tags are gone). The window has four
+  for those lines (or that the tags are gone). The window has five
   reserved admission outcomes: 75 (lock or slots busy), 76 (no grant),
-  77 (OUTPUT_IMAGE_BUSY, machine-readable JSON), and 3
+  77 (OUTPUT_IMAGE_BUSY, machine-readable JSON), 78 (FRESHNESS_HOLD for enrolled build-only receiving), and 3
   (`/var` headroom short); a phase never
   exits with one of them, because the window passes a phase's code through. One
   bounded wait loop in the project's window wrapper (callers write none) retries 75,
@@ -144,6 +144,104 @@ window.
   tags to their current SHA-256, so an outdated or incomplete manifest is a
   refusal. `status` shows holders, headroom and the queue. The project's
   phases stay its own commands; the tool adds no build logic.
+
+### Source-bound release freshness before an immutable build
+
+A capacity grant admits disk use, not a particular release forever.
+For enrolled framework receiving jobs, the existing host-window checks
+official release identities after acquiring the window, before the
+first write. It covers build-only immutable transactions, not stage
+activation, deployment, publication or customer data changes.
+Unenrolled jobs preserve their current behavior and do not claim
+freshness qualification.
+
+The existing framework.mjs tool has a read-only freshness command:
+
+    node @workflow/base/tools/framework.mjs freshness --project "$PWD" --py-dir solution/projects/django --fe-dir solution/projects/frontend
+
+It checks the selected Python registry lock, npm manifests/importers/
+package pins, generator pin and installed Practice manifest; reads
+official PyPI/npm and exact public Practice tag/manifest identities.
+Its JSON schema 1 contains started_at, observed_at, pinned and latest.
+Each release identity contains version and identity (SHA-256 of
+official artifact metadata, or Practice tag commit and manifest hash).
+All synchronized core members must be visible together. This is not
+a replacement for publication-age, frozen install/integrity,
+strict Practice, installed-runtime or provenance gates.
+
+Operator setup in the existing trusted host configuration:
+release_freshness.required_projects lists enrolled mailboxes;
+public_key is an absolute trusted reviewer public key path and
+public_key_sha256 its hash. reader_argv is a fixed argument vector
+with absolute executable, ending in the pinned framework.mjs freshness
+command or a reviewed equivalent runner. reader_files maps absolute
+source/executable paths to SHA-256 (include framework.mjs,
+generator-pins.json and actual runtime/wrapper pins). The reader receives
+--project, --py-dir and --fe-dir; read the source without changing it.
+No credential in argv, no project-controlled registry command, and
+no network lookup from inside an active image build.
+
+The receiving owner prepares a review JSON (schema 1); the coordinator
+signs the exact bytes using OpenSSL dgst -sha256 with a reviewed RSA
+or ECDSA signing key. The private key stays with the coordinator,
+never the receiving builder or Git. Enrolled invocations require
+--release-review and --release-signature absolute regular paths.
+The review keys are:
+
+- project, source (canonical absolute Git checkout), commit (full HEAD),
+  python_dir/frontend_dir (relative configured directories; empty only
+  for an absent framework family);
+- locks (relative file paths and SHA-256: every configured uv.lock,
+  pnpm-lock.yaml and @workflow/practice.lock), runner_files (nonempty
+  tracked executable/build inputs and hashes, separate from locks);
+- phase_sha256 (SHA-256 of compact JSON ordered pairs [name, command],
+  Python json.dumps ensure_ascii=True, separators=(",", ":"); strip
+  both values as host-window does), reader_sha256 (SHA-256 of compact
+  sorted-key JSON object with argv=reader_argv and files=reader_files);
+- write_images (sorted normalized mutable claims, including rollback
+  refs), rollback (exact ordered SRC=DST arguments), images (runner,
+  current and previous, each a nonempty exact ref-to-sha256-ID map);
+- pinned (complete frozen identity map from the trusted reader),
+  issued_at and expires_at (UTC), build_only=true, waiver=null or the
+  exact reviewed unrelated-change exception.
+
+The signer owns complete applicable family and runner scope, the
+reviewed actual image/lock pins and the build-only phase contract.
+Arbitrary shell command semantics cannot be inferred by this gate.
+Phases run from the reviewed checkout. This is the existing trusted
+host-operator configuration/execution boundary, not isolation against
+a hostile same-UID operator. Do not trust a project-substituted config.
+Provision signing custody through the existing authorized operator.
+
+A review lasts at most 30 minutes, a fresh marker at most 60 seconds
+with a 45-second reader timeout. Exact pinned/latest identities accept.
+Unknown, stale, regressed, mixed or same-version changed identities
+hold. A newer release requires source qualification if it affects
+enabled security/codegen/runtime/transport. Only an explicitly reviewed
+unrelated delta may be waived, with waiver containing impact="unrelated",
+a nonempty reason naming the impact review, and latest equal to the
+exact new identity map. The review lifetime is then at most 15 minutes.
+A signed review is consumed once, atomically in the existing host-state
+namespace before its write attempt, not a reusable retry allowance.
+
+Before rollback-tag writes and again just before the first phase if
+tagging occurred, verify the actual source, lock/runner hashes, images
+and fresh readback. Refusal writes a private receipt and exits
+78 FRESHNESS_HOLD; never automatically retry this code. After all
+successful build-only phases, re-read the official markers. Publication
+during the transaction, unknown readback or drift holds promotion.
+Keep the immutable result and rollback, with artifact_result=OK and
+freshness.promotion=HOLD where the actual phases succeeded. Do not
+abort/delete in-flight artifacts for publication churn, or infer
+deployment approval from a freshness PASS.
+
+Tests cover equality, no writer on stale/unknown/applicable changes,
+signature and source/phase/runner/image drift, single-use unrelated
+waiver, and publication after the writer. Separately qualify the
+trusted reader, signing custody, source-specific admission and
+installed executable before enrolling a production project. Practice
+publication alone does not change the installed host tool or authorize
+a signing key.
 
 ### Image retirement release-code pin proof
 

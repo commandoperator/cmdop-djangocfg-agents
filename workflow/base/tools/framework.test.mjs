@@ -4,8 +4,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { admitPublication, artifactReachable, FIRST_PARTY_PUBLICATION_AGE_MS, alignNpm, checkPnpmVersion, compare, pythonPin, readPins, statusLine, targets, validatePlan, verifyLocks } from './framework.mjs';
+import { admitPublication, artifactReachable, FIRST_PARTY_PUBLICATION_AGE_MS, alignNpm, checkPnpmVersion, compare, pythonPin, readPins, releaseFreshness, statusLine, targets, validatePlan, verifyLocks } from './framework.mjs';
 
 const core='@djangocfg/ui-core', api='@djangocfg/api', widget='@djangocfg/widget-data';
 function fixture(t, python='2.4.138', frontend='2.1.671') {
@@ -526,4 +527,67 @@ test('UV and PNPM default to the pinned dev image, host tools only without one',
   assert.match(run('DEV_IMAGE=a','PNPM_IMAGE=b'),/--entrypoint pnpm "?b"?/);
   assert.match(run('DEV_IMAGE=a','UV=custom-uv'),/^UV=custom-uv$/m);
   assert.match(run('DEV_IMAGE=a','UV_IMAGE='),/^UV=uv$/m);
+});
+
+
+function freshnessFixture(t,{python='2.4.140',npm='2.1.678',practice='3.6.65',latestPractice='3.6.66'}={}) {
+  const f=fixture(t,python,npm);
+  const workflow=join(f.root,'@workflow');
+  mkdirSync(join(workflow,'base'),{recursive:true});
+  const old=Buffer.from(JSON.stringify({version:practice,files:{'base/README.md':'a'.repeat(64)}})+'\n');
+  const newer=Buffer.from(JSON.stringify({version:latestPractice,files:{'base/README.md':'b'.repeat(64)}})+'\n');
+  const oldCommit='a'.repeat(40), newCommit='b'.repeat(40);
+  writeFileSync(join(workflow,'base/manifest.json'),old);
+  writeFileSync(join(workflow,'practice.lock'),JSON.stringify({version:practice,manifest:createHash('sha256').update(old).digest('hex')}));
+  const tags=()=>new Map([[practice,oldCommit],[latestPractice,latestPractice===practice?oldCommit:newCommit]]);
+  const manifest=async commit=>commit===oldCommit?old:newer;
+  const read=async url=>{
+    if(url.includes('pypi.org')){
+      const version=/django-cfg\/(\d+\.\d+\.\d+)\/json$/.exec(url)?.[1]??'2.4.140';
+      return {info:{name:'django-cfg',version},urls:[
+        {filename:'django_cfg-'+version+'-py3-none-any.whl',packagetype:'bdist_wheel',yanked:false,digests:{sha256:'a'.repeat(64)},url:'https://files.pythonhosted.org/packages/fixture.whl'},
+        {filename:'django_cfg-'+version+'.tar.gz',packagetype:'sdist',yanked:false,digests:{sha256:'b'.repeat(64)},url:'https://files.pythonhosted.org/packages/fixture.tar.gz'}]};
+    }
+    const [encoded,versionRaw]=url.split('registry.npmjs.org/')[1].split('/');
+    const name=decodeURIComponent(encoded),version=versionRaw==='latest'?(name===widget?'0.1.30':'2.1.678'):versionRaw;
+    return {name,version,dist:{integrity:'sha512-'+Buffer.alloc(64).toString('base64'),tarball:'https://registry.npmjs.org/'+encoded+'/-/fixture-'+version+'.tgz'}};
+  };
+  const options={read,tags,manifest,now:()=>Date.parse('2026-12-10T12:00:00Z')};
+  return {...f,options};
+}
+
+test('freshness observes exact pinned and latest artifacts, complete core and official Practice tag',async t=>{
+  const f=freshnessFixture(t,{latestPractice:'3.6.65'});
+  const result=await releaseFreshness(f.root,f.pins(),f.options);
+  assert.deepEqual(result.pinned,result.latest);
+  assert.equal(result.pinned.practice.version,'3.6.65');
+  assert.equal(result.pinned['@djangocfg/nextjs'].version,'2.1.678');
+  assert.equal(Object.keys(result.pinned).length,14);
+  assert.match(result.pinned['django-cfg'].identity,/^[a-f0-9]{64}$/);
+});
+
+test('freshness sees newer official versions without rewriting frozen input',async t=>{
+  const f=freshnessFixture(t,{python:'2.4.139',npm:'2.1.677'});
+  const lock=readFileSync(join(f.py,'uv.lock'));
+  const result=await releaseFreshness(f.root,f.pins(),f.options);
+  assert.equal(result.pinned['django-cfg'].version,'2.4.139');
+  assert.equal(result.latest['django-cfg'].version,'2.4.140');
+  assert.equal(result.latest[core].version,'2.1.678');
+  assert.equal(result.latest.practice.version,'3.6.66');
+  assert.deepEqual(readFileSync(join(f.py,'uv.lock')),lock);
+});
+
+test('freshness refuses stale lock, missing Practice, unknown and mixed registry evidence',async t=>{
+  const f=freshnessFixture(t);
+  const options=f.options;
+  await assert.rejects(releaseFreshness(f.root,f.pins(),{...options,tags:()=>new Map()}),/Practice tag unavailable/);
+  await assert.rejects(releaseFreshness(f.root,f.pins(),{...options,read:async u=>{
+    if(u.endsWith('/latest')&&u.includes('nextjs'))return {...await options.read(u),version:'2.1.677'};
+    return options.read(u);
+  }}),/not fully visible/);
+  await assert.rejects(releaseFreshness(f.root,f.pins(),{...options,read:async u=>{
+    const d=await options.read(u);if(u.includes('pypi.org'))d.urls[0].yanked=true;return d;
+  }}),/yanked Python artifact/);
+  writeFileSync(join(f.fe,'pnpm-lock.yaml'),readFileSync(join(f.fe,'pnpm-lock.yaml'),'utf8').replace('2.1.678','2.1.677'));
+  await assert.rejects(releaseFreshness(f.root,f.pins(),options),/pnpm lock is not aligned/);
 });

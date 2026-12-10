@@ -61,14 +61,36 @@ A regrouping is a change like any other, done in one lane and checked:
    still fail to load. Then check the built index (count, groups, largest group),
    render one story from every group in a browser, and screenshot the sidebar
    with the roots in order.
-5. Publish a revision-qualified private review link ([previews](../host/build-host.md));
-   earlier review links stay open until their reviews close.
+5. For ordinary review, record the current LIVE private Storybook link,
+   exact served Git SHA, story IDs, index digest and reference/Compare
+   screenshot evidence. Do NOT run a static Storybook build merely
+   because a story moved or the owner is reviewing it. A frozen
+   navigable review-<sha> snapshot is a separate owner-approved rare
+   exception when this source-bound evidence is insufficient; existing
+   open immutable reviews remain available.
+
+Routine edits follow the [live-first refresh and rare immutable exception
+policy](live-first.md). Preserve stable story IDs, and validate a new
+importer after one supervised dev-process restart if necessary.
 
 ## Review links to a Storybook
 
-A link sent for review names the revision (`/review-<sha>/...`), not a moving
-alias, and is kept until that review is closed in the plan; a refresh never
-rewrites or deletes it. The static server sends `Cache-Control: no-cache` for
-the mutable entry files (`index.html`, `iframe.html`, `index.json`,
-`project.json`); hashed assets may be cached for good. A story that seems
-missing after a refresh is first checked with a fresh index, not rebuilt.
+Distinguish **two kinds of links** explicitly:
+
+- The one live private dev Storybook is a MOVING preview. Normal design
+  review uses it with an immutable evidence record: source Git SHA,
+  exact story IDs, index digest, reference/Compare screenshots, and
+  review outcome. It is not a frozen interactive artifact, so never
+  present its current URL as if it could show an old source forever.
+- A previously published review-<sha> static link IS a frozen snapshot;
+  keep it until that specific review closes. Create a NEW frozen
+  interactive link only for an independently approved, rare case
+  where a navigable past state is required after the live source
+  moves and the recorded evidence bundle is insufficient. Verify the
+  full source/image inputs and admitted resource budget first.
+  Never silently regenerate or overwrite a still-open review.
+
+The static server sends Cache-Control: no-cache for mutable entry
+files (index.html, iframe.html, index.json and project.json); hashed
+assets may be cached. If a live story seems missing, check the fresh
+index, source mounts/importer and real dynamic import BEFORE building.

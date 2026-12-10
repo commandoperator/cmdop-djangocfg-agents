@@ -132,6 +132,7 @@ links and commands to them.
 |---|---|
 | [storybook/README.md](storybook/README.md) | Story-first development; the workbench runbook (the scripts beside it) |
 | [storybook/structure.md](storybook/structure.md) | Sections and pages: roots, grouping by the user's job, stable IDs, review links |
+| [storybook/live-first.md](storybook/live-first.md) | Mandatory HMR, source-bound live reviews, rare frozen interactive exception and dependency-image receiving |
 | [design/README.md](design/README.md) | The design flow: discover, explore, distill, wireframes L1–L4, references, reviews, hand-off to stories |
 | [design/guides-upkeep.md](design/guides-upkeep.md) | Keeping a project's design guides alive |
 
@@ -159,7 +160,7 @@ links and commands to them.
 
 | Tool | What | Page |
 |---|---|---|
-| `framework.mjs` | framework versions: status, update, finish | [framework-updates.md](upstream/framework-updates.md) |
+| `framework.mjs` | framework versions: status, update, finish, read-only source-bound release freshness | [framework-updates.md](upstream/framework-updates.md) |
 | `framework-images.py` | development images and runtime check after a framework update | [framework-updates.md](upstream/framework-updates.md) |
 | `lane-audit.py` | worktree budget, admission, doctor | [lanes.md](teamwork/lanes.md) |
 | `host-footprint.py` | host footprint and retention classes; `kept`: kept copies without a live review date | [build-host.md](host/build-host.md), [disk-and-docker.md](host/disk-and-docker.md#every-kept-copy-has-a-review-date) |

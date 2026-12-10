@@ -4,6 +4,7 @@
 |---|---|
 | this page | Story-first development: states, references, widths, MCP, themes, locales |
 | [storybook-structure.md](structure.md) | Sections and pages: the roots and their order, grouping by job, moving stories without breaking IDs, review links |
+| [live-first.md](live-first.md) | Mandatory HMR-first review, source evidence, rare frozen exception and image rebuild triggers |
 | [design/to-storybook.md](../design/to-storybook.md) | From an accepted reference to a story: precedence, typed mocks, the done gate |
 | [build-host.md](../host/build-host.md) | Private previews of the dev server and Storybook |
 | [Standalone frontend](../start/standalone-frontend.md) | Project-owned React/Vite workbench and application adapter |

@@ -86,7 +86,7 @@ def mark_waiting(project, on):
         os.unlink(path)
 
 
-EXIT_BUSY, EXIT_NO_GRANT, EXIT_FLOOR, EXIT_OUTPUT_IMAGE_BUSY = 75, 76, 3, 77
+EXIT_BUSY, EXIT_NO_GRANT, EXIT_FLOOR, EXIT_OUTPUT_IMAGE_BUSY, EXIT_FRESHNESS_HOLD = 75, 76, 3, 77, 78
 
 
 def alive(pid):
@@ -471,6 +471,249 @@ def release_image_write_locks(handles):
         os.close(handle)
 
 
+
+# The coordinator owns this trust configuration and signing key. A project
+# cannot substitute its own registry reader or self-approve a waiver.
+_FRESHNESS_MAX_SECONDS = 60
+_FRESHNESS_READER_TIMEOUT = 45
+_SHA256 = re.compile(r"[a-f0-9]{64}")
+_VERSION = re.compile(r"(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}")
+
+
+def freshness_require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def bounded_bytes(path, limit):
+    p = pathlib.Path(path)
+    freshness_require(p.is_absolute() and p.resolve() == p, "freshness input must be an absolute regular path")
+    with os.fdopen(os.open(p, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | os.O_NONBLOCK), "rb") as f:
+        st = os.fstat(f.fileno())
+        freshness_require(stat.S_ISREG(st.st_mode) and st.st_size <= limit, "invalid freshness file")
+        raw = f.read(limit + 1)
+    freshness_require(len(raw) <= limit, "oversized freshness file")
+    return raw
+
+
+def exact_hash(path, expected, limit=16 * 1024 * 1024):
+    freshness_require(isinstance(expected, str) and _SHA256.fullmatch(expected), "missing exact freshness SHA-256")
+    raw = bounded_bytes(path, limit)
+    freshness_require(hashlib.sha256(raw).hexdigest() == expected, "freshness file SHA-256 changed")
+    return raw
+
+
+def freshness_time(value):
+    freshness_require(isinstance(value, str) and re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z", value), "invalid freshness timestamp")
+    return datetime.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+
+
+def release_set(value):
+    freshness_require(isinstance(value, dict) and "practice" in value and 1 < len(value) <= 64,
+                      "missing reviewed release family coverage")
+    for name, item in value.items():
+        freshness_require(name in ("django-cfg", "practice") or re.fullmatch(r"@djangocfg/[a-z0-9-]+", name),
+                          "unknown release family")
+        freshness_require(isinstance(item, dict) and set(item) == {"version", "identity"}
+                          and isinstance(item["version"], str) and _VERSION.fullmatch(item["version"])
+                          and isinstance(item["identity"], str) and _SHA256.fullmatch(item["identity"]),
+                          "invalid release identity")
+    return value
+
+
+def version_parts(value):
+    return tuple(map(int, value.split(".")))
+
+
+def freshness_command(argv, timeout=10, cwd=None):
+    result = subprocess.run(argv, cwd=cwd, capture_output=True, timeout=timeout, check=False)
+    freshness_require(result.returncode == 0 and len(result.stdout) <= 1024 * 1024,
+                      "freshness command failed or returned oversized output")
+    return result.stdout
+
+
+def review_phase_digest(phases):
+    return hashlib.sha256(json.dumps(phases, ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def strict_json(raw):
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            freshness_require(key not in result, "duplicate freshness JSON key")
+            result[key] = value
+        return result
+    return json.loads(raw, object_pairs_hook=pairs)
+
+
+def consume_release_review(digest, project):
+    # A signed exception admits one receiving attempt, not an unlimited
+    # retry budget. Use the stable host namespace even with a custom lock.
+    folder = pathlib.Path(CFG["state_dir"]).expanduser() / "release-reviews"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    freshness_require(folder.is_dir() and folder.resolve() == folder,
+                      "invalid release review custody directory")
+    try:
+        fd = os.open(folder / (digest + ".used"),
+                     os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    except FileExistsError as exc:
+        raise ValueError("signed release review already consumed") from exc
+    with os.fdopen(fd, "w") as f:
+        json.dump({"project": project, "review_sha256": digest, "consumed_at": utc()}, f)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def reader_config_digest(cfg):
+    return hashlib.sha256(json.dumps({"argv": cfg["reader_argv"], "files": cfg["reader_files"]},
+                                     sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def verified_release_review(a, phases, now=None):
+    """Load one signed source-bound build-only admission. No phase has run."""
+    cfg = CFG.get("release_freshness")
+    freshness_require(isinstance(cfg, dict), "host release freshness trust is not configured")
+    freshness_require(a.release_review and a.release_signature, "signed release review is required")
+    raw = bounded_bytes(a.release_review, 256 * 1024)
+    signature = bounded_bytes(a.release_signature, 16 * 1024)
+    key = exact_hash(cfg["public_key"], cfg["public_key_sha256"], 32 * 1024)
+    with tempfile.TemporaryDirectory(prefix="host-window-review-") as tmp:
+        folder = pathlib.Path(tmp)
+        for name, data in (("review", raw), ("signature", signature), ("key", key)):
+            (folder / name).write_bytes(data)
+        freshness_command(["/usr/bin/openssl", "dgst", "-sha256", "-verify", str(folder / "key"),
+                           "-signature", str(folder / "signature"), str(folder / "review")])
+    review = strict_json(raw)
+    required = {"schema", "project", "source", "commit", "python_dir", "frontend_dir", "locks",
+                "runner_files", "phase_sha256", "images", "pinned", "issued_at", "expires_at",
+                "build_only", "waiver", "reader_sha256", "write_images", "rollback"}
+    freshness_require(isinstance(review, dict) and set(review) == required and review["schema"] == 1
+                      and review["project"] == a.project and review["build_only"] is True
+                      and review["phase_sha256"] == review_phase_digest(phases)
+                      and review["write_images"] == image_write_claims(a)
+                      and review["rollback"] == a.rollback
+                      and review["reader_sha256"] == reader_config_digest(cfg),
+                      "release review scope, phase list, write claims or reader differs")
+    now = time.time() if now is None else now
+    issued, expires = freshness_time(review["issued_at"]), freshness_time(review["expires_at"])
+    freshness_require(issued <= now < expires and 0 < expires - issued <= 1800,
+                      "release review is expired, future-dated or too broad")
+    pins = release_set(review["pinned"])
+    freshness_require(bool(review["python_dir"]) == ("django-cfg" in pins)
+                      and bool(review["frontend_dir"]) == any(k.startswith("@djangocfg/") for k in pins),
+                      "configured source directories do not cover reviewed release families")
+    waiver = review["waiver"]
+    if waiver is not None:
+        freshness_require(isinstance(waiver, dict) and set(waiver) == {"impact", "reason", "latest"}
+                          and waiver["impact"] == "unrelated" and isinstance(waiver["reason"], str)
+                          and 0 < len(waiver["reason"].strip()) <= 1000
+                          and expires - issued <= 900, "waiver is not narrow, unrelated and short-lived")
+        release_set(waiver["latest"])
+    return review, hashlib.sha256(raw).hexdigest()
+
+
+def reviewed_relative(value, allow_empty=False):
+    freshness_require(isinstance(value, str) and (allow_empty or value)
+                      and not pathlib.PurePosixPath(value).is_absolute()
+                      and ".." not in pathlib.PurePosixPath(value).parts
+                      and not any(ord(c) < 32 for c in value), "invalid reviewed source path")
+    return value
+
+
+def verify_review_inputs(review):
+    root = pathlib.Path(review["source"])
+    freshness_require(root.is_absolute() and root.resolve() == root and root.is_dir(),
+                      "reviewed source must be a real absolute checkout")
+    freshness_require(isinstance(review["commit"], str) and re.fullmatch(r"[a-f0-9]{40}", review["commit"]),
+                      "reviewed source commit missing")
+    def git(*args):
+        return freshness_command(["git", "--literal-pathspecs", "-C", str(root), *args]).decode().strip()
+    freshness_require(git("rev-parse", "--show-toplevel") == str(root)
+                      and git("rev-parse", "HEAD") == review["commit"]
+                      and not git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"), "reviewed checkout drifted or dirty")
+    py = reviewed_relative(review["python_dir"], allow_empty=True)
+    fe = reviewed_relative(review["frontend_dir"], allow_empty=True)
+    required_locks = {"@workflow/practice.lock"}
+    if py:
+        required_locks.add(str(pathlib.PurePosixPath(py) / "uv.lock"))
+    if fe:
+        required_locks.add(str(pathlib.PurePosixPath(fe) / "pnpm-lock.yaml"))
+    freshness_require(isinstance(review["locks"], dict) and set(review["locks"]) == required_locks,
+                      "review must bind the exact configured frozen locks")
+    freshness_require(isinstance(review["runner_files"], dict) and review["runner_files"],
+                      "review must bind executable source inputs")
+    freshness_require(not set(review["locks"]) & set(review["runner_files"]),
+                      "lock and runner file coverage overlaps")
+    for relative, digest in {**review["locks"], **review["runner_files"]}.items():
+        reviewed_relative(relative)
+        git("ls-files", "--error-unmatch", "--", relative)
+        exact_hash(root / relative, digest)
+    images = review["images"]
+    freshness_require(isinstance(images, dict) and set(images) == {"runner", "current", "previous"},
+                      "runner/current/previous image identities required")
+    for role in images.values():
+        freshness_require(isinstance(role, dict) and role and len(role) <= 16, "empty or excessive image role")
+        for ref, expected in role.items():
+            freshness_require(isinstance(ref, str) and ref and not ref.startswith("-") and len(ref) <= 250
+                              and isinstance(expected, str) and re.fullmatch(r"sha256:[a-f0-9]{64}", expected),
+                              "invalid reviewed image identity")
+            actual = freshness_command(["docker", "image", "inspect", "--format", "{{.Id}}", ref]).decode().strip()
+            freshness_require(actual == expected, "reviewed runner/current/previous image drift")
+
+
+def read_release_marker(review):
+    cfg = CFG["release_freshness"]
+    pins = cfg["reader_files"]
+    argv = cfg["reader_argv"]
+    freshness_require(isinstance(pins, dict) and pins and isinstance(argv, list) and argv
+                      and all(isinstance(x, str) and x and "\0" not in x for x in argv)
+                      and pathlib.Path(argv[0]).is_absolute(), "invalid trusted release reader")
+    for path, digest in pins.items():
+        exact_hash(path, digest)
+    # A coordinator-configured argv, never a project-supplied shell command.
+    # It must execute the pinned official reader with bounded network access.
+    raw = freshness_command([*argv, "--project", review["source"], "--py-dir", review["python_dir"],
+                             "--fe-dir", review["frontend_dir"]], timeout=_FRESHNESS_READER_TIMEOUT)
+    for path, digest in pins.items():
+        exact_hash(path, digest)
+    return strict_json(raw)
+
+
+def freshness_verdict(review, marker, now=None, initial=None):
+    now = time.time() if now is None else now
+    freshness_require(isinstance(marker, dict) and set(marker) == {"schema", "started_at", "observed_at", "pinned", "latest"}
+                      and marker["schema"] == 1, "unknown release marker schema")
+    start, end = freshness_time(marker["started_at"]), freshness_time(marker["observed_at"])
+    freshness_require(start <= end <= now + 5 and now - start <= _FRESHNESS_MAX_SECONDS
+                      and end - start <= _FRESHNESS_READER_TIMEOUT, "stale, future or incomplete release marker")
+    pinned, latest = release_set(marker["pinned"]), release_set(marker["latest"])
+    freshness_require(pinned == review["pinned"] and set(latest) == set(pinned), "frozen release identities or family coverage changed")
+    changes = sorted(name for name in pinned if pinned[name] != latest[name])
+    for name in changes:
+        freshness_require(version_parts(latest[name]["version"]) > version_parts(pinned[name]["version"]),
+                          "registry identity changed without a newer release, or regressed")
+    if initial is not None:
+        freshness_require(latest == initial["latest"], "publication changed during the immutable transaction")
+    if not changes:
+        return {"decision": "EQUAL", "changed": []}
+    waiver = review["waiver"]
+    freshness_require(waiver is not None and waiver["latest"] == latest and now < freshness_time(review["expires_at"]),
+                      "new release requires owner impact review before writer or promotion")
+    return {"decision": "REVIEWED_UNRELATED", "changed": changes}
+
+
+def run_freshness_check(review, evidence, initial=None, *, before_writer=False):
+    verify_review_inputs(review)
+    marker = read_release_marker(review)
+    evidence["marker"] = marker
+    verify_review_inputs(review)
+    if before_writer:
+        freshness_require(time.time() < freshness_time(review["expires_at"]), "release review expired before writer")
+    evidence.update(freshness_verdict(review, marker, initial=initial))
+    return evidence
+
+
 def cmd_run(a):
     global RESV, STATE
     STATE = os.path.dirname(os.path.abspath(a.lock))
@@ -480,6 +723,22 @@ def cmd_run(a):
     except ValueError as exc:
         print(f"host-window: {exc}", file=sys.stderr)
         return 2
+    phases = []
+    for p in a.phase:
+        name, _, cmd = p.partition("=")
+        if not re.fullmatch(r"[a-zA-Z0-9_.-]+", name.strip()) or not cmd.strip():
+            print("host-window: bad --phase (use name=command)", file=sys.stderr)
+            return 2
+        phases.append((name.strip(), cmd.strip()))
+    if len({name for name, _ in phases}) != len(phases):
+        print("host-window: duplicate phase names", file=sys.stderr)
+        return 2
+    freshness_config = CFG.get("release_freshness") or {}
+    freshness_requested = bool(a.release_review or a.release_signature
+                               or a.project in freshness_config.get("required_projects", ()))
+    if freshness_requested and not phases:
+        print("host-window: release freshness requires a nonempty build-only phase list", file=sys.stderr)
+        return EXIT_FRESHNESS_HOLD
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
     # Phases inherit the caller's umask (a stage checkout may need group modes); only our own
@@ -591,13 +850,6 @@ def cmd_run(a):
     finally:
         fcntl.flock(afd, fcntl.LOCK_UN)
         os.close(afd)
-    phases = []
-    for p in a.phase:
-        name, _, cmd = p.partition("=")
-        if not name or not cmd:
-            print(f"host-window: bad --phase {p!r} (use name=command)", file=sys.stderr)
-            return 2
-        phases.append((name.strip(), cmd.strip()))
     rec = {"tool": "host-window", "label": a.label, "declared_bytes": declared, "class": "light" if light else "heavy", "reserved_by_others": others,
            "project": a.project, "grant": line, "out": out,
            "write_images": write_images,
@@ -634,7 +886,25 @@ def cmd_run(a):
         rc = EXIT_FLOOR
     else:
         sampler.start()
+        review = initial = None
+        if freshness_requested:
+            rec["freshness"] = {"before": None, "after": None}
+            try:
+                review, review_sha = verified_release_review(a, phases)
+                rec["freshness"]["review_sha256"] = review_sha
+                rec["freshness"]["before"] = {}
+                initial = run_freshness_check(review, rec["freshness"]["before"], before_writer=True)
+                if interrupted["signal"] is None and not sampler.breach:
+                    consume_release_review(review_sha, a.project)
+                    rec["freshness"]["review_consumed"] = True
+                rec["freshness"]["promotion"] = "PENDING"
+            except (ValueError, OSError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
+                rec["freshness"]["promotion"] = "HOLD"
+                rec["result"] = "FRESHNESS_HOLD before writer: " + str(exc)[:240]
+                rc = EXIT_FRESHNESS_HOLD
         for spec in a.rollback:
+            if rc or sampler.breach:
+                break
             if interrupted["signal"] is not None:
                 break
             src, _, dst = spec.partition("=")
@@ -646,12 +916,29 @@ def cmd_run(a):
                 sh(["docker", "tag", src, dst])
             rec["rollback"].append({"src": src, "dst": dst, "id": image_id(dst)})
         for name, cmd in phases:
-            if interrupted["signal"] is not None:
+            if rc or interrupted["signal"] is not None:
+                break
+            # Rollback tag operations may have consumed the observation's
+            # freshness window. Recheck before the actual first phase.
+            if freshness_requested and not rec["phases"] and a.rollback:
+                try:
+                    rec["freshness"]["before_writer"] = {}
+                    initial = run_freshness_check(review, rec["freshness"]["before_writer"],
+                                                  initial["marker"], before_writer=True)
+                except (ValueError, OSError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
+                    rec["freshness"]["promotion"] = "HOLD"
+                    rec["result"] = "FRESHNESS_HOLD before writer: " + str(exc)[:240]
+                    rc = EXIT_FRESHNESS_HOLD
+                    break
+            if sampler.breach:
+                rec["result"] = "ABORTED_FLOOR before phase " + name
+                rc = EXIT_FLOOR
                 break
             ph = {"name": name, "cmd": cmd, "start": utc(), "var_start": avail(DOCKER_FS)}
             with os.fdopen(os.open(os.path.join(out, f"{name}.log"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as log:
                 current["proc"] = subprocess.Popen(
                     cmd, shell=True, stdout=log, stderr=subprocess.STDOUT,
+                    cwd=review["source"] if freshness_requested else None,
                     start_new_session=True, preexec_fn=lambda: os.umask(caller_umask),
                     # Kernel tag claims survive a SIGKILL of this wrapper
                     # until the actual child exits, without a global mutex.
@@ -672,9 +959,24 @@ def cmd_run(a):
                 rec["result"] = f"FAILED phase {name} rc={prc}"
                 rc = prc if 0 < prc < 256 else 1
                 break
+        if freshness_requested and initial is not None and rc == 0 and interrupted["signal"] is None:
+            rec["artifact_result"] = "OK"
+            try:
+                rec["freshness"]["after"] = {}
+                run_freshness_check(review, rec["freshness"]["after"], initial["marker"])
+                rec["freshness"]["promotion"] = "REVIEWED"
+            except (ValueError, OSError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
+                rec["freshness"]["promotion"] = "HOLD"
+                rec["result"] = "FRESHNESS_HOLD promotion: " + str(exc)[:240]
+                rc = EXIT_FRESHNESS_HOLD
         sampler.stop_ev.set()
         sampler.join(timeout=5)
         sampler.take()
+        if sampler.breach and rc == 0:
+            rec["result"] = "ABORTED_FLOOR after phases"
+            rc = EXIT_FLOOR
+            if freshness_requested:
+                rec["freshness"]["promotion"] = "HOLD"
     if interrupted["signal"] is not None and not rec["result"]:
         rec["result"] = f"ABORTED_SIGNAL {interrupted['signal']}"
         rc = 128 + interrupted["signal"]
@@ -685,6 +987,8 @@ def cmd_run(a):
     sampler.look_for_others()
     rec["concurrent_writers"] = sorted(sampler.others)
     rec["end"] = utc()
+    if freshness_requested and rc:
+        rec.setdefault("freshness", {})["promotion"] = "HOLD"
     rec["result"] = rec["result"] or "OK"
     with os.fdopen(os.open(os.path.join(out, "samples.tsv"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
         for t, v, d in sampler.samples:
@@ -1276,6 +1580,8 @@ def main():
     r.add_argument("--image", action="append", default=[], help="read-only image IDs for receipt (not exclusive)")
     r.add_argument("--write-image", action="append", default=[], metavar="REF",
                    help="exclusive mutable image output tag claim; repeat per produced image")
+    r.add_argument("--release-review", help="absolute coordinator-signed source/build-only review JSON")
+    r.add_argument("--release-signature", help="detached signature of exact review bytes")
     r.add_argument("--mail-root", default=None)
     pr = sub.add_parser("plan-retire", help="propose a rule-6 retire list (prints KEEP/RETIRE with reasons)")
     pr.add_argument("--prefix", action="append", required=True, help="image repository prefix owned by the project")

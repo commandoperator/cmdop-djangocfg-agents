@@ -3,6 +3,8 @@ import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } fr
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 
 const STABLE = /^\d+\.\d+\.\d+$/;
 const SPEC = /^([~^]?)(\d+\.\d+\.\d+)$/;
@@ -433,10 +435,123 @@ export function verifyGenerator(pins, {table=generatorPins(), djangoCfg=pins.pyt
   return pin;
 }
 
+
+// Read-only freshness observation reuses the updater's actual lock checks.
+// It does not replace artifact admission, frozen install, or runtime gates.
+const PRACTICE_REPO = 'https://github.com/commandoperator/cmdop-djangocfg-agents.git';
+const sha256 = value => createHash('sha256').update(value).digest('hex');
+const identity = (version, metadata) => ({version, identity:sha256(JSON.stringify(metadata))});
+
+function frozenTargets(pins) {
+  const selected={};
+  if(pins.python) {
+    if(pythonPin(join(pins.py,'uv.lock'),{retain:true})!==pins.python) throw new Error('not a frozen registry Python pin');
+    selected['django-cfg']=pins.python;
+  }
+  for(const d of pins.declarations) {
+    if(selected[d.name] && selected[d.name]!==d.version) throw new Error('mixed frozen npm versions');
+    selected[d.name]=d.version;
+  }
+  const core=new Set(Object.entries(selected).filter(([name])=>CORE.has(name)).map(([,version])=>version));
+  if(core.size>1) throw new Error('mixed frozen core versions');
+  if(core.size===1) for(const name of CORE) selected[name]=[...core][0];
+  verifyLocks(pins,selected);
+  verifyGenerator(pins);
+  return selected;
+}
+
+function pythonIdentity(doc, version) {
+  if(doc?.info?.name?.toLowerCase().replaceAll('_','-')!=='django-cfg' ||
+      doc.info.version!==version || !Array.isArray(doc.urls) || doc.urls.length!==2) throw new Error('invalid Python release identity');
+  const files=doc.urls.map(f=>{
+    const suffix=f.packagetype==='bdist_wheel'?'-py3-none-any.whl':f.packagetype==='sdist'?'.tar.gz':null;
+    if(!suffix || f.filename!=='django_cfg-'+version+suffix ||
+        f.yanked!==false || !/^[a-f0-9]{64}$/.test(f.digests?.sha256??'')) throw new Error('unknown or yanked Python artifact');
+    return {filename:f.filename,sha256:f.digests.sha256,url:artifactUrl(f.url,'files.pythonhosted.org')};
+  }).sort((a,b)=>a.filename.localeCompare(b.filename));
+  if(new Set(files.map(f=>f.filename)).size!==2) throw new Error('incomplete Python release identity');
+  return identity(version,files);
+}
+
+function livePracticeTags() {
+  const text=execFileSync('git',['-c','credential.helper=','ls-remote','--tags',PRACTICE_REPO,'refs/tags/v*'],{
+    encoding:'utf8',timeout:10000,maxBuffer:1024*1024,
+    env:{...process.env,GIT_TERMINAL_PROMPT:'0'},stdio:['ignore','pipe','ignore'],
+  });
+  const tags=new Map(), peeled=new Map();
+  for(const line of text.trim().split('\n')) {
+    const m=/^([a-f0-9]{40})\s+refs\/tags\/v(\d+\.\d+\.\d+)(\^\{\})?$/.exec(line);
+    if(m) (m[3]?peeled:tags).set(m[2],m[1]);
+  }
+  for(const [version,commit] of peeled) if(tags.has(version)) tags.set(version,commit);
+  if(!tags.size) throw new Error('no public stable Practice tags');
+  return tags;
+}
+
+async function livePracticeManifest(commit) {
+  if(!/^[a-f0-9]{40}$/.test(commit)) throw new Error('invalid Practice commit');
+  const response=await fetch('https://raw.githubusercontent.com/commandoperator/cmdop-djangocfg-agents/'+commit+'/workflow/base/manifest.json',{
+    headers:{'cache-control':'no-cache'},redirect:'error',signal:AbortSignal.timeout(5000),
+  });
+  if(!response.ok) throw new Error('Practice manifest unavailable');
+  const bytes=Buffer.from(await response.arrayBuffer());
+  if(bytes.length>1024*1024) throw new Error('oversized Practice manifest');
+  return bytes;
+}
+
+async function practiceIdentities(project,{tags,manifest}) {
+  const lock=json(join(project,'@workflow','practice.lock'));
+  const version=stable(lock.version);
+  const installed=readFileSync(join(project,'@workflow','base','manifest.json'));
+  if(sha256(installed)!==lock.manifest || JSON.parse(installed).version!==version) throw new Error('installed Practice manifest differs from lock');
+  const refs=tags();
+  const latest=[...refs.keys()].map(stable).sort(compare).at(-1);
+  if(!latest || !refs.has(version)) throw new Error('installed Practice tag unavailable');
+  async function one(v) {
+    const commit=refs.get(v);
+    if(!/^[a-f0-9]{40}$/.test(commit??'')) throw new Error('invalid Practice tag identity');
+    const raw=await manifest(commit);
+    const doc=JSON.parse(raw);
+    if(doc.version!==v || !doc.files || typeof doc.files!=='object') throw new Error('Practice manifest identity mismatch');
+    if(v===version && sha256(raw)!==lock.manifest) throw new Error('installed Practice is not the official tag manifest');
+    return identity(v,{commit,manifest:sha256(raw)});
+  }
+  const pinned=await one(version);
+  return {pinned,latest:latest===version?pinned:await one(latest)};
+}
+
+export async function releaseFreshness(project,pins,{read=readRegistry,tags=livePracticeTags,manifest=livePracticeManifest,now=Date.now}={}) {
+  const started=now();
+  const selected=frozenTargets(pins);
+  const documents=new Map();
+  const cached=url=>{
+    if(!documents.has(url)) documents.set(url,Promise.resolve().then(()=>read(url)));
+    return documents.get(url);
+  };
+  const latestVersions=await targets(pins,{read:cached});
+  const pinned={}, latest={};
+  if(JSON.stringify(Object.keys(selected).sort())!==JSON.stringify(Object.keys(latestVersions).sort())) throw new Error('release family coverage differs');
+  const jobs=Object.keys(selected).sort().map(name=>async()=>{
+    const old=selected[name], fresh=latestVersions[name];
+    const base=name==='django-cfg'?'https://pypi.org/pypi/django-cfg':'https://registry.npmjs.org/'+encodeURIComponent(name);
+    const latestUrl=name==='django-cfg'?base+'/json':base+'/latest';
+    const exactUrl=v=>name==='django-cfg'?base+'/'+v+'/json':base+'/'+v;
+    const readIdentity=(doc,v)=>name==='django-cfg'?pythonIdentity(doc,v):identity(v,npmArtifact(doc,name,v));
+    latest[name]=readIdentity(await cached(latestUrl),fresh);
+    pinned[name]=readIdentity(await cached(exactUrl(old)),old);
+  });
+  for(let i=0;i<jobs.length;i+=4) await Promise.all(jobs.slice(i,i+4).map(job=>job()));
+  const practice=await practiceIdentities(project,{tags,manifest});
+  pinned.practice=practice.pinned;
+  latest.practice=practice.latest;
+  return {schema:1,started_at:new Date(started).toISOString(),observed_at:new Date(now()).toISOString(),pinned,latest};
+}
+
 async function main() {
   const {positionals:[cmd],values}=parseArgs({allowPositionals:true,options:{project:{type:'string',default:'.'},'py-dir':{type:'string',default:'.'},'fe-dir':{type:'string',default:'.'},'keep-npm':{type:'boolean'},'keep-python':{type:'boolean'},plan:{type:'string'},'tool-version':{type:'string'}}});
   try {
     const pins=readPins(resolve(values.project),values['py-dir'],values['fe-dir']);
+    if (cmd==='freshness') { console.log(JSON.stringify(await releaseFreshness(resolve(values.project),pins))); return; }
     if (cmd==='status') {
       if (!pins.python && !pins.declarations.length) { console.log('framework: SKIPPED (no framework pins)'); return; }
       console.log(statusLine(pins,await targets(pins))); return;
