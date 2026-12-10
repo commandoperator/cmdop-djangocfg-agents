@@ -180,7 +180,36 @@ host-window plan-retire --prefix myapp --plans @dev/active \
 host-window plan-retire --prefix myapp --plans @dev/active \
   --plans @dev/blocked --pin-coverage image-pin-coverage.json \
   --write ./retirement-candidates.txt
+# Review the proposed candidates, read-only. Then, ONLY as a separate
+# explicitly authorized owner action, with all current release pins intact:
+host-window retire ./retirement-candidates.txt
 ```
+
+**The deletion step now verifies the proposal as well as the image.**
+`plan-retire --write` writes the caller-owned, private
+`retirement-candidates.txt` plus
+`retirement-candidates.txt.proposal.json`. The second file binds the
+**exact list bytes**, reviewed executable release-source manifest,
+all current source file SHA-256 hashes, declared plan directories,
+other protected toolchain lists, `newest2` rollback floor and the
+approved repository prefixes. Direct `retire LIST` fails **before any
+Docker request** without a matching, current proposal; hand-written
+`ID TAG` files and the older `TAG repo:tag` alias shortcut are no
+longer deletion-authorizing. A proposal expires after one hour.
+Changes to release monitor code, plan Markdown, manifest/list bytes,
+toolchain pins, image tags, newest two images or container use require
+**a new reviewed proposal**. At deletion time, the tool recomputes
+current Docker classifications, verifies that every image/tag remains
+eligible, refuses newly attached aliases, then checks the release
+sources again immediately before each `docker image rm`. A rejected
+candidate aborts the entire operation rather than silently skipping
+it after some other image has been removed.
+
+This is deliberately stricter than the previous trusted-operator
+`retire LIST`; it is **not** an unattended garbage collector.
+Dynamic code-assembled image tags still need the separate product's
+reviewed source guard. There is no `--unsafe` switch to bypass
+pin coverage in an AI-driven cleanup.
 
 The manifest must be an owner-controlled regular file, must list at least one
 current release-code source and must be explicitly reviewed complete.

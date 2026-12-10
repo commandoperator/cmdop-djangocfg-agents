@@ -20,7 +20,7 @@ What it does for a project's own phases (it adds no build logic):
 
   host-window run --project <mailbox> [--next <mailbox>] --out <lab> --planned-bytes N [--heavy] \
       [--rollback src=dst ...] --phase name=command [...] [--image ref ...] [--write-image ref ...]
-  host-window retire LIST     # "ID TAG" lines: exact ID, tag still on it, one tag, no container; no force, no prune
+  host-window retire LIST     # only plan-retire-generated LIST + LIST.proposal.json; exact source SHA, plans, newest2, no containers; manual, no force/prune
   host-window plan-retire --prefix <repo prefix> --plans <open plan dir> [--toolchain list] [--pin-coverage manifest.json] [--write list]
                               # no code-backed release pin proof => HOLD; RETIRE/--write need reviewed current source hashes
   host-window status          # heavy holder, reservations, headroom and queue
@@ -807,7 +807,7 @@ def parse_retire_list(path):
     """`ID TAG` lines (remove the image once every tag is listed) and `TAG <repo:tag>` lines (untag only).
     Returns (wanted {id: [tags]}, untag [tags], errors [str]). A line with one token is an error, not a skip."""
     wanted, untag, errors = {}, [], []
-    for n, raw in enumerate(open(path), 1):
+    for n, raw in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
@@ -825,34 +825,73 @@ def parse_retire_list(path):
 
 
 def cmd_retire(a):
-    """Rule 6 removal by exact ID: every tag of the ID is listed and still points at it, no containers;
-    no -f, no prune. An image with a tag that is not in the list is skipped. `TAG repo:tag` lines drop one tag
-    from an image that keeps another tag; they never remove an image. The list must be the caller's own file,
-    and a malformed line stops the run before anything is removed."""
+    """Manual qualified exact-ID deletion from a current reviewed plan-retire proposal.
+
+    The caller-owned 0600 LIST alone is NOT authority. Only the matching
+    LIST.proposal.json with exact owner code/plan hashes and current Docker
+    newest2/other-tag/container negatives can reach image rm. No force/prune.
+    Manual TAG-only untagging lacks a reviewed proposal and is refused.
+    """
     problem = list_file_problem(a.list)
-    if problem:
-        print(f"refused {a.list}: {problem}", file=sys.stderr)
+    if problem or not pathlib.Path(a.list).is_file():
+        print(f"refused {a.list}: {problem or 'missing owned list'}", file=sys.stderr)
         return 2
-    wanted, untag, errors = parse_retire_list(a.list)
+    try:
+        wanted, untag, errors = parse_retire_list(a.list)
+    except (OSError, UnicodeError) as exc:
+        print(f"refused {a.list}: cannot read list: {exc}", file=sys.stderr)
+        return 2
     if errors:
         for e in errors:
             print(f"error {e}", file=sys.stderr)
         print("refused: nothing removed; fix the list", file=sys.stderr)
         return 2
+    if untag:
+        print("refused: TAG-only alias retirement has no qualified source-plan proposal; nothing removed",
+              file=sys.stderr)
+        return 2
+    try:
+        proposal, code_pins = _verified_retire_proposal(a.list)
+    except ValueError as exc:
+        print(f"refused direct retire: {exc}; nothing removed", file=sys.stderr)
+        return 2
+    if not wanted:
+        print("refused direct retire: no candidate images in the verified proposal", file=sys.stderr)
+        return 2
+    # Reclassify with the SAME reviewed owner scope and current Docker state.
+    # A candidate that became newest2, container-used or named by a fresh
+    # release plan is never removed on the strength of a stale list.
+    try:
+        decisions = _retire_classification(
+            prefixes=proposal["prefixes"], plans=proposal["plans"],
+            toolchain_files=proposal["toolchain"], keep=proposal["keep"],
+            code_pins=code_pins, verified=True,
+        )
+    except (OSError, ValueError) as exc:
+        print(f"refused direct retire: cannot recheck owner state ({exc})", file=sys.stderr)
+        return 2
+    eligible = {(im["id"], f'{im["repo"]}:{im["tag"]}')
+                for decision, _why, im in decisions if decision == "RETIRE"}
+    selected = [(iid, tag) for iid, tags in wanted.items() for tag in tags]
+    if len(set(selected)) != len(selected) or any(pair not in eligible for pair in selected):
+        print("refused direct retire: a candidate is no longer RETIRE-qualified; nothing removed",
+              file=sys.stderr)
+        return 2
+    # A new alias for the same IMAGE ID after planning protects that image.
+    # Refuse the entire proposal before the first mutation, not success/skip
+    # on the changed image or a half-deleted batch of unrelated candidates.
+    for iid, listed in wanted.items():
+        full = image_id(iid)
+        if not full or any(image_id(tag) != full for tag in listed):
+            print("refused direct retire: candidate ID or tag moved; nothing removed", file=sys.stderr)
+            return 2
+        tags = sh(["docker", "image", "inspect", full,
+                   "--format", "{{range .RepoTags}}{{println .}}{{end}}"]).stdout.split()
+        if set(tags) != set(listed):
+            print("refused direct retire: unexpected image alias/tag; nothing removed", file=sys.stderr)
+            return 2
     rc = 0
     before = avail(DOCKER_FS)
-    for tag in untag:
-        full = image_id(tag)
-        if not full:
-            print(f"skip TAG {tag}: no such tag")
-            continue
-        tags = sh(["docker", "image", "inspect", full, "--format", "{{range .RepoTags}}{{println .}}{{end}}"]).stdout.split()
-        if len(tags) < 2:
-            print(f"skip TAG {tag}: the image's last tag; list it as `ID TAG` to remove the image")
-            continue
-        r = sh(["docker", "image", "rm", tag])
-        rc = rc or (1 if r.returncode != 0 else 0)
-        print(f"{'failed' if r.returncode else 'untagged'} {tag} {full.split(':')[-1][:12]}")
     for iid, listed in wanted.items():
         full = image_id(iid)
         moved = [t for t in listed if image_id(t) != full]
@@ -867,6 +906,13 @@ def cmd_retire(a):
             continue
         failed = False
         for tag in listed:
+            try:
+                fresh, pins = _verified_retire_proposal(a.list)
+                if fresh != proposal or pins != code_pins:
+                    raise ValueError("reviewed source pins changed since inventory")
+            except ValueError as exc:
+                print(f"refused deletion-time proof: {exc}; no further removal", file=sys.stderr)
+                return 2
             r = sh(["docker", "image", "rm", tag])
             failed = failed or r.returncode != 0
         state = "failed" if failed else ("tag-only" if image_id(full) else "removed")
@@ -985,12 +1031,144 @@ def classify(images, used, refs, toolchain, keep_newest=2, *, pin_coverage=False
     return out
 
 
+def _retire_classification(*, prefixes, plans, toolchain_files, keep, code_pins, verified):
+    """Read-only current image+plan classifications at planning and deletion time."""
+    rows = sh(["docker", "images", "--no-trunc", "--format", "{{json .}}"]).stdout.splitlines()
+    images = []
+    for ln in rows:
+        r = json.loads(ln)
+        if not any(r["Repository"].startswith(p) for p in prefixes):
+            continue
+        created = sh(["docker", "image", "inspect", "-f", "{{.Created}}", r["ID"]]).stdout.strip()
+        images.append({"id": r["ID"], "repo": r["Repository"], "tag": r["Tag"], "created": created, "size": r["Size"]})
+    used = set(sh(["bash", "-c", "docker ps -aq | xargs -r docker inspect --format '{{.Image}}'"]).stdout.split())
+    refs = set()
+    for d in plans:
+        for p in pathlib.Path(d).rglob("*.md"):
+            try:
+                refs.update(REF_RE.findall(p.read_text(errors="ignore")))
+            except OSError:
+                pass
+    toolchain = set(code_pins)
+    for f in toolchain_files:
+        for ln in open(f):
+            ln = ln.split("#")[0].strip()
+            if ln:
+                toolchain.update(ln.split())
+    return classify(images, used, refs, toolchain, keep, pin_coverage=verified)
+
+
+RETIRE_PROPOSAL_FORMAT = "host-window-retire-proposal-v1"
+RETIRE_PROPOSAL_MAX_AGE_SECONDS = 3600
+
+
+def _retire_input_digest(plans, toolchain_files):
+    """Bind candidate to all actually inspected plan and toolchain source bytes.
+
+    A changed plan (even if it loses a rollback ref), renamed file or source
+    guard refuses the old list rather than accidentally reclassifying an image.
+    """
+    entries = []
+    for folder in plans:
+        root = pathlib.Path(folder)
+        if not root.is_dir() or root.is_symlink():
+            raise ValueError(f"plan directory missing or symlinked: {folder}")
+        for file in sorted(root.rglob("*.md")):
+            if not file.is_file() or file.is_symlink():
+                raise ValueError(f"plan is missing or symlinked: {file}")
+            entries.append([str(file.resolve()), hashlib.sha256(file.read_bytes()).hexdigest()])
+    for filename in toolchain_files:
+        file = pathlib.Path(filename)
+        if not file.is_file() or file.is_symlink() or list_file_problem(file):
+            raise ValueError(f"toolchain is not an owned regular file: {filename}")
+        entries.append([str(file.resolve()), hashlib.sha256(file.read_bytes()).hexdigest()])
+    return hashlib.sha256(json.dumps(entries, separators=(",", ":"), sort_keys=True).encode()).hexdigest()
+
+
+def _proposal_path(list_path):
+    return str(list_path) + ".proposal.json"
+
+
+def _retire_proposal(list_path, pin_coverage, prefixes, plans, toolchain, keep, lines):
+    if not isinstance(keep, int) or keep < 2:
+        raise ValueError("retire requires newest2 or more; never plan current/rollback deletion")
+    if not prefixes or any(not isinstance(prefix, str) or not prefix.strip() for prefix in prefixes):
+        raise ValueError("retire needs explicit nonblank owner repository prefixes")
+    original = pathlib.Path(pin_coverage)
+    src = original.resolve()
+    if list_file_problem(original) or not original.is_file() or original.is_symlink():
+        raise ValueError("pin coverage is not a caller-owned regular file")
+    return {
+        "format": RETIRE_PROPOSAL_FORMAT,
+        "created_at": utc(),
+        "list_sha256": hashlib.sha256(lines.encode()).hexdigest(),
+        "pin_coverage": str(src),
+        "pin_coverage_sha256": hashlib.sha256(src.read_bytes()).hexdigest(),
+        "source_input_sha256": _retire_input_digest(plans, toolchain),
+        "prefixes": list(prefixes),
+        "plans": list(plans),
+        "toolchain": list(toolchain),
+        "keep": keep,
+    }
+
+
+def _verified_retire_proposal(list_path):
+    """Reject arbitrary caller-written lists before making any Docker call."""
+    proof = pathlib.Path(_proposal_path(list_path))
+    problem = list_file_problem(proof)
+    if not proof.is_file() or problem:
+        raise ValueError(f"missing or untrusted matching candidate proposal: {problem or proof}")
+    try:
+        candidate = json.loads(proof.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise ValueError(f"invalid candidate proposal: {exc}") from exc
+    expected = {"format", "created_at", "list_sha256", "pin_coverage", "pin_coverage_sha256",
+                "source_input_sha256", "prefixes", "plans", "toolchain", "keep"}
+    if not isinstance(candidate, dict) or set(candidate) != expected or candidate.get("format") != RETIRE_PROPOSAL_FORMAT:
+        raise ValueError("unrecognized candidate proposal version or shape")
+    if (not isinstance(candidate["keep"], int) or candidate["keep"] < 2
+            or not isinstance(candidate["prefixes"], list) or not candidate["prefixes"]
+            or not all(isinstance(p, str) and p.strip() for p in candidate["prefixes"])
+            or not isinstance(candidate["plans"], list)
+            or not all(isinstance(p, str) and pathlib.Path(p).is_absolute() for p in candidate["plans"])
+            or not isinstance(candidate["toolchain"], list)
+            or not all(isinstance(p, str) and pathlib.Path(p).is_absolute() for p in candidate["toolchain"])):
+        raise ValueError("incomplete or unsafe candidate scope")
+    try:
+        created = datetime.datetime.strptime(candidate["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid candidate timestamp") from exc
+    age = (datetime.datetime.now(datetime.timezone.utc) - created).total_seconds()
+    if age < -60 or age > RETIRE_PROPOSAL_MAX_AGE_SECONDS:
+        raise ValueError("stale or future-dated retire proposal")
+    if not isinstance(candidate["list_sha256"], str) or hashlib.sha256(pathlib.Path(list_path).read_bytes()).hexdigest() != candidate["list_sha256"]:
+        raise ValueError("candidate list changed after planning")
+    cov = candidate["pin_coverage"]
+    if not isinstance(cov, str) or not pathlib.Path(cov).is_absolute() or list_file_problem(cov):
+        raise ValueError("missing or untrusted release-code pin coverage")
+    try:
+        if hashlib.sha256(pathlib.Path(cov).read_bytes()).hexdigest() != candidate["pin_coverage_sha256"]:
+            raise ValueError("reviewed release-code proof changed after planning")
+        pins = load_code_pin_coverage(cov)
+        if _retire_input_digest(candidate["plans"], candidate["toolchain"]) != candidate["source_input_sha256"]:
+            raise ValueError("owner release plans or toolchain changed after planning")
+    except OSError as exc:
+        raise ValueError(f"missing/changed source proof: {exc}") from exc
+    return candidate, pins
+
+
 def cmd_plan_retire(a):
     """Rule-6 proposal only. Without fresh code-pin proof: HOLD, never RETIRE or --write."""
     coverage_file = getattr(a, "pin_coverage", None)
     if a.write and not coverage_file:
         print("refused --write: code-backed release pin coverage UNKNOWN; supply reviewed --pin-coverage",
               file=sys.stderr)
+        return 2
+    if a.write and (a.keep < 2 or any(not p.strip() for p in a.prefix)):
+        print("refused --write: repository prefixes and newest2 rollback floor required", file=sys.stderr)
+        return 2
+    if a.write and (list_file_problem(a.write) or list_file_problem(_proposal_path(a.write))):
+        print("refused --write: untrusted list/proposal destination", file=sys.stderr)
         return 2
     code_pins = set()
     if coverage_file:
@@ -1002,30 +1180,9 @@ def cmd_plan_retire(a):
     else:
         print("HOLD: release monitor/code pin coverage UNKNOWN; no image is deletion-qualified",
               file=sys.stderr)
-    rows = sh(["docker", "images", "--no-trunc", "--format", "{{json .}}"]).stdout.splitlines()
-    images = []
-    for ln in rows:
-        r = json.loads(ln)
-        if not any(r["Repository"].startswith(p) for p in a.prefix):
-            continue
-        created = sh(["docker", "image", "inspect", "-f", "{{.Created}}", r["ID"]]).stdout.strip()
-        images.append({"id": r["ID"], "repo": r["Repository"], "tag": r["Tag"], "created": created, "size": r["Size"]})
-    used = set(sh(["bash", "-c", "docker ps -aq | xargs -r docker inspect --format '{{.Image}}'"]).stdout.split())
-    refs = set()
-    for d in a.plans:
-        for p in pathlib.Path(d).rglob("*.md"):
-            try:
-                refs.update(REF_RE.findall(p.read_text(errors="ignore")))
-            except OSError:
-                pass
-    toolchain = set(code_pins)
-    for f in a.toolchain:
-        for ln in open(f):
-            ln = ln.split("#")[0].strip()
-            if ln:
-                toolchain.update(ln.split())
-    res = classify(images, used, refs, toolchain, a.keep,
-                   pin_coverage=bool(coverage_file))
+    res = _retire_classification(prefixes=a.prefix, plans=a.plans,
+                                 toolchain_files=a.toolchain, keep=a.keep,
+                                 code_pins=code_pins, verified=bool(coverage_file))
     lines = []
     for decision, why, im in res:
         print(f"{decision}\t{why}\t{im['id'].split(':')[-1][:12]}\t{im['repo']}:{im['tag']}\t{im['size']}\t{im['created'][:10]}")
@@ -1045,10 +1202,26 @@ def cmd_plan_retire(a):
         if problem:
             print(f"refused --write {a.write}: {problem}", file=sys.stderr)
             return 2
+        content = ("# rule-6 proposal by host-window plan-retire; the owner confirms before retire\n"
+                   + "\n".join(lines) + ("\n" if lines else ""))
+        try:
+            plans = [str(pathlib.Path(d).resolve()) for d in a.plans]
+            toolchain_files = [str(pathlib.Path(d).resolve()) for d in a.toolchain]
+            proof = _retire_proposal(a.write, coverage_file, a.prefix, plans, toolchain_files, a.keep, content)
+            if load_code_pin_coverage(coverage_file) != code_pins:
+                raise ValueError("source proof changed immediately before writing")
+        except ValueError as exc:
+            print(f"refused --write: {exc}", file=sys.stderr)
+            return 2
         fd = os.open(a.write, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
         with os.fdopen(fd, "w") as f:
-            f.write("# rule-6 proposal by host-window plan-retire; the owner confirms before retire\n")
-            f.write("\n".join(lines) + ("\n" if lines else ""))
+            f.write(content)
+        fd = os.open(_proposal_path(a.write), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(proof, f, indent=2, sort_keys=True)
+            f.write("\n")
+        print(f"# proposal bound to reviewed code, plans and {len(lines)} exact candidates: "
+              f"{_proposal_path(a.write)}", file=sys.stderr)
     print(f"# {sum(1 for d, _, _ in res if d == 'RETIRE')} RETIRE, "
           f"{sum(1 for d, _, _ in res if d == 'HOLD')} HOLD of {len(res)}; "
           f"open plans scanned: {len(a.plans)}; code-pin coverage: "
@@ -1110,9 +1283,9 @@ def main():
     pr.add_argument("--toolchain", action="append", default=[], help="additional protected image refs; NOT proof of complete release code pins")
     pr.add_argument("--pin-coverage", help="reviewed, SHA-bound release-code image pin manifest; required before RETIRE/--write")
     pr.add_argument("--keep", type=int, default=2, help="newest image IDs kept per repository (current + previous)")
-    pr.add_argument("--write", help="write the RETIRE lines as an `ID TAG` list for retire (your own file, mode 0600)")
+    pr.add_argument("--write", help="write caller-owned 0600 ID TAG list AND SHA/source/plan-bound LIST.proposal.json; direct retire refuses without both")
     t = sub.add_parser("retire")
-    t.add_argument("list", help="your own file (not group/world-writable): `ID TAG` lines, `TAG repo:tag` to untag")
+    t.add_argument("list", help="caller-owned LIST produced by reviewed plan-retire --write; matching LIST.proposal.json is mandatory; TAG-only/manual lists refused")
     sub.add_parser("status")
     a = ap.parse_args()
     load_config(a.config)

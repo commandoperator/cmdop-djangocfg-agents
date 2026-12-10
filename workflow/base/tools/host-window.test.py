@@ -750,32 +750,61 @@ class RetireListTests(unittest.TestCase):
         self.assertIsNone(self.hw.next_in_queue(self.d / "none.md"))
 
 
-@unittest.skipUnless(shutil.which("docker") and subprocess.run(["docker", "info"], capture_output=True).returncode == 0,
-                     "no docker")
+@unittest.skipUnless(
+    os.environ.get("HOST_WINDOW_MUTATING_IMAGE_TESTS") == "1"
+    and shutil.which("docker")
+    and subprocess.run(["docker", "info"], capture_output=True).returncode == 0,
+    "mutating synthetic Docker image tests require HOST_WINDOW_MUTATING_IMAGE_TESTS=1",
+)
 class RetireTests(unittest.TestCase):
-    def test_two_tags_of_one_id(self):
+    """Explicit-owner synthetic integration; NEVER runs in ordinary Practice QA."""
+
+    def test_two_tags_of_one_id_require_current_qualified_proposal(self):
         import uuid
         d = Path(tempfile.mkdtemp())
         n = uuid.uuid4().hex[:8]
-        t1, t2 = f"hw-retire-test:a{n}", f"hw-retire-test:b{n}"
+        t1, t2 = f"hw-retire-test:old-a{n}", f"hw-retire-test:old-b{n}"
+        recent, previous = f"hw-retire-test:new{n}", f"hw-retire-test:prev{n}"
         try:
-            (d / "Dockerfile").write_text(f"FROM scratch\nLABEL t={n}\n")
-            subprocess.run(["docker", "build", "-q", "-t", t1, str(d)], check=True, capture_output=True)
+            for tag, version in ((t1, "old"), (previous, "previous"), (recent, "latest")):
+                (d / "Dockerfile").write_text(f"FROM scratch\nLABEL synthetic={n} version={version}\n")
+                subprocess.run(["docker", "build", "-q", "-t", tag, str(d)], check=True, capture_output=True)
             subprocess.run(["docker", "tag", t1, t2], check=True)
-            iid = subprocess.run(["docker", "image", "inspect", "-f", "{{.Id}}", t1], capture_output=True, text=True).stdout.strip()
+            iid = subprocess.run(["docker", "image", "inspect", "-f", "{{.Id}}", t1],
+                                 capture_output=True, text=True, check=True).stdout.strip()
             cfg = d / "h.json"
-            cfg.write_text(json.dumps({"state_dir": str(d / "s"), "queue": str(d / "q"), "mail_root": str(d), "coordinator": "c",
-                                       "floor": 0, "docker_fs": str(d), "data_fs": str(d)}))
+            cfg.write_text(json.dumps({"state_dir": str(d / "s"), "queue": str(d / "q"), "mail_root": str(d),
+                                       "coordinator": "c", "floor": 0, "docker_fs": str(d), "data_fs": str(d)}))
             lst = d / "l"
-            lst.write_text(f"{iid} {t1}\n")
-            os.chmod(lst, 0o600)  # retire trusts only the caller's own, private list
-            r = subprocess.run([sys.executable, str(TOOL), "--config", str(cfg), "retire", str(lst)], capture_output=True, text=True)
-            self.assertIn("unlisted tags", r.stdout)
             lst.write_text(f"{iid} {t1}\n{iid} {t2}\n")
-            r = subprocess.run([sys.executable, str(TOOL), "--config", str(cfg), "retire", str(lst)], capture_output=True, text=True)
-            self.assertIn("removed", r.stdout, r.stdout + r.stderr)
+            os.chmod(lst, 0o600)
+            # The OLD handwritten route must refuse before Docker removal.
+            command = [sys.executable, str(TOOL), "--config", str(cfg), "retire", str(lst)]
+            refused = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(refused.returncode, 2)
+            self.assertIn("missing or untrusted matching candidate proposal", refused.stderr)
+            self.assertTrue(subprocess.run(["docker", "image", "inspect", t1], capture_output=True).returncode == 0)
+
+            source = d / "monitor.py"
+            source.write_text("# Synthetic release monitor: no extra pinned release images\n")
+            coverage = d / "image-pin-coverage.json"
+            coverage.write_text(json.dumps({
+                "format": "host-window-code-pin-coverage-v1", "reviewed_complete": True,
+                "sources": [{"path": "monitor.py", "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+                             "pins": []}],
+            }))
+            os.chmod(coverage, 0o600)
+            planned = subprocess.run([sys.executable, str(TOOL), "--config", str(cfg), "plan-retire",
+                                      "--prefix", "hw-retire-test", "--pin-coverage", str(coverage),
+                                      "--write", str(lst)], capture_output=True, text=True)
+            self.assertEqual(planned.returncode, 0, planned.stderr)
+            self.assertEqual(lst.read_text().count(iid), 2)
+            self.assertTrue((d / "l.proposal.json").is_file())
+            qualified = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(qualified.returncode, 0, qualified.stderr)
+            self.assertIn("removed", qualified.stdout)
         finally:
-            subprocess.run(["docker", "image", "rm", t1, t2], capture_output=True)
+            subprocess.run(["docker", "image", "rm", t1, t2, recent, previous], capture_output=True)
             shutil.rmtree(d)
 
 
@@ -1011,6 +1040,214 @@ class CodePinCoverageTests(unittest.TestCase):
         got = {(im['repo'], im['tag']): decision for decision, _why, im in result}
         self.assertEqual(got[('app-web', 'release-f710578a')], 'KEEP')
         self.assertEqual(got[('app-django', 'rc-5f0c911f')], 'KEEP')
+
+
+
+
+class DirectRetireProposalSafetyTests(unittest.TestCase):
+    """No Docker deletion unless a fresh source-pinned proposal qualifies."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("host_window_direct_delete", TOOL)
+        cls.hw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.hw)
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.proof = self.d / "pin-proof.json"
+        self.source = self.d / "release-monitor.py"
+        self.source.write_text('PREVIOUS_WEB = "example-web:rollback-15"\n')
+        self.plans = self.d / "plans"
+        self.plans.mkdir()
+        (self.plans / "PLAN.md").write_text("# Current safe release\n")
+        self.images = [
+            {"ID": "sha256:" + "1" * 64, "Repository": "example-web", "Tag": "current", "Created": "2026-12-10T04:00:00Z", "Size": "10MB"},
+            {"ID": "sha256:" + "2" * 64, "Repository": "example-web", "Tag": "previous", "Created": "2026-12-09T04:00:00Z", "Size": "10MB"},
+            {"ID": "sha256:" + "3" * 64, "Repository": "example-web", "Tag": "rollback-15", "Created": "2026-12-01T04:00:00Z", "Size": "10MB"},
+            {"ID": "sha256:" + "4" * 64, "Repository": "example-web", "Tag": "orphan", "Created": "2026-11-01T04:00:00Z", "Size": "10MB"},
+        ]
+        self.list = self.d / "candidates.list"
+        self.calls = []
+        self.used = set()
+        self.fail_point = None
+        self._proof()
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+
+    def _proof(self):
+        self.proof.write_text(json.dumps({
+            "format": "host-window-code-pin-coverage-v1", "reviewed_complete": True,
+            "sources": [{"path": self.source.name,
+                         "sha256": hashlib.sha256(self.source.read_bytes()).hexdigest(),
+                         "pins": ["example-web:rollback-15"]},
+            ],
+        }))
+        os.chmod(self.proof, 0o600)
+
+    def _fake(self, command):
+        from types import SimpleNamespace
+        self.calls.append(command)
+        if command[:2] == ["docker", "images"]:
+            if self.fail_point == "mutate-source-after-inventory":
+                self.source.write_text(self.source.read_text() + "# drift\n")
+            return SimpleNamespace(stdout="\n".join(json.dumps(row) for row in self.images), returncode=0)
+        if command[:3] == ["docker", "image", "inspect"]:
+            ident = command[-1]
+            if "-f" in command:
+                matching = next(row for row in self.images if row["ID"] == ident)
+                return SimpleNamespace(stdout=matching["Created"], returncode=0)
+            if "--format" in command:
+                matching = next(row for row in self.images if row["ID"] == command[3])
+                tags = [f'{row["Repository"]}:{row["Tag"]}' for row in self.images if row["ID"] == matching["ID"]]
+                return SimpleNamespace(stdout="\n".join(tags), returncode=0)
+        if command[:2] == ["docker", "ps"]:
+            return SimpleNamespace(stdout="\n".join(self.used), returncode=0)
+        if command[:3] == ["docker", "image", "rm"]:
+            return SimpleNamespace(stdout="", returncode=0)
+        if command[:1] == ["bash"]:
+            return SimpleNamespace(stdout="\n".join(self.used), returncode=0)
+        raise AssertionError(f"unexpected mocked Docker command: {command}")
+
+    def _id(self, reference):
+        return next((row["ID"] for row in self.images if reference in (row["ID"], f'{row["Repository"]}:{row["Tag"]}')), "")
+
+    def _planning(self):
+        from argparse import Namespace
+        return Namespace(prefix=["example-web"], plans=[str(self.plans)], toolchain=[],
+                         pin_coverage=str(self.proof), keep=2, write=str(self.list))
+
+    def _plan(self):
+        from unittest.mock import patch
+        with patch.object(self.hw, "sh", side_effect=self._fake):
+            self.assertEqual(self.hw.cmd_plan_retire(self._planning()), 0)
+        self.assertTrue(self.list.is_file())
+        self.assertTrue(Path(str(self.list) + ".proposal.json").is_file())
+        self.calls.clear()
+
+    def _retire(self):
+        from argparse import Namespace
+        from unittest.mock import patch
+        with (patch.object(self.hw, "sh", side_effect=self._fake),
+              patch.object(self.hw, "image_id", side_effect=self._id),
+              patch.object(self.hw, "avail", return_value=100)):
+            return self.hw.cmd_retire(Namespace(list=str(self.list)))
+
+    def _deletions(self):
+        return [command for command in self.calls if command[:3] == ["docker", "image", "rm"]]
+
+    def test_handwritten_private_id_tag_source_pinned_returns_before_docker(self):
+        self.list.write_text("sha256:" + "3" * 64 + " example-web:rollback-15\n")
+        os.chmod(self.list, 0o600)
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self.calls, [])
+
+    def test_direct_tag_only_alias_cannot_bypass_a_release_pin(self):
+        self.list.write_text("TAG example-web:rollback-15\n")
+        os.chmod(self.list, 0o600)
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self._deletions(), [])
+
+    def test_reviewed_proposal_binds_exact_image_and_current_sources(self):
+        self._plan()
+        self.assertIn("example-web:orphan", self.list.read_text())
+        self.assertNotIn("rollback-15", self.list.read_text())
+        self.assertEqual(self._retire(), 0)
+        self.assertEqual(self._deletions(), [["docker", "image", "rm", "example-web:orphan"]])
+
+    def test_editing_candidate_or_source_after_plan_refuses_before_docker(self):
+        self._plan()
+        self.list.write_text(self.list.read_text() + "sha256:" + "3" * 64 + " example-web:rollback-15\n")
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self.calls, [])
+        self._plan()
+        self.source.write_text(self.source.read_text() + "# changed since proof\n")
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self.calls, [])
+
+    def test_changed_source_between_docker_inventory_and_remove_refuses(self):
+        self._plan()
+        self.fail_point = "mutate-source-after-inventory"
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self._deletions(), [])
+
+    def test_changed_plan_after_proposal_refuses_before_docker(self):
+        self._plan()
+        (self.plans / "PLAN.md").write_text("# Newly pinned rollback example-web:orphan\n")
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self.calls, [])
+
+    def test_new_container_or_rollback_status_refuses_candidate(self):
+        self._plan()
+        self.used.add("sha256:" + "4" * 64)
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self._deletions(), [])
+        self.used.clear()
+        # New tagging order changes the eligible newest two.
+        self.images[3]["Created"] = "2026-12-10T05:00:00Z"
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self._deletions(), [])
+
+    def test_alias_addition_cannot_delete_an_image_with_unlisted_tag(self):
+        self._plan()
+        self.images.append({**self.images[3], "Tag": "unlisted-alias"})
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self._deletions(), [])
+
+    def test_symlink_or_stale_timestamp_or_unsafe_scope_proposal_refuses(self):
+        self._plan()
+        pf = Path(str(self.list) + ".proposal.json")
+        safe = pf.read_text()
+        pf.unlink()
+        pf.symlink_to(self.proof)
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self.calls, [])
+        pf.unlink()
+        pf.write_text(safe)
+        obj = json.loads(safe)
+        obj["created_at"] = "2026-01-01T00:00:00Z"
+        pf.write_text(json.dumps(obj))
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self.calls, [])
+        obj = json.loads(safe)
+        obj["keep"] = 0
+        pf.write_text(json.dumps(obj))
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self.calls, [])
+
+    def test_duplicate_tag_even_with_forged_matching_digest_is_not_deleted(self):
+        self._plan()
+        self.list.write_text(self.list.read_text() + self.images[3]["ID"]
+                             + " example-web:orphan\n")
+        proof = Path(str(self.list) + ".proposal.json")
+        body = json.loads(proof.read_text())
+        body["list_sha256"] = hashlib.sha256(self.list.read_bytes()).hexdigest()
+        proof.write_text(json.dumps(body))
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self._deletions(), [])
+
+    def test_plan_newest2_floor_must_not_be_lowered(self):
+        from unittest.mock import patch
+        a = self._planning()
+        a.keep = 1
+        with patch.object(self.hw, "sh", side_effect=AssertionError("No Docker before refusal")):
+            self.assertEqual(self.hw.cmd_plan_retire(a), 2)
+        self.assertFalse(self.list.exists())
+        self.assertFalse(Path(str(self.list) + ".proposal.json").exists())
+
+    def test_no_proof_and_forged_sidecar_never_permit_removal(self):
+        self._plan()
+        pf = Path(str(self.list) + ".proposal.json")
+        pf.write_text(pf.read_text().replace("host-window-retire-proposal-v1", "custom-v1"))
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self.calls, [])
+        self._plan()
+        pf.unlink()
+        self.assertEqual(self._retire(), 2)
+        self.assertEqual(self.calls, [])
+
 
 
 if __name__ == "__main__":
