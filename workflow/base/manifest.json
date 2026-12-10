@@ -1,5 +1,5 @@
 {
-  "version": "3.6.56",
+  "version": "3.6.57",
   "django_cfg": "2.4.205",
   "framework_releases": [
     "npm-v0.1.70",
@@ -226,8 +226,8 @@
     "base/tools/framework-finish.test.py": "8223b9868b0494e09ba20ac086781da5d0613da8abba1987607bf96b203a748b",
     "base/tools/framework-images.py": "c924a675e97b36ff21803610af112199be18bf55028b33232525ce52165c87c6",
     "base/tools/framework-images.test.py": "a85f978220e0fcf12f7ca042968ac78783765b664cf24ba831af338ad4eada78",
-    "base/tools/framework.mjs": "2958f199987dd6ac531d51ebb63048f7ea12d688122736bdca4284c692fe8ca6",
-    "base/tools/framework.test.mjs": "e8e1a1426471be13e5ccc3150813eca0bab74aa514786f0307a50f598a90a1e4",
+    "base/tools/framework.mjs": "08f4fa44b41beba06d6666951e7d1039efc1c040f43c49d1631d9821bde1f763",
+    "base/tools/framework.test.mjs": "06a48fd5e1996670ee48f30dc774cbf8e7cd82aa0d03858e03260ffc35b65a46",
     "base/tools/generator-pins.json": "588f3b0198f3ec6e7ae7a5e59a7f731896f7295f31d727dc9ca9fadcfa58aee6",
     "base/tools/host-footprint.py": "394c5a51dcdb7279362758002a3a73f7ac9ba115d1cbe7e8d425c81eac0badc3",
     "base/tools/host-footprint.test.py": "98012c2def3b794631c910a9f958defb2d09eaae3cdce15476255d351b629213",

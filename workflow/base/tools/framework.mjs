@@ -307,9 +307,33 @@ function verifyImporterPins(pins, selected, text) {
     const id = [member, d.group, d.name].join('\0');
     if (declarations.has(id)) throw new Error('duplicate declared importer: ' + d.name);
     declarations.set(id, d);
-    const locked = found.get(id);
-    // A pure peerDependency need not install a package and can be
-    // omitted from pnpm importers, but a present entry MUST match.
+  }
+  // With autoInstallPeers=true, pnpm 9 may install a peer-only framework
+  // declaration as an importer *dependency*. This is not an independent
+  // manifest dependency. Permit exactly that alias, for the same member/name,
+  // only when no other direct/dev/optional manifest group owns the package.
+  const peerAliases = new Map();
+  const manifests = new Map();
+  for (const [id, d] of declarations) {
+    if (d.group !== 'peerDependencies') continue;
+    if (!manifests.has(d.path)) manifests.set(d.path, json(d.path));
+    const manifest = manifests.get(d.path);
+    if (GROUPS.some(g => g !== 'peerDependencies' && Object.hasOwn(manifest[g] ?? {}, d.name))) continue;
+    const [member] = id.split('\0');
+    const alias = [member, 'dependencies', d.name].join('\0');
+    peerAliases.set(alias, id);
+  }
+  for (const [id, d] of declarations) {
+    const [member] = id.split('\0');
+    const alias = [member, 'dependencies', d.name].join('\0');
+    const installedPeer = peerAliases.get(alias) === id ? found.get(alias) : null;
+    const declared = found.get(id);
+    if (declared && installedPeer) {
+      throw new Error('pnpm lock ambiguous peer importer: ' + member + '/' + d.name);
+    }
+    const locked = declared ?? installedPeer;
+    // Pure peers may be absent from the lock importer, but if pnpm installs
+    // them, the actual specifier AND resolved package must match exactly.
     if (!locked && d.group === 'peerDependencies') continue;
     if (!locked) throw new Error('pnpm lock missing importer for ' + member + '/' + d.name);
     const version = exactBaseVersion(locked.version);
@@ -319,7 +343,7 @@ function verifyImporterPins(pins, selected, text) {
   }
   for (const [key, locked] of found) {
     const [, , name] = key.split('\0');
-    if (selected[name] && !declarations.has(key)) {
+    if (selected[name] && !declarations.has(key) && !peerAliases.has(key)) {
       throw new Error('pnpm lock has an unowned importer pin: ' + name);
     }
     // Packages may be aligned while an importer resolves a stale copy.

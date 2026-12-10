@@ -372,6 +372,106 @@ test('pnpm9 lockfile-only is noninteractive, updates 22 importers and preserves 
   assert.equal(readFileSync(sentinel,'utf8'),beforeSentinel);
 });
 
+
+test('pnpm9 autoInstallPeers importer dependencies match only identical peer-only declarations',t=>{
+  const f=fixture(t,'2.4.205','2.1.713');
+  const rootPath=join(f.fe,'package.json');
+  const rootDoc=JSON.parse(readFileSync(rootPath,'utf8'));
+  rootDoc.packageManager='pnpm@9.15.4';
+  writeFileSync(rootPath,JSON.stringify(rootDoc));
+  const members=Array.from({length:12},(_,i)=>'apps/peer-'+String(i).padStart(2,'0'));
+  for(const member of members){
+    mkdirSync(join(f.fe,member),{recursive:true});
+    writeFileSync(join(f.fe,member,'package.json'),JSON.stringify({
+      name:'peer-importer-'+member.split('/')[1],
+      peerDependencies:{'@djangocfg/layouts':'^2.1.713'},
+    }));
+  }
+  const body=[
+    "lockfileVersion: '9.0'",
+    'settings:',
+    '  autoInstallPeers: true',
+    'importers:',
+    '  .:',
+    '    dependencies:',
+    "      '@djangocfg/ui-core':",
+    '        specifier: 2.1.713',
+    '        version: 2.1.713',
+    '  apps/site:',
+    '    dependencies:', // pnpm 9 auto-install of a peer, not a direct declaration
+    "      '@djangocfg/api':",
+    '        specifier: ^2.1.713',
+    '        version: 2.1.713(react@19.3.1)',
+    "      '@djangocfg/widget-data':",
+    '        specifier: 0.1.30',
+    '        version: 0.1.30',
+  ];
+  for(const member of members)body.push(
+    '  '+member+':',
+    '    dependencies:',
+    "      '@djangocfg/layouts':",
+    '        specifier: ^2.1.713',
+    '        version: 2.1.713(react@19.3.1)',
+  );
+  body.push(
+    'packages:',
+    "  '@djangocfg/ui-core@2.1.713':",
+    '    resolution: {}',
+    "  '@djangocfg/api@2.1.713':",
+    '    resolution: {}',
+    "  '@djangocfg/widget-data@0.1.30':",
+    '    resolution: {}',
+    "  '@djangocfg/layouts@2.1.713':",
+    '    resolution: {}',
+    'snapshots:',
+  );
+  const source=body.join('\n')+'\n';
+  const lock=join(f.fe,'pnpm-lock.yaml');
+  const selected=Object.fromEntries(f.pins().declarations.map(d=>[d.name,d.version]));
+  selected['django-cfg']='2.4.205';
+  const assertAccepted=value=>{
+    writeFileSync(lock,value);
+    verifyLocks(f.pins(),selected);
+  };
+  const assertRejected=value=>{
+    writeFileSync(lock,value);
+    assert.throws(()=>verifyLocks(f.pins(),selected),/pnpm lock .*importer/);
+  };
+  // A real pnpm 9 auto-install puts 13 peer-only packages in the importer
+  // dependencies group; there are no manifest dependencies for any of them.
+  assertAccepted(source);
+  const before=readFileSync(lock,'utf8');
+  assert.equal((source.match(/'@djangocfg\/layouts':/g)||[]).length,12);
+  assertAccepted(source.replace(
+    "  apps/peer-00:\n    dependencies:\n      '@djangocfg/layouts':\n        specifier: ^2.1.713\n        version: 2.1.713(react@19.3.1)\n",
+    '  apps/peer-00:\n',
+  )); // peer-only entry may be omitted entirely
+  assertRejected(source.replace('specifier: ^2.1.713','specifier: ^2.1.712'));
+  assertRejected(source.replace('version: 2.1.713(react@19.3.1)','version: 2.1.712'));
+  assertRejected(source.replace(
+    '  apps/peer-00:\n    dependencies:',
+    '  apps/peer-00:\n    optionalDependencies:',
+  ));
+  assertRejected(source.replace(
+    '  apps/peer-00:',
+    "  apps/unowned:\n    dependencies:\n      '@djangocfg/layouts':\n        specifier: ^2.1.713\n        version: 2.1.713\n  apps/peer-00:",
+  ));
+  assertRejected(source.replace(
+    '  apps/peer-01:',
+    "    peerDependencies:\n      '@djangocfg/layouts':\n        specifier: ^2.1.713\n        version: 2.1.713\n  apps/peer-01:",
+  )); // duplicate peer and auto-installed group for one member
+  const peerManifest=join(f.fe,members[0],'package.json');
+  const peerDoc=JSON.parse(readFileSync(peerManifest,'utf8'));
+  peerDoc.dependencies={'@djangocfg/layouts':'2.1.713'}; // conflicting direct declaration
+  writeFileSync(peerManifest,JSON.stringify(peerDoc));
+  assertRejected(source);
+  delete peerDoc.dependencies;
+  writeFileSync(peerManifest,JSON.stringify(peerDoc));
+  const managerDoc="---\nlockfileVersion: '9.0'\npackages:\n  'pnpm@12.18.0':\n    resolution: {}\nsnapshots:\n  'pnpm@12.18.0': {}\n---\n";
+  assertAccepted(managerDoc+source);
+  assert.equal(source,before,'this gate never rewrites the lock, manifests or other data');
+});
+
 test('generator pin: orval must be exactly the django-cfg generator pin in manifests and lock',async t=>{
   const { generatorPin, generatorPins, verifyGenerator } = await import('./framework.mjs');
   const table={orval:[{django_cfg:'2.4.0',version:'8.48.0'},{django_cfg:'2.5.0',version:'8.60.0'}]};
