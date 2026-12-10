@@ -1,5 +1,5 @@
 {
-  "version": "3.6.68",
+  "version": "3.6.69",
   "django_cfg": "2.4.211",
   "framework_releases": [
     "npm-v0.1.70",
@@ -117,7 +117,7 @@
     "pypi-v2.4.211"
   ],
   "files": {
-    "base/README.md": "5616a3a19dae575827c0f8554cb1a9bd193762d71fcd1a03982b8ddb52bb5657",
+    "base/README.md": "3ffe50c43d0f3c4d7dfbc134ad4d458c134bf90d506a5484dd7a569206a3c786",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
     "base/custom-template/Makefile.practice": "651c78fad81c88f42389c0a2b3ea23cad41a1b302766d6969944433a739ea8dd",
     "base/custom-template/README.md": "6bfcba4980b25838c8e8a5c0add2bd056428486456183188a92cab79e3f049ff",
@@ -252,8 +252,8 @@
     "base/tools/seo-check.py": "d7a773ea104810de0741ba000f3a2e7171d0a4a63860f32ae154928047c07fbd",
     "base/tools/stack-versions.py": "eb0b11c8bcc9715790aa8a9450d448ff1eaae8c5980fd401944f9760119841e7",
     "base/tools/stack-versions.test.py": "342af46d17ebdad3510cdda4fc2f4990ea9dde6b25bbd0125a8c891292b560c1",
-    "base/tools/tls-version-floor.py": "8d3a0bd708f1cab27ed397f0a126fc6b045bb311a6e7cfe327221737e410615a",
-    "base/tools/tls-version-floor.test.py": "d17952376b3da065c4e30edc406909a8c570f1dd10054484474bcd3fe83d1432",
+    "base/tools/tls-version-floor.py": "a0279d1f693a8720e46f62ea016425140702e8adc5703c620d67c95dd8627f8a",
+    "base/tools/tls-version-floor.test.py": "c76b40a4c9f0489e681bc7fffb50f8ecffc9ff15f44d8d28519eeffee857539d",
     "base/tools/update-rehearse.py": "3f7f52780c0c63eef6a888299d20d68109e9d1f20f7d349a47a9c83c098b41bc",
     "base/tools/update-rehearse.test.py": "8eb55c04dab745956ada267e9eb9756cc547a5a54ccbbcc39021a22621d72a5b",
     "base/tools/wait-routed.py": "308795f9effcf99c2219732bf8aa591818c6f54e6964f1d4812a3a17c09d3173",
@@ -264,7 +264,7 @@
     "base/upstream/practice-repository.md": "400e78e19c436c930e3622885c9dcf376e01013d85aa9ee40ae6b8db63946ca2",
     "base/upstream/public-repositories.md": "afff42e1ecfbdb2d159f8142c2d8cc8aad2d0f5626b5fd9fbd1187d791d157af",
     "base/upstream/publishing-packages.md": "f10d54ca67fc671c4da58f3b62c50dcad0ba289a7efe46301c488724106e2253",
-    "base/upstream/security-and-dependencies.md": "60da2524bac465233d91484b85517b0ed07355ef7a644aacc54f3a51a47885f9",
+    "base/upstream/security-and-dependencies.md": "8a0009e0bb06802303719b10e3913fe1497f45fd14c332ee2342210e1ef8da52",
     "base/upstream/work-returns-upstream.md": "f50012fb6eb2fc4cf9ad168a29e8229186166c94c0ba755e699906f6d298f366",
     "rules/django/djangocfg/README.md": "113f408a822c26d8150b591ed4b8183d95b35f211eff845a1ae1041b26d689d8",
     "rules/django/djangocfg/admin/README.md": "15443d40ce69b30c5f5f6a49c169d7c1a0fbec1bae8aa048b3fe6f5e318c6a24",

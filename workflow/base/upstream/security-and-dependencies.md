@@ -117,6 +117,108 @@ patched candidate plus known old/fork/prerelease negatives before the
 expensive writer. Reuse retained exact candidate images when already
 qualified; do not rebuild solely to correct a false-negative test.
 
+## Qualify each immutable TLS runtime family once
+
+Django-CFG owns its Python dependency floors and the security of its
+wheel's embedded libraries. It must not silently install or upgrade OS
+packages. The container/template owner owns the distribution security
+recipe and the actual linked Python/Node runtimes. Use the vendor's
+advisory-specific affected status and fixed **distribution revision**
+for that OS suite and architecture, including backports. Do not impose
+the example Trixie upstream version on an independently maintained
+distribution line. A vendor-specific exception needs the relevant
+advisory, patch/provenance and actual final-image verification; never
+strip version suffixes or waive an affected or unknown runtime.
+
+Keep the existing owner-reviewed image/build-input and installed-runtime
+receipts. Qualify each applicable family (os-tls, python-ssl,
+cryptography-wheel, node-ssl) using the same source-of-truth evidence;
+no separate project TLS controller, scheduled build or package updater.
+The actual image recipe must enforce the reviewed security inputs.
+An ephemeral base-image upgrade is a preflight, not proof that the
+final application image received that package.
+
+| Change | Smallest required action |
+|---|---|
+| Ordinary application, story, fixture, CSS, copy or asset edit; runtime and advisory assessment unchanged | Reuse the reviewed qualification; no TLS build or static Storybook compilation |
+| New application image, exact relevant runtime inputs unchanged | Reuse the family preflight; one actual final readback for every applicable linked family and distribution revision |
+| Base child digest/architecture, OS suite, relevant security repository/package/artifact, interpreter/library or runtime dependency-lock change | One cheap preflight for the affected family, then the normal immutable image receiving |
+| New or revised applicable advisory, support status or security predicate | Reassess the affected family before writing; unchanged unrelated advisories do not invalidate it |
+| Unknown relevant inputs, unreviewed vendor revision, stale advisory review, effective runtime drift | HOLD qualification or require the appropriate new readback; no guessed version, unsafe reuse or automatic rebuild |
+| Inspection false negative on an already retained immutable candidate | Correct the predicate and rerun the cheap read-only gate on that exact candidate; no second cold build just for inspection |
+
+Record a deterministic family fingerprint in the existing qualification
+receipt, rather than keying it by an unrelated app Git commit. Retain
+the exact selected platform base image identities, OS suite, reviewed
+security repository/snapshot and artifact provenance, recipe security
+inputs, relevant dependency lock records, actual runtime binaries and
+linked library bytes, and the applicable advisory/fixed-revision
+decision. Keep the whole original source and frozen-lock/OCI/rollback
+proof for normal receiving separately. Do not infer equivalence from
+a mutable image tag, package version string, base index alone or a
+matching container name. Mutable APT/package inputs without a reviewed
+exact resolution cannot authorize cross-image reuse.
+
+The existing TLS comparator also accepts an optional read-only
+qualification reuse check. It compares a compact section of existing
+owner evidence with freshly reviewed current facts, not a new receipt
+service. An operator may materialize that section as a private JSON
+file, pinned by SHA-256 in the owning plan. The receipt schema 1 contains
+schema, scope (runtime-family or exact-image), inputs, qualified_at (UTC), preflight_evidence_sha256 (exact
+accepted proof digest), and final (null or a record with target and
+readback_evidence_sha256). The current JSON has schema, inputs,
+reviewed_at and target. The inputs are the same eight keys in both:
+
+- family, platform (linux/amd64 or linux/arm64), os_suite (vendor:suite);
+- base_digests: named exact platform manifest/config SHA-256 digests
+  for the runtime base roles actually used;
+- security_sources_sha256: hash of the reviewed relevant security
+  repository/snapshot and vendor package provenance manifest;
+- runtime_inputs_sha256: hash of the complete relevant recipe,
+  artifact/binary and frozen dependency inputs;
+- policy_sha256: hash of the reviewed predicate/fixed-release policy;
+- advisory_sha256: hash of the normalized relevant applicability,
+  fixed-revision and support-status assessment (exclude observation
+  timestamps and unrelated entries).
+
+Use runtime-family scope only with complete, independently reviewed
+exact security/package resolution and relevant runtime provenance.
+Use exact-image scope for an already accepted immutable image whose
+historical mutable package resolution was not preserved. This requires
+its actual accepted final readback and complete observed effective
+runtime identity; a different or unknown target requires requalification,
+not cross-image reuse. Missing or unknown observed facts still HOLD.
+
+Retain the bytes behind these hashes in the existing evidence.
+All timestamps use YYYY-MM-DDTHH:MM:SSZ. Review relevant advisories
+daily; for this reuse check the current assessment must be at most
+24 hours old. The review can precede the qualification if it is still
+fresh and the assessed inputs match. A new review of unchanged
+relevant facts does not itself invalidate the earlier preflight.
+A target is null before a final image exists, or contains the exact
+image_id (sha256 digest) and installed_state_sha256 (digest of reviewed
+effective installed TLS runtime identity). Bind actual runtime library
+and package bytes, including any mounted virtualenv/dependency volume
+or writable override affecting them. A base image ID or volume name
+alone does not identify those mutable bytes. A final readback can only
+be reused when the owner independently proves the effective runtime
+is still identical. Do not fabricate a receipt from its expected values.
+
+Run from the owner evidence area with a reviewed receipt digest:
+
+    python3 @workflow/base/tools/tls-version-floor.py reuse --receipt /absolute/qualified.json --receipt-sha256 REVIEWED_SHA256 --current /absolute/current.json
+
+Read the JSON decision, not just the exit code. REUSE_FINAL (0) means
+the qualified preflight and exact effective final runtime readback
+match; REUSE_PREFLIGHT (0) permits only the preflight reuse and requires
+final installed readback; REQUALIFY_PREFLIGHT (1) lists changed family
+inputs; HOLD_UNKNOWN (2) means invalid, stale or incomplete evidence.
+The owner collects and verifies the facts and the accepted proof;
+this read-only comparator checks equality/freshness, not authenticity,
+advisory completeness, artifact integrity or deployment authority.
+An untrusted producer cannot approve its own evidence by hashing it.
+No build, pull, install, publication or deletion follows automatically.
+
 ## Independent package-family updates
 
 Normally `make update` selects the latest eligible versions of both
