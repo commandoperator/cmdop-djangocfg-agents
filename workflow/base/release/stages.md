@@ -47,14 +47,36 @@ CHANGES any existing live authorization surface, its single Stage 3
 must verify real Host/method/path ingress, relevant bearer/cookie
 auth, Origin/CSRF/tenant denial, and real PKCE/consent/resource-bound
 tokens, Redis replay, streaming or signed SSR as applicable.
-A package containing newly implemented but disabled auth code
-may replace a feature-specific external test ONLY when the
-canonical security release owner explicitly approves complete
-source/installed/outside default-OFF nonreachability and
-unchanged existing live client authorization tests. This is
-not a waiver of the current package release gate, staff MFA,
-legacy clients or rollback, and never permits an unqualified
-private wheel in production.
+A package containing newly implemented but default-OFF auth code
+may replace its own new-public-OAuth external client pilot only
+after the canonical security release owner explicitly accepts
+**complete source + independently installed private-wheel +
+external default-OFF no-public-reachability** evidence. The
+new package must not auto-register public OAuth resource metadata,
+consent/token routes, a signed SSR trust grant or private operator
+tools without an explicitly enabled and reviewed profile.
+The forward-only release contract does NOT require old MCP
+protocol, historical issuer/resource/alias/token layouts,
+or obsolete client parity. It DOES require frozen full
+source/package/CI security tests, installed native Admin
+import/export GET/POST and role/field permissions, JWT/
+tenant/CORS/CSRF/Host/Origin isolation, immutable
+artifact provenance, backups and rollback.
+The FIRST product enabling strict third-party public OAuth
+must independently pass the real external `new.<domain>`
+Stage 3 PKCE/consent/issuer/resource/audience/Redis replay/
+refresh/stream/Host negatives BEFORE activation. If a
+release changes an already ENABLED new-standard auth path,
+its existing Stage 3 also remains mandatory.
+Products still serving old clients keep their CURRENT
+old production service/keys/routes available until a
+separate owner-approved new-stage client cutover and
+rollback, then deliberately retire old routes and keys.
+That is a live-data safety requirement, **not** a
+legacy-package-compatibility testing obligation.
+Do not silently change live users, skip staff MFA,
+publish private prerelease wheels, or bypass the
+existing canonical Trusted Publishing gates.
 
 ## Rules
 

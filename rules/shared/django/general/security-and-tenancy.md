@@ -167,7 +167,16 @@ A project with no public business API can keep it closed and use
   Redis replay and negative tests. A private operator-key MCP
   and the Admin have separate trust boundaries. Installing
   Django-CFG does not auto-publish `/mcp` or `/cfg/mcp/`.
-  Do not retire legacy clients without a named migration.
+  **Forward-only protocol:** new framework packages do not have
+  to emulate historical MCP issuer/resource formats, token
+  audiences, keyed legacy adapters or old client versions.
+  Do NOT abandon a currently SERVING endpoint before the owning
+  project tests the new standard in its ONE existing `new.<domain>`
+  stage with authenticated client/Host/tenant/role negatives,
+  proves rollback and approves cutover. The old service can
+  then be retired; its protocol need not be preserved in
+  the new framework package. Package release or feature flags
+  alone are NOT permission to switch production callers.
 - **Protect delivered catalogue data, including caches.**
   An intentionally public API host may still require a key for
   bulk inventory, while SSR catalogue and narrow Saved/Compare

@@ -1,5 +1,5 @@
 {
-  "version": "3.6.54",
+  "version": "3.6.55",
   "django_cfg": "2.4.204",
   "framework_releases": [
     "npm-v0.1.70",
@@ -191,7 +191,7 @@
     "base/release/performance.md": "631f17ac04b3a5b7401fe1bbcfa82fbe341d0cd65b68e01702141da7b1630087",
     "base/release/seo.md": "4177b7818849ef2a69b8a618a8aac5e9d11b2b72d06acb16ec2adfdc6d7d309b",
     "base/release/site-replacement.md": "b17e9b1135b95ddd4bc142c6cd7fdfaff04c3fd52f033613abd789a89b4e1156",
-    "base/release/stages.md": "b0fff87244ff07c73af170e38dfde80609986a7f4a7128c448a8ef74f9f7fe2b",
+    "base/release/stages.md": "5619cf7fcf6321fd49bee30c81e91057259600430d91039293b6256cd0f4edc8",
     "base/session-start.sh": "947b32d0cc55cd9db6ebcd14ed9d55039b0c4dcf553014a3e271568c456e439b",
     "base/skills/README.md": "3de145295daaad71bb374517a4840929e988b0284b4198265e8570d153b1ae18",
     "base/skills/design-directions/SKILL.md": "d8226d2b74fe2d4b126259368c4c4ed295762e89a3570d505bca168cb5e13e81",
@@ -274,7 +274,7 @@
     "rules/django/general/nested-apps-and-super-apps.md": "a45d817509d12fd3af01d7cb142273330afd9d031b2076c4d911d637585ddd46",
     "rules/django/general/observability-and-incidents.md": "953eac2d5b37c7600e62db368f5e178d51641e07249dfb685c9e19e42c37648d",
     "rules/django/general/python-code-quality.md": "8553b040870ae99d77a3fe8bf7cff03eba6b3a9a6a13a8456a3e8e9e25bad804",
-    "rules/django/general/security-and-tenancy.md": "7f010266dc75d26e3039fb4bfd2cbb81805948233492ac9f9899608cf00f8a5d",
+    "rules/django/general/security-and-tenancy.md": "46f476ee4705a9e4e6e5cce0b23e76cbc66491c35909ff5db942ee8c389bd4b0",
     "rules/django/general/services-errors-and-integrations.md": "ad8d80652ab9742a6d1c269a236a69cf87fa4e541fc53207ce03ffe4e79eee94",
     "rules/django/general/testing-and-verification.md": "9b31fdb74f429966b1b03e42c13e673345d19d6aabc1495802b8f2bec899f422",
     "rules/frontend/djangocfg/README.md": "ccd16a393e707eebe3ebea0f2a177a3ea2a690b2ad0614aff47c23f16bd1a07b",
