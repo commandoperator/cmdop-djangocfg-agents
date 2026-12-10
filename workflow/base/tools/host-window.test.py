@@ -797,7 +797,9 @@ class ClassifyTests(unittest.TestCase):
         used = {imgs[3]["id"]}
         refs = {"app-web:pinned"}
         toolchain = {imgs[6]["id"]}
-        got = {im["tag"]: (d, why) for d, why, im in self.hw.classify(imgs, used, refs, toolchain)}
+        got = {im["tag"]: (d, why) for d, why, im in self.hw.classify(
+            imgs, used, refs, toolchain, pin_coverage=True,
+        )}
         self.assertEqual(got["cur"][0], "KEEP")
         self.assertEqual(got["prev"][0], "KEEP")
         self.assertEqual(got["old"], ("RETIRE", "superseded"))
@@ -806,6 +808,209 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(got["gen"][0], "RETIRE")
         self.assertEqual(got["tool"], ("KEEP", "toolchain"))
         self.assertEqual(got["<none>"][0], "RETIRE")
+
+
+
+class CodePinCoverageTests(unittest.TestCase):
+    """An old code-only rollback pin is NEVER deleted just because plans omit it."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("host_window_pins", TOOL)
+        cls.hw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.hw)
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.script = self.d / "check-general-help-production.py"
+        self.script.write_text(
+            'def retained():\n'
+            '    return ("app-web:release-f710578a", "app-django:rc-5f0c911f")\n'
+            'PREVIOUS = "app-django:rc-5f0c911f"\n'
+        )
+        self.proof = self.d / "image-pins.json"
+        self.ids = {
+            'current': 'sha256:' + 'a' * 64,
+            'previous': 'sha256:' + 'b' * 64,
+            'code-web': 'sha256:' + 'c' * 64,
+            'code-django': 'sha256:' + 'd' * 64,
+            'old': 'sha256:' + 'e' * 64,
+            'django-current': 'sha256:' + 'f' * 64,
+            'django-previous': 'sha256:' + '1' * 64,
+        }
+        self.images = [
+            {"id": self.ids['current'], "repo": "app-web", "tag": "current", "created": "2026-12-10T00:00:00Z", "size": "10MB"},
+            {"id": self.ids['previous'], "repo": "app-web", "tag": "previous", "created": "2026-12-09T00:00:00Z", "size": "10MB"},
+            {"id": self.ids['code-web'], "repo": "app-web", "tag": "release-f710578a", "created": "2026-11-30T00:00:00Z", "size": "10MB"},
+            {"id": self.ids['django-current'], "repo": "app-django", "tag": "current", "created": "2026-12-10T00:00:00Z", "size": "10MB"},
+            {"id": self.ids['django-previous'], "repo": "app-django", "tag": "previous", "created": "2026-12-09T00:00:00Z", "size": "10MB"},
+            {"id": self.ids['code-django'], "repo": "app-django", "tag": "rc-5f0c911f", "created": "2026-11-30T00:00:00Z", "size": "10MB"},
+            {"id": self.ids['old'], "repo": "app-web", "tag": "orphan", "created": "2026-11-25T00:00:00Z", "size": "10MB"},
+        ]
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+
+    def evidence(self, *, pins=None, code_hash=None, reviewed=True):
+        self.proof.write_text(json.dumps({
+            "format": "host-window-code-pin-coverage-v1",
+            "reviewed_complete": reviewed,
+            "sources": [{
+                "path": self.script.name,
+                "sha256": code_hash or hashlib.sha256(self.script.read_bytes()).hexdigest(),
+                "pins": ["app-web:release-f710578a", "app-django:rc-5f0c911f"] if pins is None else pins,
+            }],
+        }))
+        return self.proof
+
+    def test_default_unknown_has_no_retire_even_without_code_refs_in_markdown(self):
+        result = self.hw.classify(self.images, set(), set(), set())
+        got = {(im['repo'], im['tag']): (decision, reason) for decision, reason, im in result}
+        self.assertEqual(got[('app-web', 'current')][0], 'KEEP')
+        self.assertEqual(got[('app-web', 'release-f710578a')][0], 'HOLD')
+        self.assertIn('code-pin-coverage-unknown', got[('app-web', 'release-f710578a')][1])
+        self.assertEqual(got[('app-django', 'rc-5f0c911f')][0], 'HOLD')
+        self.assertEqual(got[('app-web', 'orphan')][0], 'HOLD')
+
+    def test_verified_current_code_has_two_mandatory_protected_pins(self):
+        proof = self.evidence()
+        pins = self.hw.load_code_pin_coverage(str(proof))
+        assert pins is not None
+        self.assertEqual(pins, {'app-web:release-f710578a', 'app-django:rc-5f0c911f'})
+        result = self.hw.classify(self.images, set(), set(), pins, pin_coverage=True)
+        got = {(im['repo'], im['tag']): (decision, reason) for decision, reason, im in result}
+        self.assertEqual(got[('app-web', 'release-f710578a')][0], 'KEEP')
+        self.assertIn('toolchain', got[('app-web', 'release-f710578a')][1])
+        # The synthetic orphan is the ONLY candidate once all repo versions
+        # are older than the newest-two rule.
+        self.assertEqual(got[('app-web', 'orphan')][0], 'RETIRE')
+        self.assertEqual(got[('app-django', 'rc-5f0c911f')][0], 'KEEP')
+
+    def test_stale_changed_source_and_unreviewed_proof_refuse(self):
+        self.evidence()
+        self.script.write_text(self.script.read_text() + '\n# source code changed after owner review\n')
+        with self.assertRaises(ValueError):
+            self.hw.load_code_pin_coverage(str(self.proof))
+        self.evidence(reviewed=False)
+        with self.assertRaises(ValueError):
+            self.hw.load_code_pin_coverage(str(self.proof))
+
+    def test_partial_code_pin_manifest_refuses_missing_literal_rollback(self):
+        self.evidence(pins=["app-web:release-f710578a"])
+        with self.assertRaisesRegex(ValueError, "undeclared code-backed refs"):
+            self.hw.load_code_pin_coverage(str(self.proof))
+        # A genuinely code-backed digest is just as protected as a tag.
+        self.script.write_text(self.script.read_text() + '\nRETAINED = "sha256:' + '7' * 64 + '"\n')
+        self.evidence()
+        with self.assertRaisesRegex(ValueError, "undeclared code-backed refs"):
+            self.hw.load_code_pin_coverage(str(self.proof))
+
+    def test_missing_script_or_bad_source_type_refuse(self):
+        self.evidence()
+        self.script.unlink()
+        with self.assertRaises(ValueError):
+            self.hw.load_code_pin_coverage(str(self.proof))
+        self.script.symlink_to(self.d / 'other-code')
+        with self.assertRaises(ValueError):
+            self.hw.load_code_pin_coverage(str(self.proof))
+
+    def test_proposal_write_refuses_without_code_coverage_before_any_io(self):
+        from argparse import Namespace
+        from unittest.mock import patch
+        target = self.d / 'retire-list'
+        a = Namespace(prefix=['app'], plans=[], toolchain=[], pin_coverage=None, keep=2, write=str(target))
+        with patch.object(self.hw, 'sh', side_effect=AssertionError('Docker must not be touched')):
+            self.assertEqual(self.hw.cmd_plan_retire(a), 2)
+        self.assertFalse(target.exists())
+
+    def test_reviewed_proposal_writes_only_unclaimed_image_with_synthetic_docker(self):
+        from argparse import Namespace
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        self.evidence()
+        target = self.d / "retire-list"
+        a = Namespace(prefix=["app"], plans=[], toolchain=[],
+                      pin_coverage=str(self.proof), keep=2, write=str(target))
+        commands = []
+
+        def fake(cmd):
+            commands.append(cmd)
+            if cmd[:2] == ["docker", "images"]:
+                entries = [
+                    json.dumps({
+                        "ID": row["id"], "Repository": row["repo"],
+                        "Tag": row["tag"], "Size": row["size"],
+                    }) for row in self.images
+                ]
+                return SimpleNamespace(stdout="\n".join(entries))
+            if cmd[:3] == ["docker", "image", "inspect"]:
+                iid = cmd[-1]
+                return SimpleNamespace(stdout=next(
+                    row["created"] for row in self.images if row["id"] == iid
+                ))
+            if cmd[0] == "bash":
+                return SimpleNamespace(stdout="")
+            raise AssertionError(f"Unexpected Docker tool: {cmd}")
+
+        with patch.object(self.hw, "sh", side_effect=fake):
+            self.assertEqual(self.hw.cmd_plan_retire(a), 0)
+        rows = [line for line in target.read_text().splitlines() if not line.startswith("#")]
+        self.assertEqual(rows, [self.ids["old"] + " app-web:orphan"])
+        self.assertFalse(any(
+            image in target.read_text() for image in (
+                "app-web:release-f710578a", "app-django:rc-5f0c911f",
+            )
+        ))
+        self.assertTrue(any(cmd[:2] == ["docker", "images"] for cmd in commands))
+
+    def test_invalid_coverage_refuses_write_without_docker(self):
+        from argparse import Namespace
+        from unittest.mock import patch
+        target = self.d / "retire-list"
+        self.evidence(code_hash="0" * 64)
+        a = Namespace(prefix=["app"], plans=[], toolchain=[],
+                      pin_coverage=str(self.proof), keep=2, write=str(target))
+        with patch.object(self.hw, "sh", side_effect=AssertionError("no Docker if proof stale")):
+            self.assertEqual(self.hw.cmd_plan_retire(a), 2)
+        self.assertFalse(target.exists())
+
+    def test_source_change_during_docker_inventory_cannot_write_candidate_file(self):
+        from argparse import Namespace
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        self.evidence()
+        target = self.d / "retire-list"
+        a = Namespace(prefix=["app"], plans=[], toolchain=[],
+                      pin_coverage=str(self.proof), keep=2, write=str(target))
+
+        def fake(command):
+            if command[:2] == ["docker", "images"]:
+                self.script.write_text(self.script.read_text() + "\n# changed during inventory\n")
+                return SimpleNamespace(stdout=json.dumps({
+                    "ID": self.ids["old"], "Repository": "app-web",
+                    "Tag": "orphan", "Size": "10MB",
+                }) + "\n")
+            if command[:3] == ["docker", "image", "inspect"]:
+                return SimpleNamespace(stdout="2026-11-25T00:00:00Z")
+            if command[0] == "bash":
+                return SimpleNamespace(stdout="")
+            raise AssertionError(command)
+
+        with patch.object(self.hw, "sh", side_effect=fake):
+            self.assertEqual(self.hw.cmd_plan_retire(a), 2)
+        self.assertFalse(target.exists())
+
+    def test_verified_proposal_still_requires_all_external_aliases(self):
+        result = self.hw.classify(
+            self.images, set(), set(), {'sha256:' + 'c' * 12, 'app-django:rc-5f0c911f'},
+            pin_coverage=True,
+        )
+        got = {(im['repo'], im['tag']): decision for decision, _why, im in result}
+        self.assertEqual(got[('app-web', 'release-f710578a')], 'KEEP')
+        self.assertEqual(got[('app-django', 'rc-5f0c911f')], 'KEEP')
 
 
 if __name__ == "__main__":

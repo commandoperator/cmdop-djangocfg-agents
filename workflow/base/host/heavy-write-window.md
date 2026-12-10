@@ -134,8 +134,63 @@ window.
   or the project's own directory, never a fixed `/tmp` name: a write refused on
   another user's file leaves their list in place, and retire reads it; tag still on the ID, one
   tag, no container; no force, no prune); `plan-retire --prefix <repo>
-  --plans <open plan dir> [--toolchain <list>] --write <list>` proposes that
-  list by stage rule 6 (KEEP with the reason: container, newest two, open
-  plan, toolchain; RETIRE otherwise) for the owner to confirm; `status` shows holders, headroom
-  and the queue. The project's phases stay its own commands; the tool adds
-  no build logic.
+  --plans <open plan dir> [--toolchain <list>] [--pin-coverage <proof.json>]
+  [--write <list>]` proposes rule-6 KEEP/HOLD/RETIRE for the owner to confirm.
+  Without a **fresh reviewed executable release-code pin proof**, every
+  otherwise unclaimed image is **HOLD**, not RETIRE; `--write` refuses before
+  examining Docker. A free-format `--toolchain` list protects known refs
+  but does **not** by itself prove completeness. A source-backed pin proof
+  binds the owner's monitored release files and all reviewed rollback/previous
+  tags to their current SHA-256, so an outdated or incomplete manifest is a
+  refusal. `status` shows holders, headroom and the queue. The project's
+  phases stay its own commands; the tool adds no build logic.
+
+### Image retirement release-code pin proof
+
+Create a checked-in `image-pin-coverage.json` in the **owning project root**,
+with paths relative to that file. The product's independent source guard and
+its owner must review the full list of executable release monitors/deploy
+scripts, including dynamic image references, PREVIOUS, rollback and validation
+image pins. The shared tool cannot prove dynamic language semantics by
+searching file names or Markdown.
+
+```json
+{
+  "format": "host-window-code-pin-coverage-v1",
+  "reviewed_complete": true,
+  "sources": [
+    {
+      "path": "@workflow/custom/check-production.py",
+      "sha256": "<exact-64-char-SHA-256-of-current-script>",
+      "pins": [
+        "myapp-web:release-known-rollback",
+        "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    }
+  ]
+}
+```
+
+Before a deletion-qualified proposal, run the product's independent guard
+that proves the manifest names *all* required code-backed pins, then:
+
+```bash
+host-window plan-retire --prefix myapp --plans @dev/active \
+  --plans @dev/blocked --pin-coverage image-pin-coverage.json
+host-window plan-retire --prefix myapp --plans @dev/active \
+  --plans @dev/blocked --pin-coverage image-pin-coverage.json \
+  --write ./retirement-candidates.txt
+```
+
+The manifest must be an owner-controlled regular file, must list at least one
+current release-code source and must be explicitly reviewed complete.
+The tool verifies exact source SHA-256, rejects missing/symlinked/stale or
+duplicated source paths, and requires that every literal image-looking tag or
+digest in those declared source files appears in `pins`. A generated or
+concatenated image reference is **not discoverable** by this generic scan:
+the owning project's source guard must enumerate it and attest the full set.
+Without that proof, `--write` is refused and no images are deletion-qualified.
+A written list is still only a candidate: image/container/rollback identity,
+private receipts and the owner's explicit ordinary `retire` decision must be
+independently verified just before mutation. No prune, daemon, timer or
+automatic image deletion is implied.

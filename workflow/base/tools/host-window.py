@@ -21,8 +21,8 @@ What it does for a project's own phases (it adds no build logic):
   host-window run --project <mailbox> [--next <mailbox>] --out <lab> --planned-bytes N [--heavy] \
       [--rollback src=dst ...] --phase name=command [...] [--image ref ...] [--write-image ref ...]
   host-window retire LIST     # "ID TAG" lines: exact ID, tag still on it, one tag, no container; no force, no prune
-  host-window plan-retire --prefix <repo prefix> --plans <open plan dir> [--toolchain list] [--write list]
-                              # rule-6 proposal: KEEP (container, newest2, open-plan, toolchain) or RETIRE
+  host-window plan-retire --prefix <repo prefix> --plans <open plan dir> [--toolchain list] [--pin-coverage manifest.json] [--write list]
+                              # no code-backed release pin proof => HOLD; RETIRE/--write need reviewed current source hashes
   host-window status          # heavy holder, reservations, headroom and queue
 """
 import argparse, datetime, pathlib, fcntl, hashlib, json, os, re, shlex, signal, stat, subprocess, sys, tempfile, threading, time
@@ -879,10 +879,81 @@ def cmd_retire(a):
 REF_RE = re.compile(r"[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9._-]+|sha256:[0-9a-f]{12,64}|\b[0-9a-f]{12}\b")
 
 
-def classify(images, used, refs, toolchain, keep_newest=2):
+def load_code_pin_coverage(path):
+    """Owner-reviewed release-code pin coverage, bound to exact current source hashes.
+
+    No code is executed. The owner audits and lists *all* code-backed
+    image references in checked-in deployment/release monitors, including
+    rollback and previous pins. The hashes bind that assertion to these exact
+    source bytes; host-window cannot deduce arbitrary dynamically computed
+    refs from Python, shell, Go, etc. An incomplete claim is not retirement
+    authority. A separate project-specific source guard owns completeness.
+    """
+    if not path:
+        raise ValueError("missing --pin-coverage: release code pins are UNKNOWN")
+    problem = list_file_problem(path)
+    if problem:
+        raise ValueError(f"pin coverage {path}: {problem}")
+    try:
+        payload = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise ValueError(f"cannot read pin coverage: {exc}") from exc
+    if (not isinstance(payload, dict)
+            or payload.get("format") != "host-window-code-pin-coverage-v1"
+            or payload.get("reviewed_complete") is not True):
+        raise ValueError("pin coverage needs v1 format and reviewed_complete=true")
+    sources = payload.get("sources")
+    if not isinstance(sources, list) or not sources:
+        raise ValueError("pin coverage must attest at least one current executable release source")
+    root = pathlib.Path(path).parent.resolve()
+    all_pins, checked = set(), set()
+    for source in sources:
+        if not isinstance(source, dict) or set(source) != {"path", "sha256", "pins"}:
+            raise ValueError("each pin source needs exactly path, sha256 and pins")
+        relative, digest, pinned = source["path"], source["sha256"], source["pins"]
+        if (not isinstance(relative, str) or not relative or
+                pathlib.PurePath(relative).is_absolute() or
+                ".." in pathlib.PurePath(relative).parts):
+            raise ValueError("pin source must be a regular file under the reviewed owner root")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError(f"pin source {relative} needs exact SHA-256")
+        if not isinstance(pinned, list) or not all(
+            isinstance(ref, str) and REF_RE.fullmatch(ref) for ref in pinned
+        ):
+            raise ValueError(f"pin source {relative} has invalid image ref list")
+        source_path = root / relative
+        if source_path.resolve() != source_path or not source_path.is_file():
+            raise ValueError(f"pin source {relative} is missing or a symlink")
+        source_bytes = source_path.read_bytes()
+        current = hashlib.sha256(source_bytes).hexdigest()
+        if current != digest or relative in checked:
+            raise ValueError(f"pin source {relative} is stale or duplicated: re-run owner source guard")
+        # Conservative, language-independent backstop: if the declared
+        # executable monitor contains any literal image-shaped tag/digest,
+        # the owner must account for it. Dynamically constructed refs need
+        # the project-specific guard and explicit reviewed pin list.
+        try:
+            literals = {ref for ref in REF_RE.findall(source_bytes.decode("utf-8"))
+                        if ":" in ref}
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"pin source {relative} is not UTF-8 text") from exc
+        missing = literals - set(pinned)
+        if missing:
+            raise ValueError(
+                f"pin source {relative} has undeclared code-backed refs: "
+                + ", ".join(sorted(missing)[:5])
+            )
+        checked.add(relative)
+        all_pins.update(pinned)
+    return all_pins
+
+
+def classify(images, used, refs, toolchain, keep_newest=2, *, pin_coverage=False):
     """Stage rule 6. images: [{"id","repo","tag","created"}]; used: set of full IDs a container uses;
-    refs: set of tags / short IDs named by open plans; toolchain: set of digests or refs pinned by the project.
-    Returns [(decision, reason, image)] with decision KEEP or RETIRE; nothing here removes anything."""
+    refs: tags / IDs from open plans; toolchain: owner-reviewed pinned refs.
+    RETIRE is available ONLY with a current reviewed release-source coverage
+    proof. Otherwise unclaimed candidates are HOLD (not a deletion proposal).
+    Returns [(decision, reason, image)]; nothing here removes anything."""
     by_repo = {}
     for im in images:
         by_repo.setdefault(im["repo"], []).append(im)
@@ -902,14 +973,35 @@ def classify(images, used, refs, toolchain, keep_newest=2):
                 why.append(f"newest{keep_newest}")
             if tag in refs or short in refs or im["id"] in refs or f"sha256:{short}" in refs:
                 why.append("open-plan")
-            if im["id"] in toolchain or tag in toolchain or short in toolchain:
+            if (im["id"] in toolchain or tag in toolchain or short in toolchain
+                    or f"sha256:{short}" in toolchain):
                 why.append("toolchain")
-            out.append(("KEEP" if why else "RETIRE", ",".join(why) or "superseded", im))
+            if why:
+                out.append(("KEEP", ",".join(why), im))
+            elif pin_coverage:
+                out.append(("RETIRE", "superseded", im))
+            else:
+                out.append(("HOLD", "code-pin-coverage-unknown", im))
     return out
 
 
 def cmd_plan_retire(a):
-    """Propose a rule-6 retire list for the owner to confirm; writes `ID TAG` lines for `retire`."""
+    """Rule-6 proposal only. Without fresh code-pin proof: HOLD, never RETIRE or --write."""
+    coverage_file = getattr(a, "pin_coverage", None)
+    if a.write and not coverage_file:
+        print("refused --write: code-backed release pin coverage UNKNOWN; supply reviewed --pin-coverage",
+              file=sys.stderr)
+        return 2
+    code_pins = set()
+    if coverage_file:
+        try:
+            code_pins = load_code_pin_coverage(coverage_file)
+        except ValueError as exc:
+            print(f"refused pin coverage: {exc}; no RETIRE proposed", file=sys.stderr)
+            return 2
+    else:
+        print("HOLD: release monitor/code pin coverage UNKNOWN; no image is deletion-qualified",
+              file=sys.stderr)
     rows = sh(["docker", "images", "--no-trunc", "--format", "{{json .}}"]).stdout.splitlines()
     images = []
     for ln in rows:
@@ -926,19 +1018,29 @@ def cmd_plan_retire(a):
                 refs.update(REF_RE.findall(p.read_text(errors="ignore")))
             except OSError:
                 pass
-    toolchain = set()
+    toolchain = set(code_pins)
     for f in a.toolchain:
         for ln in open(f):
             ln = ln.split("#")[0].strip()
             if ln:
                 toolchain.update(ln.split())
-    res = classify(images, used, refs, toolchain, a.keep)
+    res = classify(images, used, refs, toolchain, a.keep,
+                   pin_coverage=bool(coverage_file))
     lines = []
     for decision, why, im in res:
         print(f"{decision}\t{why}\t{im['id'].split(':')[-1][:12]}\t{im['repo']}:{im['tag']}\t{im['size']}\t{im['created'][:10]}")
         if decision == "RETIRE" and im["tag"] not in ("<none>", ""):
             lines.append(f"{im['id']} {im['repo']}:{im['tag']}")
     if a.write:
+        # Source/script or reviewed manifest could change while Docker images
+        # are scanned. Revalidate the exact proof immediately before emitting
+        # a deletion-ready list, never just once at the beginning.
+        try:
+            if load_code_pin_coverage(coverage_file) != code_pins:
+                raise ValueError("release-code pins changed during inventory")
+        except ValueError as exc:
+            print(f"refused --write: code-pin proof changed: {exc}", file=sys.stderr)
+            return 2
         problem = list_file_problem(a.write)
         if problem:
             print(f"refused --write {a.write}: {problem}", file=sys.stderr)
@@ -947,7 +1049,10 @@ def cmd_plan_retire(a):
         with os.fdopen(fd, "w") as f:
             f.write("# rule-6 proposal by host-window plan-retire; the owner confirms before retire\n")
             f.write("\n".join(lines) + ("\n" if lines else ""))
-    print(f"# {sum(1 for d, _, _ in res if d == 'RETIRE')} RETIRE of {len(res)}; open plans scanned: {len(a.plans)}",
+    print(f"# {sum(1 for d, _, _ in res if d == 'RETIRE')} RETIRE, "
+          f"{sum(1 for d, _, _ in res if d == 'HOLD')} HOLD of {len(res)}; "
+          f"open plans scanned: {len(a.plans)}; code-pin coverage: "
+          f"{'reviewed' if coverage_file else 'UNKNOWN'}",
           file=sys.stderr)
     return 0
 
@@ -1002,7 +1107,8 @@ def main():
     pr = sub.add_parser("plan-retire", help="propose a rule-6 retire list (prints KEEP/RETIRE with reasons)")
     pr.add_argument("--prefix", action="append", required=True, help="image repository prefix owned by the project")
     pr.add_argument("--plans", action="append", default=[], help="open plan directory (e.g. @dev/active); repeat")
-    pr.add_argument("--toolchain", action="append", default=[], help="checked-in toolchain list (digests/refs)")
+    pr.add_argument("--toolchain", action="append", default=[], help="additional protected image refs; NOT proof of complete release code pins")
+    pr.add_argument("--pin-coverage", help="reviewed, SHA-bound release-code image pin manifest; required before RETIRE/--write")
     pr.add_argument("--keep", type=int, default=2, help="newest image IDs kept per repository (current + previous)")
     pr.add_argument("--write", help="write the RETIRE lines as an `ID TAG` list for retire (your own file, mode 0600)")
     t = sub.add_parser("retire")
