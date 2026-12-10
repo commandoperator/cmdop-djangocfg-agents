@@ -1,6 +1,6 @@
 {
-  "version": "3.6.64",
-  "django_cfg": "2.4.210",
+  "version": "3.6.65",
+  "django_cfg": "2.4.211",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -113,7 +113,8 @@
     "pypi-v2.4.207",
     "pypi-v2.4.208",
     "pypi-v2.4.209",
-    "pypi-v2.4.210"
+    "pypi-v2.4.210",
+    "pypi-v2.4.211"
   ],
   "files": {
     "base/README.md": "e748e812e072e2f683e7bc49bdf2a101d99989423abe2a2b5b06678f265a3075",
