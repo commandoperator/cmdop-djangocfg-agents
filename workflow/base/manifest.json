@@ -1,5 +1,5 @@
 {
-  "version": "3.6.67",
+  "version": "3.6.68",
   "django_cfg": "2.4.211",
   "framework_releases": [
     "npm-v0.1.70",
@@ -223,7 +223,7 @@
     "base/teamwork/hooks-and-permissions.md": "ee26a6c4232633e208e8716ffbd18f27ac1dee4b0e96f1e5fa217586f8dacfba",
     "base/teamwork/lane-audit.md": "0c24b5abce8f5d38aeb4eefe8a0ce36ff90f9898cfe9dca71128c404a219c2c8",
     "base/teamwork/lane-lifecycle.md": "89645bd0eddf6bf828a87c06212374b5e227a6e47b15d41fd21ad067fffed0ec",
-    "base/teamwork/lanes.md": "1a4b90821a2e2350be0b48e78921bea176bb3fdf6884a5a8ad1f205ebaa1a95c",
+    "base/teamwork/lanes.md": "700b2f2de86687cdc867435f8a4a219dad47565652d6fdea4302d25fedcdc6b5",
     "base/teamwork/plans-and-journal.md": "0b2c7ec91f8c6e0572419038ac768eba2b2876161e7ac646bec0024e8a9f386f",
     "base/teamwork/working-rules.md": "85931be81446c5a93d8fc575062dd3c3904b1dbc438a3acde0cf28959bc88c70",
     "base/teamwork/working-together.md": "91278bc98585f12a5e340c5050cf2e7be1acabeecaf772bc9ad5216357c2e23f",

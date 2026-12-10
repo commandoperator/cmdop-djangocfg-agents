@@ -171,6 +171,15 @@ coordination channels.
 
 ## Coding claims, handoffs and completion
 
+Path claims distinguish exact tracked entries from directory prefixes.
+A submodule pin is one mode-160000 Gitlink in its parent tree: use
+`--path @agents` (exact), not `--path @agents/` (directory children).
+For ordinary directory children use a trailing slash, such as
+`--path frontend/components/`. Never normalize the wrong selector
+into wider ownership or silently alter a live claim. Reject a known
+Gitlink prefix before reserving work; recover an existing bad claim
+only through its owning coordinator and reviewed scope.
+
 A coding message must identify the actual work context so its recipient
 can locate and verify the same work rather than create another checkout.
 Use the [handoff template](../custom-template/CODING-HANDOFF.md) for claims,
