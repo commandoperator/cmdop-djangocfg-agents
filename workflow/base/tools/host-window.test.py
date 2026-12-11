@@ -694,7 +694,9 @@ class RetireListTests(unittest.TestCase):
     def test_someone_elses_list_is_refused(self):
         if os.getuid() == 0:
             self.skipTest("root owns everything it creates")
-        problem = self.hw.list_file_problem("/etc/hostname") if os.path.exists("/etc/hostname") else None
+        fixture = next((f for f in ("/etc/hostname", "/etc/hosts", "/etc/passwd")
+                        if Path(f).is_file() and not Path(f).is_symlink() and Path(f).stat().st_uid == 0), None)
+        problem = self.hw.list_file_problem(fixture) if fixture else None
         if problem is None:
             self.skipTest("no root-owned regular file to test with")
         self.assertIn("not by you", problem)
@@ -973,14 +975,17 @@ class CodePinCoverageTests(unittest.TestCase):
                         "Tag": row["tag"], "Size": row["size"],
                     }) for row in self.images
                 ]
-                return SimpleNamespace(stdout="\n".join(entries))
+                return SimpleNamespace(returncode=0, stdout="\n".join(entries))
             if cmd[:3] == ["docker", "image", "inspect"]:
+                if "--format" in cmd:
+                    tags = [f'{r["repo"]}:{r["tag"]}' for r in self.images if r["id"] == cmd[3]]
+                    return SimpleNamespace(returncode=0, stdout="\n".join(tags))
                 iid = cmd[-1]
-                return SimpleNamespace(stdout=next(
+                return SimpleNamespace(returncode=0, stdout=next(
                     row["created"] for row in self.images if row["id"] == iid
                 ))
-            if cmd[0] == "bash":
-                return SimpleNamespace(stdout="")
+            if cmd[:2] == ["docker", "ps"]:
+                return SimpleNamespace(returncode=0, stdout="")
             raise AssertionError(f"Unexpected Docker tool: {cmd}")
 
         with patch.object(self.hw, "sh", side_effect=fake):
@@ -1018,14 +1023,16 @@ class CodePinCoverageTests(unittest.TestCase):
         def fake(command):
             if command[:2] == ["docker", "images"]:
                 self.script.write_text(self.script.read_text() + "\n# changed during inventory\n")
-                return SimpleNamespace(stdout=json.dumps({
+                return SimpleNamespace(returncode=0, stdout=json.dumps({
                     "ID": self.ids["old"], "Repository": "app-web",
                     "Tag": "orphan", "Size": "10MB",
                 }) + "\n")
             if command[:3] == ["docker", "image", "inspect"]:
-                return SimpleNamespace(stdout="2026-11-25T00:00:00Z")
-            if command[0] == "bash":
-                return SimpleNamespace(stdout="")
+                if "--format" in command:
+                    return SimpleNamespace(returncode=0, stdout="app-web:orphan")
+                return SimpleNamespace(returncode=0, stdout="2026-11-25T00:00:00Z")
+            if command[:2] == ["docker", "ps"]:
+                return SimpleNamespace(returncode=0, stdout="")
             raise AssertionError(command)
 
         with patch.object(self.hw, "sh", side_effect=fake):
@@ -1093,22 +1100,26 @@ class DirectRetireProposalSafetyTests(unittest.TestCase):
         if command[:2] == ["docker", "images"]:
             if self.fail_point == "mutate-source-after-inventory":
                 self.source.write_text(self.source.read_text() + "# drift\n")
-            return SimpleNamespace(stdout="\n".join(json.dumps(row) for row in self.images), returncode=0)
+            return SimpleNamespace(returncode=0, stdout="\n".join(json.dumps(row) for row in self.images))
         if command[:3] == ["docker", "image", "inspect"]:
             ident = command[-1]
             if "-f" in command:
                 matching = next(row for row in self.images if row["ID"] == ident)
-                return SimpleNamespace(stdout=matching["Created"], returncode=0)
+                return SimpleNamespace(returncode=0, stdout=matching["Created"])
             if "--format" in command:
                 matching = next(row for row in self.images if row["ID"] == command[3])
                 tags = [f'{row["Repository"]}:{row["Tag"]}' for row in self.images if row["ID"] == matching["ID"]]
-                return SimpleNamespace(stdout="\n".join(tags), returncode=0)
+                return SimpleNamespace(returncode=0, stdout="\n".join(tags))
+        if command[:3] == ["docker", "container", "inspect"]:
+            return SimpleNamespace(returncode=0, stdout="\n".join(self.used))
         if command[:2] == ["docker", "ps"]:
-            return SimpleNamespace(stdout="\n".join(self.used), returncode=0)
+            if "--no-trunc" in command:
+                return SimpleNamespace(returncode=0, stdout="\n".join(i[7:] for i in self.used))
+            return SimpleNamespace(returncode=0, stdout="\n".join(self.used))
         if command[:3] == ["docker", "image", "rm"]:
-            return SimpleNamespace(stdout="", returncode=0)
+            return SimpleNamespace(returncode=0, stdout="")
         if command[:1] == ["bash"]:
-            return SimpleNamespace(stdout="\n".join(self.used), returncode=0)
+            return SimpleNamespace(returncode=0, stdout="\n".join(self.used))
         raise AssertionError(f"unexpected mocked Docker command: {command}")
 
     def _id(self, reference):
@@ -1248,6 +1259,186 @@ class DirectRetireProposalSafetyTests(unittest.TestCase):
         self.assertEqual(self._retire(), 2)
         self.assertEqual(self.calls, [])
 
+
+
+    def test_read_failures_stop_before_any_mutation(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        self._plan()
+        self.used.add(self.images[0]["ID"])
+        original = self._fake
+        cases = {
+            "images": lambda c: c[1] == "images",
+            "created": lambda c: "{{.Created}}" in c,
+            "tags": lambda c: ".RepoTags" in c[-1],
+            "containers": lambda c: c[1] == "ps" and "--no-trunc" in c,
+            "inspect": lambda c: c[1] == "container",
+            "ancestor": lambda c: "--filter" in c,
+        }
+        for name, match in cases.items():
+            for partial in (True, False):
+                if partial and name in ("ancestor", "containers"):
+                    continue  # successful empty ps is a valid observation
+                with self.subTest(name=name, partial=partial):
+                    hit = []
+                    def fault(command):
+                        reply = original(command)
+                        if match(command):
+                            hit.append(command)
+                            if partial:
+                                return SimpleNamespace(returncode=0, stdout="")
+                            return SimpleNamespace(returncode=1, stdout=reply.stdout)
+                        return reply
+                    with patch.object(self, "_fake", side_effect=fault):
+                        self.assertEqual(self._retire(), 2)
+                    self.assertTrue(hit)
+                    self.assertFalse(self._deletions())
+
+    def test_unreadable_plan_or_subtree_never_qualifies(self):
+        from unittest.mock import patch
+        self._plan()
+        with patch.object(Path, "read_text", autospec=True, side_effect=self._deny_plan_read()):
+            self.assertEqual(self._retire(), 2)
+        with patch.object(os, "scandir", side_effect=PermissionError("denied")):
+            self.assertEqual(self._retire(), 2)
+        self.assertFalse(self._deletions())
+
+    def _deny_plan_read(self):
+        read = Path.read_text
+        def guarded(path, *args, **kwargs):
+            if path.name == "PLAN.md":
+                raise PermissionError("plan unreadable")
+            return read(path, *args, **kwargs)
+        return guarded
+
+    def test_external_alias_on_retained_image_blocks_plan_and_retire(self):
+        args = self._family_fixture()
+        self.assertEqual(self.hw.cmd_plan_retire(args), 0)
+        self.images.append({**self.images[0], "Repository": "another-project"})
+        self.assertEqual(self._retire(), 2)
+        self.list.unlink()
+        self.assertEqual(self.hw.cmd_plan_retire(args), 2)
+        self.assertFalse(self.list.exists())
+        self.assertFalse(self._deletions())
+
+    def test_last_tag_read_error_or_new_alias_blocks_removal(self):
+        from unittest.mock import patch
+        self._plan()
+        original = self._fake
+        for failed in (True, False):
+            checks = []
+            def change(command):
+                reply = original(command)
+                if ".RepoTags" in command[-1] and command[3] == self.images[3]["ID"]:
+                    checks.append(command)
+                    if len(checks) == 3:
+                        if failed:
+                            reply.returncode = 1
+                        else:
+                            reply.stdout += "\nforeign:alias"
+                return reply
+            with patch.object(self, "_fake", side_effect=change):
+                self.assertEqual(self._retire(), 2)
+            self.assertEqual(len(checks), 3)
+            self.assertFalse(self._deletions())
+
+    def test_alias_arriving_at_final_inventory_stops_batch(self):
+        from unittest.mock import patch
+        self._plan()
+        original = self._fake
+        scans = []
+        def late_alias(command):
+            if command[1] == "images":
+                scans.append(command)
+                if len(scans) == 2:
+                    self.images.append({**self.images[1], "Repository": "foreign"})
+            return original(command)
+        with patch.object(self, "_fake", side_effect=late_alias):
+            self.assertEqual(self._retire(), 2)
+        self.assertEqual(len(scans), 2)
+        self.assertFalse(self._deletions())
+
+    def _family_fixture(self):
+        from unittest.mock import patch
+        for idx, row in enumerate(self.images):
+            row["Repository"] = f"example-web-v{idx}" if idx else "example-web"
+        members = {f'{r["Repository"]}:{r["Tag"]}': r["ID"] for r in self.images}
+        self.manifest = {
+            "format": "host-window-family-v1", "project": "example", "family": "web",
+            "prefix": "example-web", "plans": [str(self.plans.resolve())], "toolchain": [],
+            "pin_coverage": str(self.proof.resolve()),
+            "pin_coverage_sha256": hashlib.sha256(self.proof.read_bytes()).hexdigest(),
+            "members": members, "current": list(members)[0], "previous": list(members)[2],
+        }
+        args = self._planning()
+        args.prefix = ["example-web"]
+        args.family = "example/web"
+        for mock in (patch.object(self.hw, "_operator_family_bytes",
+                                  side_effect=lambda name: json.dumps(self.manifest).encode()),
+                     patch.object(self.hw, "sh", side_effect=self._fake)):
+            mock.start()
+            self.addCleanup(mock.stop)
+        return args
+
+    def test_family_protects_older_rollback_and_newest_two(self):
+        args = self._family_fixture()
+        self.assertEqual(self.hw.cmd_plan_retire(args), 0)
+        self.assertEqual(self.list.read_text().splitlines()[1:],
+                         [self.images[3]["ID"] + " example-web-v3:orphan"])
+        self.assertEqual(self._retire(), 0)
+        self.assertEqual(len(self._deletions()), 1)
+
+    def test_family_rejects_bad_operator_scope(self):
+        args = self._family_fixture()
+        for key, bad in (("project", "other"), ("family", "other"), ("prefix", "example-"),
+                         ("current", self.manifest["previous"]), ("previous", "absent"),
+                         ("pin_coverage_sha256", "0" * 64), ("pin_coverage", "/other"),
+                         ("plans", []), ("members", dict(list(self.manifest["members"].items())[:-1]))):
+            with self.subTest(key=key):
+                original = self.manifest[key]
+                self.manifest[key] = bad
+                self.assertEqual(self.hw.cmd_plan_retire(args), 2)
+                self.assertFalse(self.list.exists())
+                self.manifest[key] = original
+
+    def test_family_rechecks_inventory_and_operator_at_retire(self):
+        args = self._family_fixture()
+        self.assertEqual(self.hw.cmd_plan_retire(args), 0)
+        original = self.images[0]["ID"]
+        self.images[0]["ID"] = "sha256:" + "9" * 64
+        self.assertEqual(self._retire(), 2)
+        self.images[0]["ID"] = original
+        self.manifest["previous"] = list(self.manifest["members"])[1]
+        self.assertEqual(self._retire(), 2)
+        self.assertFalse(self._deletions())
+
+    def test_family_rejects_neighbor_even_with_matching_inventory(self):
+        args = self._family_fixture()
+        self.images[3]["Repository"] = "example-webmail"
+        members = self.manifest["members"]
+        members["example-webmail:orphan"] = members.pop("example-web-v3:orphan")
+        self.assertEqual(self.hw.cmd_plan_retire(args), 2)
+        self.assertFalse(self.list.exists())
+
+    def test_family_refuses_moved_rollback_at_final_check(self):
+        from unittest.mock import patch
+        from argparse import Namespace
+        args = self._family_fixture()
+        self.assertEqual(self.hw.cmd_plan_retire(args), 0)
+        def moved(ref):
+            return "" if ref == self.manifest["previous"] else self._id(ref)
+        with patch.object(self.hw, "image_id", side_effect=moved), patch.object(self.hw, "avail", return_value=100):
+            self.assertEqual(self.hw.cmd_retire(Namespace(list=str(self.list))), 2)
+        self.assertFalse(self._deletions())
+
+    def test_family_without_operator_authority_fails_closed(self):
+        args = self._planning()
+        for name in ("../web", "example/web/other", "/tmp/owner", "example/web"):
+            args.family = name
+            from unittest.mock import patch
+            with patch.object(self.hw, "FAMILY_ROOT", self.d):
+                self.assertEqual(self.hw.cmd_plan_retire(args), 2)
+        self.assertFalse(self.list.exists())
 
 
 if __name__ == "__main__":

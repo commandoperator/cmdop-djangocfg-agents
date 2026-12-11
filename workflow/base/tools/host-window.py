@@ -21,7 +21,7 @@ What it does for a project's own phases (it adds no build logic):
   host-window run --project <mailbox> [--next <mailbox>] --out <lab> --planned-bytes N [--heavy] \
       [--rollback src=dst ...] --phase name=command [...] [--image ref ...] [--write-image ref ...]
   host-window retire LIST     # only plan-retire-generated LIST + LIST.proposal.json; exact source SHA, plans, newest2, no containers; manual, no force/prune
-  host-window plan-retire --prefix <repo prefix> --plans <open plan dir> [--toolchain list] [--pin-coverage manifest.json] [--write list]
+  host-window plan-retire [--family project/name] --prefix <repo prefix> --plans <open plan dir> [--toolchain list] [--pin-coverage manifest.json] [--write list]
                               # no code-backed release pin proof => HOLD; RETIRE/--write need reviewed current source hashes
   host-window status          # heavy holder, reservations, headroom and queue
 """
@@ -1128,7 +1128,93 @@ def parse_retire_list(path):
     return wanted, untag, errors
 
 
+def _docker_read(*args):
+    result = sh(["docker", *args])
+    if result.returncode != 0:
+        raise ValueError(f"Docker inventory failed: {args[0]} (exit {result.returncode})")
+    return result.stdout
+
+
+def _plan_files(folder):
+    root = pathlib.Path(folder)
+    if not root.is_dir() or root.is_symlink():
+        raise ValueError(f"missing or symlinked plan directory: {folder}")
+
+    def fail(error):
+        raise error
+
+    for base, dirs, files in os.walk(root, onerror=fail):
+        if any((pathlib.Path(base) / d).is_symlink() for d in dirs):
+            raise ValueError("symlinked plan subtree")
+        for name in files:
+            if name.endswith(".md"):
+                path = pathlib.Path(base) / name
+                if path.is_symlink() or not path.is_file():
+                    raise ValueError(f"unsafe plan: {path}")
+                yield path
+
+
+def _inventory(prefixes):
+    rows = _docker_read("images", "--no-trunc", "--format", "{{json .}}")
+    selected, all_tags, seen = [], {}, set()
+    for line in rows.splitlines():
+        row = json.loads(line)
+        if (not isinstance(row, dict)
+                or not all(isinstance(row.get(k), str) and row[k].strip()
+                           for k in ("Repository", "Tag", "ID", "Size"))
+                or not re.fullmatch(r"sha256:[0-9a-f]{64}", row["ID"])):
+            raise ValueError("incomplete Docker image row")
+        repo, tag, iid = row["Repository"], row["Tag"], row["ID"]
+        if "<none>" in (repo, tag):
+            if any(repo.startswith(p) for p in prefixes):
+                raise ValueError("untagged image in scope")
+            continue
+        ref = f"{repo}:{tag}"
+        if ref in seen:
+            raise ValueError("duplicate Docker tag")
+        seen.add(ref)
+        all_tags.setdefault(iid, set()).add(ref)
+        if any(repo.startswith(p) for p in prefixes):
+            selected.append(row)
+    if not selected:
+        raise ValueError("no images in requested scope")
+    scoped = {}
+    for row in selected:
+        scoped.setdefault(row["ID"], set()).add(f'{row["Repository"]}:{row["Tag"]}')
+    for iid, tags in scoped.items():
+        actual = _docker_read("image", "inspect", iid, "--format",
+                              "{{range .RepoTags}}{{println .}}{{end}}").split()
+        if all_tags[iid] != tags or sorted(actual) != sorted(tags):
+            raise ValueError("incomplete tags or external alias in inventory")
+    return selected
+
+
+def _container_images():
+    containers = _docker_read("ps", "-aq", "--no-trunc").split()
+    if not containers:
+        return set()
+    if any(not re.fullmatch(r"[0-9a-f]{64}", cid) for cid in containers):
+        raise ValueError("invalid container ID")
+    ids = _docker_read("container", "inspect", "--format", "{{.Image}}", *containers).split()
+    if len(ids) != len(containers) or any(not re.fullmatch(r"sha256:[0-9a-f]{64}", iid) for iid in ids):
+        raise ValueError("incomplete container inventory")
+    return set(ids)
+
+
+def _check_unused(iid):
+    if _docker_read("ps", "-aq", "--filter", f"ancestor={iid}").strip():
+        raise ValueError("container now uses candidate")
+
+
 def cmd_retire(a):
+    try:
+        return _retire_checked(a)
+    except (ValueError, OSError) as exc:
+        print(f"retire stopped: {exc}", file=sys.stderr)
+        return 2
+
+
+def _retire_checked(a):
     """Manual qualified exact-ID deletion from a current reviewed plan-retire proposal.
 
     The caller-owned 0600 LIST alone is NOT authority. Only the matching
@@ -1169,7 +1255,7 @@ def cmd_retire(a):
         decisions = _retire_classification(
             prefixes=proposal["prefixes"], plans=proposal["plans"],
             toolchain_files=proposal["toolchain"], keep=proposal["keep"],
-            code_pins=code_pins, verified=True,
+            code_pins=code_pins, verified=True, family=_recheck_family(proposal),
         )
     except (OSError, ValueError) as exc:
         print(f"refused direct retire: cannot recheck owner state ({exc})", file=sys.stderr)
@@ -1181,49 +1267,37 @@ def cmd_retire(a):
         print("refused direct retire: a candidate is no longer RETIRE-qualified; nothing removed",
               file=sys.stderr)
         return 2
-    # A new alias for the same IMAGE ID after planning protects that image.
-    # Refuse the entire proposal before the first mutation, not success/skip
-    # on the changed image or a half-deleted batch of unrelated candidates.
+    # Preflight the entire batch, including the last candidate, before any mutation.
+    expected = {f'{im["repo"]}:{im["tag"]}': im["id"] for _, _, im in decisions}
     for iid, listed in wanted.items():
-        full = image_id(iid)
-        if not full or any(image_id(tag) != full for tag in listed):
-            print("refused direct retire: candidate ID or tag moved; nothing removed", file=sys.stderr)
-            return 2
-        tags = sh(["docker", "image", "inspect", full,
-                   "--format", "{{range .RepoTags}}{{println .}}{{end}}"]).stdout.split()
-        if set(tags) != set(listed):
-            print("refused direct retire: unexpected image alias/tag; nothing removed", file=sys.stderr)
-            return 2
-    rc = 0
+        aliases = {ref for ref, ident in expected.items() if ident == iid}
+        if aliases != set(listed) or image_id(iid) != iid or any(image_id(t) != iid for t in listed):
+            raise ValueError("candidate ID or alias set changed")
+        _check_unused(iid)
     before = avail(DOCKER_FS)
-    for iid, listed in wanted.items():
-        full = image_id(iid)
-        moved = [t for t in listed if image_id(t) != full]
-        if not full or moved:
-            print(f"skip {' '.join(listed)}: {', '.join(moved) or iid} no longer at {iid}")
-            continue
-        tags = sh(["docker", "image", "inspect", full, "--format", "{{range .RepoTags}}{{println .}}{{end}}"]).stdout.split()
-        extra = [t for t in tags if t not in listed]
-        ctr = sh(["docker", "ps", "-aq", "--filter", f"ancestor={full}"]).stdout.split()
-        if extra or ctr:
-            print(f"skip {iid}: unlisted tags {extra} containers={len(ctr)}")
-            continue
-        failed = False
-        for tag in listed:
-            try:
-                fresh, pins = _verified_retire_proposal(a.list)
-                if fresh != proposal or pins != code_pins:
-                    raise ValueError("reviewed source pins changed since inventory")
-            except ValueError as exc:
-                print(f"refused deletion-time proof: {exc}; no further removal", file=sys.stderr)
-                return 2
-            r = sh(["docker", "image", "rm", tag])
-            failed = failed or r.returncode != 0
-        state = "failed" if failed else ("tag-only" if image_id(full) else "removed")
-        rc = rc or (1 if failed else 0)
-        print(f"{state} {' '.join(listed)} {iid}")
+    for iid, tag in selected:
+        fresh, pins = _verified_retire_proposal(a.list)
+        if fresh != proposal or pins != code_pins:
+            raise ValueError("reviewed proof changed since inventory")
+        rows = _inventory(proposal["prefixes"])
+        observed = {f'{r["Repository"]}:{r["Tag"]}': r["ID"] for r in rows}
+        if not observed or observed != expected:
+            raise ValueError("image inventory changed before removal")
+        if "family" in proposal and any(image_id(ref) != ident for ref, ident in expected.items()):
+            raise ValueError("family tag moved before removal")
+        _check_unused(iid)
+        if image_id(tag) != iid:
+            raise ValueError("candidate moved before removal")
+        final_tags = _docker_read("image", "inspect", iid, "--format",
+                                  "{{range .RepoTags}}{{println .}}{{end}}").split()
+        if sorted(final_tags) != sorted(ref for ref, ident in expected.items() if ident == iid):
+            raise ValueError("candidate aliases changed at final check")
+        if sh(["docker", "image", "rm", tag]).returncode:
+            return 1
+        del expected[tag]
+        print(f"removed tag {tag} at {iid}")
     print(f"/var {before} -> {avail(DOCKER_FS)} delta {avail(DOCKER_FS) - before}")
-    return rc
+    return 0
 
 
 REF_RE = re.compile(r"[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9._-]+|sha256:[0-9a-f]{12,64}|\b[0-9a-f]{12}\b")
@@ -1298,7 +1372,89 @@ def load_code_pin_coverage(path):
     return all_pins
 
 
-def classify(images, used, refs, toolchain, keep_newest=2, *, pin_coverage=False):
+# This directory is deliberately independent of --config and caller-owned proposals.
+FAMILY_ROOT = pathlib.Path("/etc/host-window/families")
+
+
+def _operator_family_bytes(name):
+    path = FAMILY_ROOT / (name + ".json")
+    for item in (*path.parents, path):
+        info = item.lstat()
+        kind = stat.S_ISREG if item == path else stat.S_ISDIR
+        if not kind(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError("untrusted operator family path")
+    return path.read_bytes()
+
+
+def _unique_keys(pairs):
+    if len(dict(pairs)) != len(pairs):
+        raise ValueError("duplicate family key")
+    return dict(pairs)
+
+
+def _family(name, prefixes, coverage, plans, toolchain):
+    """Optional operator inventory for one project/name.
+
+    /etc/host-window/families/project/name.json must be root-controlled.
+    Its prefix must equal project-name. Include the base repository and all
+    version repositories with that prefix in members as exact repo:tag to
+    full ID pairs. current and previous are distinct member refs. Bind the
+    canonical pin_coverage path and SHA256 plus ordered absolute plans and
+    toolchain paths. Rotate this inventory after any tag or source change.
+    No aliases, registries with ports, nested repos or partial inventories.
+    Without --family the original per-repository policy applies.
+    """
+    if name is None:
+        return None
+    if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*", name):
+        raise ValueError("family must be project/name")
+    try:
+        raw = _operator_family_bytes(name)
+        data = json.loads(raw, object_pairs_hook=_unique_keys)
+        digest = hashlib.sha256(pathlib.Path(coverage).read_bytes()).hexdigest() if coverage else None
+    except (OSError, UnicodeError) as exc:
+        raise ValueError(f"cannot verify operator family: {exc}") from exc
+    fields = {"format", "project", "family", "prefix", "pin_coverage", "pin_coverage_sha256", "plans",
+              "toolchain", "current", "previous", "members"}
+    project, family = name.split("/")
+    if (not isinstance(data, dict) or set(data) != fields
+            or data["format"] != "host-window-family-v1"
+            or (data["project"], data["family"]) != (project, family)
+            or not digest or data["pin_coverage_sha256"] != digest
+            or data["pin_coverage"] != str(pathlib.Path(coverage).resolve())
+            or not plans or data["plans"] != [str(pathlib.Path(p).resolve()) for p in plans]
+            or data["toolchain"] != [str(pathlib.Path(p).resolve()) for p in toolchain]
+            or prefixes != [data["prefix"]] or not isinstance(data["prefix"], str)
+            or data["prefix"] != f"{project}-{family}"):
+        raise ValueError("family scope or release coverage mismatch")
+    members = data["members"]
+    if (not isinstance(members, dict) or not all(
+            (ref.startswith(data["prefix"] + ":") or ref.startswith(data["prefix"] + "-"))
+            and re.fullmatch(r"[a-z0-9][a-z0-9._-]*:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}", ref)
+            and isinstance(iid, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", iid)
+            for ref, iid in members.items())
+            or len(set(members.values())) != len(members)
+            or any(not isinstance(data[k], str) or data[k] not in members for k in ("current", "previous"))
+            or data["current"] == data["previous"]):
+        raise ValueError("expected distinct current, previous and exact family tags and IDs")
+    return {"name": name, "sha256": hashlib.sha256(raw).hexdigest(), "members": members,
+            "protected": [members[data[k]] for k in ("current", "previous")]}
+
+
+def _recheck_family(proposal):
+    if "family" not in proposal:
+        return None
+    saved = proposal["family"]
+    if not isinstance(saved, dict) or not saved.get("name"):
+        raise ValueError("invalid family binding")
+    live = _family(saved["name"], proposal["prefixes"], proposal["pin_coverage"],
+                   proposal["plans"], proposal["toolchain"])
+    if live != saved:
+        raise ValueError("operator family changed")
+    return live
+
+
+def classify(images, used, refs, toolchain, keep_newest=2, *, pin_coverage=False, family=None):
     """Stage rule 6. images: [{"id","repo","tag","created"}]; used: set of full IDs a container uses;
     refs: tags / IDs from open plans; toolchain: owner-reviewed pinned refs.
     RETIRE is available ONLY with a current reviewed release-source coverage
@@ -1306,7 +1462,7 @@ def classify(images, used, refs, toolchain, keep_newest=2, *, pin_coverage=False
     Returns [(decision, reason, image)]; nothing here removes anything."""
     by_repo = {}
     for im in images:
-        by_repo.setdefault(im["repo"], []).append(im)
+        by_repo.setdefault(family["name"] if family else im["repo"], []).append(im)
     out = []
     for repo, lst in by_repo.items():
         tagged = [x for x in lst if x["tag"] not in ("<none>", "")]
@@ -1317,6 +1473,8 @@ def classify(images, used, refs, toolchain, keep_newest=2, *, pin_coverage=False
             short = im["id"].split(":")[-1][:12]
             tag = f'{im["repo"]}:{im["tag"]}'
             why = []
+            if family and im["id"] in family["protected"]:
+                why.append("current-or-previous")
             if im["id"] in used:
                 why.append("container")
             if im["id"] in newest:
@@ -1335,31 +1493,33 @@ def classify(images, used, refs, toolchain, keep_newest=2, *, pin_coverage=False
     return out
 
 
-def _retire_classification(*, prefixes, plans, toolchain_files, keep, code_pins, verified):
+def _retire_classification(*, prefixes, plans, toolchain_files, keep, code_pins, verified, family=None):
     """Read-only current image+plan classifications at planning and deletion time."""
-    rows = sh(["docker", "images", "--no-trunc", "--format", "{{json .}}"]).stdout.splitlines()
     images = []
-    for ln in rows:
-        r = json.loads(ln)
-        if not any(r["Repository"].startswith(p) for p in prefixes):
-            continue
-        created = sh(["docker", "image", "inspect", "-f", "{{.Created}}", r["ID"]]).stdout.strip()
-        images.append({"id": r["ID"], "repo": r["Repository"], "tag": r["Tag"], "created": created, "size": r["Size"]})
-    used = set(sh(["bash", "-c", "docker ps -aq | xargs -r docker inspect --format '{{.Image}}'"]).stdout.split())
+    for r in _inventory(prefixes):
+        created = _docker_read("image", "inspect", "-f", "{{.Created}}", r["ID"]).strip()
+        stamp = datetime.datetime.fromisoformat(created.replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            raise ValueError("missing Docker creation time zone")
+        images.append({"id": r["ID"], "repo": r["Repository"], "tag": r["Tag"],
+                       "created": stamp.astimezone(datetime.timezone.utc).isoformat(timespec="microseconds"),
+                       "size": r["Size"]})
+    used = _container_images()
     refs = set()
     for d in plans:
-        for p in pathlib.Path(d).rglob("*.md"):
-            try:
-                refs.update(REF_RE.findall(p.read_text(errors="ignore")))
-            except OSError:
-                pass
+        for p in _plan_files(d):
+            refs.update(REF_RE.findall(p.read_text(encoding="utf-8")))
     toolchain = set(code_pins)
     for f in toolchain_files:
         for ln in open(f):
             ln = ln.split("#")[0].strip()
             if ln:
                 toolchain.update(ln.split())
-    return classify(images, used, refs, toolchain, keep, pin_coverage=verified)
+    if family:
+        inventory = {f'{im["repo"]}:{im["tag"]}': im["id"] for im in images}
+        if len(inventory) != len(images) or inventory != family["members"]:
+            raise ValueError("family inventory incomplete or changed")
+    return classify(images, used, refs, toolchain, keep, pin_coverage=verified, family=family)
 
 
 RETIRE_PROPOSAL_FORMAT = "host-window-retire-proposal-v1"
@@ -1374,12 +1534,7 @@ def _retire_input_digest(plans, toolchain_files):
     """
     entries = []
     for folder in plans:
-        root = pathlib.Path(folder)
-        if not root.is_dir() or root.is_symlink():
-            raise ValueError(f"plan directory missing or symlinked: {folder}")
-        for file in sorted(root.rglob("*.md")):
-            if not file.is_file() or file.is_symlink():
-                raise ValueError(f"plan is missing or symlinked: {file}")
+        for file in sorted(_plan_files(folder)):
             entries.append([str(file.resolve()), hashlib.sha256(file.read_bytes()).hexdigest()])
     for filename in toolchain_files:
         file = pathlib.Path(filename)
@@ -1428,6 +1583,8 @@ def _verified_retire_proposal(list_path):
         raise ValueError(f"invalid candidate proposal: {exc}") from exc
     expected = {"format", "created_at", "list_sha256", "pin_coverage", "pin_coverage_sha256",
                 "source_input_sha256", "prefixes", "plans", "toolchain", "keep"}
+    if isinstance(candidate, dict) and "family" in candidate:
+        expected.add("family")
     if not isinstance(candidate, dict) or set(candidate) != expected or candidate.get("format") != RETIRE_PROPOSAL_FORMAT:
         raise ValueError("unrecognized candidate proposal version or shape")
     if (not isinstance(candidate["keep"], int) or candidate["keep"] < 2
@@ -1458,6 +1615,7 @@ def _verified_retire_proposal(list_path):
             raise ValueError("owner release plans or toolchain changed after planning")
     except OSError as exc:
         raise ValueError(f"missing/changed source proof: {exc}") from exc
+    _recheck_family(candidate)
     return candidate, pins
 
 
@@ -1484,9 +1642,17 @@ def cmd_plan_retire(a):
     else:
         print("HOLD: release monitor/code pin coverage UNKNOWN; no image is deletion-qualified",
               file=sys.stderr)
-    res = _retire_classification(prefixes=a.prefix, plans=a.plans,
-                                 toolchain_files=a.toolchain, keep=a.keep,
-                                 code_pins=code_pins, verified=bool(coverage_file))
+    try:
+        initial_inputs = _retire_input_digest(a.plans, a.toolchain)
+        family = _family(getattr(a, "family", None), a.prefix, coverage_file, a.plans, a.toolchain)
+        if family and a.keep < 2:
+            raise ValueError("family requires newest2 or more")
+        res = _retire_classification(prefixes=a.prefix, plans=a.plans,
+                                     toolchain_files=a.toolchain, keep=a.keep,
+                                     code_pins=code_pins, verified=bool(coverage_file), family=family)
+    except (ValueError, OSError) as exc:
+        print(f"refused inventory: {exc}", file=sys.stderr)
+        return 2
     lines = []
     for decision, why, im in res:
         print(f"{decision}\t{why}\t{im['id'].split(':')[-1][:12]}\t{im['repo']}:{im['tag']}\t{im['size']}\t{im['created'][:10]}")
@@ -1512,9 +1678,14 @@ def cmd_plan_retire(a):
             plans = [str(pathlib.Path(d).resolve()) for d in a.plans]
             toolchain_files = [str(pathlib.Path(d).resolve()) for d in a.toolchain]
             proof = _retire_proposal(a.write, coverage_file, a.prefix, plans, toolchain_files, a.keep, content)
+            if initial_inputs != proof["source_input_sha256"]:
+                raise ValueError("plan or toolchain changed during inventory")
+            if family:
+                proof["family"] = family
+                _recheck_family(proof)
             if load_code_pin_coverage(coverage_file) != code_pins:
                 raise ValueError("source proof changed immediately before writing")
-        except ValueError as exc:
+        except (OSError, ValueError) as exc:
             print(f"refused --write: {exc}", file=sys.stderr)
             return 2
         fd = os.open(a.write, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
@@ -1584,6 +1755,7 @@ def main():
     r.add_argument("--release-signature", help="detached signature of exact review bytes")
     r.add_argument("--mail-root", default=None)
     pr = sub.add_parser("plan-retire", help="propose a rule-6 retire list (prints KEEP/RETIRE with reasons)")
+    pr.add_argument("--family", help="operator-reviewed project/name under /etc/host-window/families")
     pr.add_argument("--prefix", action="append", required=True, help="image repository prefix owned by the project")
     pr.add_argument("--plans", action="append", default=[], help="open plan directory (e.g. @dev/active); repeat")
     pr.add_argument("--toolchain", action="append", default=[], help="additional protected image refs; NOT proof of complete release code pins")

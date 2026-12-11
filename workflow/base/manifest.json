@@ -1,5 +1,5 @@
 {
-  "version": "3.6.81",
+  "version": "3.6.82",
   "django_cfg": "2.4.212",
   "framework_releases": [
     "npm-v0.1.70",
@@ -244,8 +244,8 @@
     "base/tools/host-footprint.py": "394c5a51dcdb7279362758002a3a73f7ac9ba115d1cbe7e8d425c81eac0badc3",
     "base/tools/host-footprint.test.py": "98012c2def3b794631c910a9f958defb2d09eaae3cdce15476255d351b629213",
     "base/tools/host-window-freshness.test.py": "550b4571a7a7a356de977c65052089a8c1366b4a9086b1820544149cbd94ad38",
-    "base/tools/host-window.py": "ec93d099a672a2d49ad6a7dfc40ce256a91dba6244a03735c6695bb2c3759d48",
-    "base/tools/host-window.test.py": "78ac9935ebb7e603dfd285d68d6e295c7c4e94362aa4a3e435f0cb40ccf0b5f0",
+    "base/tools/host-window.py": "32e05dec965e08472ce50bbb1ab86454897b9c6782569f6ddf3fcc6477514fc6",
+    "base/tools/host-window.test.py": "821c01f49fa57bbe3d411357969f0526bfbbf240abc7f4f7fc0c3aa6159b3683",
     "base/tools/keep-pull.py": "2f30ac6f89107d40b35b03fe3ef0ed19b4e0f09c2c3222ace5c2413ba65974b0",
     "base/tools/keep-pull.test.py": "d96b197eb9a92b35c9cc7f16dfbb8dc611746ce6d04a8ba79f812dd3626bb09d",
     "base/tools/lane-audit.py": "63fc2056675a821b63a6902431a283e94b8c8911b994e89034a8f62966ca35a4",
