@@ -217,6 +217,29 @@ host-operator configuration/execution boundary, not isolation against
 a hostile same-UID operator. Do not trust a project-substituted config.
 Provision signing custody through the existing authorized operator.
 
+For an isolated HTTPS rehearsal, sign schema 2 with the same fields,
+replacing `build_only` with `scope`. For example:
+
+```json
+{"kind":"isolated_rehearsal","runner":"ops/rehearse.sh","plan":"ops/plan.json","port":9443}
+```
+
+Both files must be distinct tracked inputs in `runner_files`. Supply one
+phase named `isolated_rehearsal` with the exact command below (canonical
+Python shlex.join quoting). Both write_images and rollback must be empty.
+
+```sh
+/bin/sh ./ops/rehearse.sh --plan ./ops/plan.json --listen https://127.0.0.1:9443 --postgres-storage tmpfs --synthetic-requests 2
+```
+
+The gate executes this argv directly. The signer reviews the runner, its
+dependencies and plan for loopback-only TLS, tmpfs PostgreSQL, two synthetic
+requests, exact reviewed image IDs, cleanup on exit and absence of image
+builds, tags, standing services or persistent data writes. The runner must
+implement these arguments and reject unsupported settings. The gate verifies
+input identity and freshness; the runner owns runtime isolation and cleanup.
+All schema 1 freshness, signature, single-use and post-run checks also apply.
+
 A review lasts at most 30 minutes, a fresh marker at most 60 seconds
 with a 45-second reader timeout. Exact pinned/latest identities accept.
 Unknown, stale, regressed, mixed or same-version changed identities

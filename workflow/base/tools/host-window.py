@@ -570,6 +570,25 @@ def reader_config_digest(cfg):
                                      sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def rehearsal_command(review):
+    scope = review["scope"]
+    freshness_require(isinstance(scope, dict) and set(scope) == {"kind", "runner", "plan", "port"}
+                      and scope["kind"] == "isolated_rehearsal",
+                      "unknown rehearsal scope")
+    port = scope["port"]
+    freshness_require(type(port) is int and 1 <= port <= 65535, "invalid rehearsal listener port")
+    runner, plan = scope["runner"], scope["plan"]
+    for path in (runner, plan):
+        reviewed_relative(path)
+        freshness_require(str(pathlib.PurePosixPath(path)) == path and path != "."
+                          and path in review["runner_files"], "unbound rehearsal runner or plan")
+    freshness_require(runner != plan and not review["write_images"] and not review["rollback"],
+                      "rehearsal requires distinct inputs and zero image writes")
+    return ["/bin/sh", "./" + runner, "--plan", "./" + plan,
+            "--listen", "https://127.0.0.1:" + str(port), "--postgres-storage", "tmpfs",
+            "--synthetic-requests", "2"]
+
+
 def verified_release_review(a, phases, now=None):
     """Load one signed source-bound build-only admission. No phase has run."""
     cfg = CFG.get("release_freshness")
@@ -588,8 +607,17 @@ def verified_release_review(a, phases, now=None):
     required = {"schema", "project", "source", "commit", "python_dir", "frontend_dir", "locks",
                 "runner_files", "phase_sha256", "images", "pinned", "issued_at", "expires_at",
                 "build_only", "waiver", "reader_sha256", "write_images", "rollback"}
-    freshness_require(isinstance(review, dict) and set(review) == required and review["schema"] == 1
-                      and review["project"] == a.project and review["build_only"] is True
+    freshness_require(isinstance(review, dict) and type(review.get("schema")) is int,
+                      "invalid release review schema")
+    if review["schema"] == 2:
+        required = (required - {"build_only"}) | {"scope"}
+        freshness_require(set(review) == required and
+                          phases == [("isolated_rehearsal", shlex.join(rehearsal_command(review)))],
+                          "rehearsal requires its exact reviewed command")
+    else:
+        freshness_require(review["schema"] == 1 and set(review) == required
+                          and review["build_only"] is True, "invalid build-only review")
+    freshness_require(review["project"] == a.project
                       and review["phase_sha256"] == review_phase_digest(phases)
                       and review["write_images"] == image_write_claims(a)
                       and review["rollback"] == a.rollback
@@ -737,7 +765,7 @@ def cmd_run(a):
     freshness_requested = bool(a.release_review or a.release_signature
                                or a.project in freshness_config.get("required_projects", ()))
     if freshness_requested and not phases:
-        print("host-window: release freshness requires a nonempty build-only phase list", file=sys.stderr)
+        print("host-window: release freshness requires a nonempty reviewed phase list", file=sys.stderr)
         return EXIT_FRESHNESS_HOLD
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
@@ -886,11 +914,14 @@ def cmd_run(a):
         rc = EXIT_FLOOR
     else:
         sampler.start()
-        review = initial = None
+        review = initial = rehearsal_argv = None
         if freshness_requested:
             rec["freshness"] = {"before": None, "after": None}
             try:
                 review, review_sha = verified_release_review(a, phases)
+                if review["schema"] == 2:
+                    rehearsal_argv = rehearsal_command(review)
+                    rec["freshness"]["scope"] = review["scope"]
                 rec["freshness"]["review_sha256"] = review_sha
                 rec["freshness"]["before"] = {}
                 initial = run_freshness_check(review, rec["freshness"]["before"], before_writer=True)
@@ -937,7 +968,7 @@ def cmd_run(a):
             ph = {"name": name, "cmd": cmd, "start": utc(), "var_start": avail(DOCKER_FS)}
             with os.fdopen(os.open(os.path.join(out, f"{name}.log"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as log:
                 current["proc"] = subprocess.Popen(
-                    cmd, shell=True, stdout=log, stderr=subprocess.STDOUT,
+                    rehearsal_argv or cmd, shell=rehearsal_argv is None, stdout=log, stderr=subprocess.STDOUT,
                     cwd=review["source"] if freshness_requested else None,
                     start_new_session=True, preexec_fn=lambda: os.umask(caller_umask),
                     # Kernel tag claims survive a SIGKILL of this wrapper

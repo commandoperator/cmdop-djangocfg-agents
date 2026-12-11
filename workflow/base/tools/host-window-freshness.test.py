@@ -127,6 +127,74 @@ class FreshnessTests(unittest.TestCase):
         self.assertFalse(list((self.d / "state/reservations").glob("*.json")))
         return receipt
 
+    def prepare_rehearsal(self):
+        runner = self.root / "probe.sh"
+        runner.write_text("printf '%s\\n' \"$@\" > " + shlex.quote(str(self.output)) + "\n")
+        plan = self.root / "plan.json"
+        plan.write_text("{}")
+        self.git("add", ".")
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                 "commit", "-qm", "add rehearsal")
+        self.review.pop("build_only")
+        self.review.update(schema=2, commit=self.git("rev-parse", "HEAD").strip(),
+                           scope={"kind": "isolated_rehearsal", "runner": runner.name,
+                                  "plan": plan.name, "port": 9443},
+                           runner_files={runner.name: sha(runner), plan.name: sha(plan)})
+        self.phase = ("isolated_rehearsal=/bin/sh ./probe.sh --plan ./plan.json "
+                      "--listen https://127.0.0.1:9443 --postgres-storage tmpfs --synthetic-requests 2")
+        self.review["phase_sha256"] = hashlib.sha256(json.dumps(
+            [self.phase.split("=", 1)], separators=(",", ":")).encode()).hexdigest()
+        self.markers(self.pins)
+
+    def test_rehearsal_exact_argv_and_single_use(self):
+        self.prepare_rehearsal()
+        self.sign()
+        rec = self.run_window()
+        self.assertEqual(self.output.read_text().splitlines(), shlex.split(self.phase.split("=", 1)[1])[2:])
+        self.assertEqual(rec["freshness"]["scope"], self.review["scope"])
+        self.assertEqual(rec["freshness"]["promotion"], "REVIEWED")
+        self.assertEqual(self.calls.read_text(), "2")
+        self.output.unlink()
+        self.assertFalse(self.run_window(name="retry", expected=78)["phases"])
+        self.assertFalse(self.output.exists())
+
+    def test_rehearsal_refusals_before_any_phase(self):
+        self.prepare_rehearsal()
+        original = json.dumps(self.review)
+        for case in ("runner", "plan", "phase", "expired", "image", "write", "rollback",
+                     "unbound", "scope", "reader"):
+            with self.subTest(case=case):
+                self.review = json.loads(original)
+                args = ()
+                phase = self.phase
+                if case in ("runner", "plan"):
+                    self.review["runner_files"][self.review["scope"][case]] = "0" * 64
+                elif case == "phase":
+                    phase += " --extra"
+                    self.review["phase_sha256"] = hashlib.sha256(json.dumps(
+                        [phase.split("=", 1)], separators=(",", ":")).encode()).hexdigest()
+                elif case == "expired":
+                    self.review["expires_at"] = stamp(time.time()-1)
+                elif case == "image":
+                    self.review["images"]["runner"]["runner:fixture"] = "sha256:" + "f"*64
+                elif case == "write":
+                    self.review["write_images"] = ["extra:latest"]
+                    args = ("--write-image", "extra:latest")
+                elif case == "rollback":
+                    self.review["rollback"] = ["runner:fixture=extra:backup"]
+                    self.review["write_images"] = ["extra:backup"]
+                    args = ("--rollback", self.review["rollback"][0])
+                elif case == "unbound":
+                    del self.review["runner_files"]["plan.json"]
+                elif case == "scope":
+                    self.review["scope"]["listen"] = "0.0.0.0"
+                else:
+                    self.markers(None)
+                self.sign()
+                rec = self.run_window(name=case, phase=phase, extra=args, expected=78)
+                self.assertFalse(rec["phases"])
+                self.assertFalse(self.output.exists())
+
     def test_equal_before_and_after(self):
         self.sign()
         self.markers(self.pins, self.pins)
