@@ -1,5 +1,5 @@
 {
-  "version": "3.6.71",
+  "version": "3.6.72",
   "django_cfg": "2.4.211",
   "framework_releases": [
     "npm-v0.1.70",
@@ -296,7 +296,7 @@
     "rules/frontend/djangocfg/assistant.md": "e0265040aa229c8c1e717162c91893a0876a09b88e043bb8e00fcac58a4cdae2",
     "rules/frontend/djangocfg/choosing.md": "300ee78796ea7de21bd6ec2f91f838be30b1ca2f8c42ce52006a849b82bf6352",
     "rules/frontend/djangocfg/editing-and-publishing.md": "d0282de2311b8f978dd0bcec2004fc2aba8c19ac7779d64d2a7223b12cbf5db9",
-    "rules/frontend/djangocfg/layouts.md": "d78cd6819564953dd01dab5d5d4047181b684f85e2f84bc25ed77e995bf3c03d",
+    "rules/frontend/djangocfg/layouts.md": "8a703e581135ab1273f3cd87ca4bc84a00e478536119b05b1f73036e8e8b355f",
     "rules/frontend/djangocfg/localisation.md": "4bc9898b7bfdf7229ffdf2de20950b3eedc84c122c6abcabea2b6a6d5b474b14",
     "rules/frontend/djangocfg/nextjs.md": "26f393e5f409c6fc68d77d3a3e7a1f3f6f66a2a1068ea91b2730417c0e9e580b",
     "rules/frontend/djangocfg/overview.md": "6a29eab12deb40bffc24eaac416b093de48eb910fb724a4d12eb4d5451ab3c30",
@@ -323,7 +323,7 @@
     "rules/frontend/general/navigation-layout-and-responsive.md": "208fbd388af748ec4f4018ede78dbf97c89987c0102be6fa7fa00d443a4aaa3b",
     "rules/frontend/general/product-ux.md": "e94d99689d21fa102662f667b1f61829c9f4de28cc4c4c33b4fe976486d8c3f3",
     "rules/frontend/general/seo-and-indexing.md": "bdddb0add4e917ccd303b41f5ea5250befe98736ac34996d0155ca5ae2bfa650",
-    "rules/frontend/general/state-and-data.md": "7f39ad6fc9933f45787b188ba067f8133d1effd46251a386b8cf1fe61a14fb09",
+    "rules/frontend/general/state-and-data.md": "c041b26c29d33a7610ebf3bbe4aef26b7644c26446eb091b84a381825d85f6a4",
     "rules/frontend/general/stylesheets-and-class-lists.md": "0ec2a4a4b01d0cb80c92fcaa0ad1a6860a0bd6d8152fcde15cef8a189f892536",
     "rules/frontend/general/tokens-themes-and-styles.md": "679fcd022d6eb3f5b2b943db45a1208dcdb3606396d257c8fb1ad3194e3bafe4",
     "rules/frontend/general/typing-and-type-safety.md": "85501658e2296683ec911332c5a5f12280b112ccf9d66feac96dfb9fd9075252",

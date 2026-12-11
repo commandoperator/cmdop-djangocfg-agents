@@ -67,21 +67,27 @@ error, up to two retries on a network error or a 5xx, `throwOnError: false`,
 `staleTime` 30 s, refetch on window focus, mutations never retried. A
 QueryClient already provided above `BaseApp` is reused, never nested.
 
-**MUST NOT** create a QueryClient at module scope, or mount a second
-`QueryClientProvider` beside `BaseApp`. *Why:* a module-scope client on the
-server is one cache shared by every request, so one visitor's data can render
-for another. A second client is a cache the realtime bridge never watches, so
-its queries never refresh on a topic. A hook given its own client explicitly
-has the same defect. *How:* read it with `useQueryClient()`. For other
-defaults pass `queryClient`, created once per mount:
+Never create a module-scope QueryClient on an SSR server or mount
+a second QueryClientProvider beside BaseApp. The server cache must be
+request-scoped, not shared between visitors. A second client is a cache
+the realtime bridge never watches; hooks given their own client have
+the same problem. Use useQueryClient(). To customize defaults, pass
+queryClient created once per app mount:
 
 ```tsx
 const [queryClient] = useState(createAppQueryClient);
 return <BaseApp project="…" queryClient={queryClient}>{children}</BaseApp>;
 ```
 
-One QueryClient per page: a component that needs a client of its own for a
-separate cache is the bug, not the fix.
+A genuinely client-only static-export or desktop IPC application
+may use a single browser/module-local QueryClient, with deterministic
+auth/tenant/logout reset, stale denied-data suppression and fencing
+late responses. It must never be shared by server requests or
+duplicate the BaseApp provider. One canonical client per active
+application/security boundary, not one per screen. See
+[query lifetime and authority](../general/state-and-data.md#query-lifetime-warm-navigation-and-authority)
+for freshness, inactive retention and actual warm-navigation tests.
+No change to the existing BaseApp 30-second default.
 
 **MUST** list `@tanstack/react-query` as a direct dependency of every app that
 mounts `BaseApp`. It is a peer of layouts, for the same reason as

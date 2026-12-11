@@ -47,6 +47,79 @@ generated query hook or query wrapper MAY implement that facade privately.
 - Feature and shell presentation MUST NOT import generated query hooks, declare
   cache keys, or call raw query-cache mutation.
 
+#### Query lifetime, warm navigation and authority
+
+Keep one QueryClient for one application/security boundary. Route and
+tab remounts are not a reason to throw away a valid cache or fetch again.
+With TanStack Query, staleTime is freshness; gcTime is inactive entry
+retention, not freshness and not a total memory limit. Preserve the
+existing provider defaults (Django-CFG BaseApp uses 30 seconds
+freshness) unless a measured endpoint class needs a different policy.
+A fresh, previously successful query within the same identity epoch
+should add no GET solely because another observer mounts; stale data
+may be shown and refreshed in the background only when still safe.
+Concurrent observers of the same canonical key share one request.
+
+Classify reads before configuring them:
+
+| Read class | Freshness and authority |
+|---|---|
+| Ordinary metadata, catalogue, list | Measured freshness; reuse on warm remount and deduplicate; bounded inactive retention and page count. |
+| Presence, Activity and other live facts | Shorter measured freshness plus targeted event/gap/reconnect reconciliation. Label last-known data and timestamp; never infer current availability from cached success. |
+| Permissions, access grants and revocation | Require current authoritative checks before protected actions or disclosure. On denial/revocation hide data and cancel/invalidate or remove affected keys; do not trust cached authorization. |
+| Credentials, one-time secret/OTP/OAuth redemption | Never reusable or persisted query-cache data; explicit action, no automatic write retry. |
+
+Do not add refetchOnMount="always", an unconditional refetch effect,
+or an extra polling loop for ordinary reads. A current permission read
+or genuinely measured live endpoint may deliberately bypass freshness.
+Keep focus/reconnect and polling visibility policies bounded; do not
+turn them off globally. Invalidation and deliberate manual refresh
+can refetch even within the freshness window. Do not mark mutable
+or revocable data permanently static to reduce requests.
+
+Use stable keys derived from the generated operation, resource scope
+and all result-changing arguments. Include relevant environment/
+contour, tenant, auth/session epoch, machine, filters and pagination.
+Do not put credentials, bearer tokens or secret values in cache keys.
+Use a canonical invalidator for mutations and push events, including
+gap/reconnect recovery; do not invalidate every unrelated query.
+Bound inactive retention, infinite-query pages and high-cardinality
+filters. Browser persistence is opt-in only for explicitly safe data;
+never persist credentials or reuse protected data across principals.
+
+On an SSR server, create a request-scoped client. A module-scope server
+QueryClient is forbidden. A genuinely browser-only static-export or
+desktop IPC host may keep one module-local client, provided no server
+request can use it and it enforces the same auth/tenant lifecycle.
+At identity/tenant/logout/revocation transition, first stop disclosure
+and gate new protected reads, cancel obsolete requests, remove or clear
+obsolete data and switch the identity epoch/client. Pass the AbortSignal
+to the real transport. Fence late query and mutation effects against
+the current identity even when a transport ignores cancellation.
+A 401/403 can leave old data in a query result: mask it immediately,
+reconcile the auth state and remove the denied payload. Ordinary network
+failure is different: safe last-known data may remain visibly stale.
+Do not use placeholder/previous data across an identity change.
+A client cache is not an access-control mechanism; the server still
+authorizes every protected read/write.
+
+Qualification: count actual GET/IPC invocations for repeated warm
+navigation, simultaneous observers, stale remount, focus/reconnect,
+mutation and push/gap. Test a denied cached read, logout/tenant switch
+and delayed success from a cancelled old identity; test inactive
+retirement and independent SSR clients. A warm sequence within its
+declared freshness window without invalidation should produce zero
+additional requests per already loaded canonical key. Compare real
+product latency/load, not only a hook mock. Backend caching of repeated
+expensive business reads is a separate measured Django service policy.
+Next server ISR/data/route-tag metadata and CDN caching are distinct
+from client query lifetime; see [Next.js runtime caching](../djangocfg/nextjs.md#native-runtime-caching-for-self-hosted-apps).
+
+References: [TanStack Query defaults](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults),
+[SSR and hydration](https://tanstack.com/query/latest/docs/framework/react/guides/ssr),
+[query cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation).
+Use the actual installed version for behavior/negative tests.
+
 ### 2. Read-model store for push data
 
 Use a module-level external store when data arrives as WebSocket/SSE/native
