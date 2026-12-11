@@ -240,6 +240,66 @@ implement these arguments and reject unsupported settings. The gate verifies
 input identity and freshness; the runner owns runtime isolation and cleanup.
 All schema 1 freshness, signature, single-use and post-run checks also apply.
 
+For a retained private integration, the operator enrolls one controller and
+one plan per project in `release_freshness.retained_integrations[project]`.
+Required keys are the reviewed Git `commit`, `runner_sha256`, `plan_sha256`, `network`, `network_id`
+(full Docker ID), `volume` and its exact Docker `volume_created_at`. The signed schema 3 scope contains
+`kind=retained_private_integration`, tracked `runner` and `plan` paths,
+the same network and volume identities and one action, either
+`qualify-restart-readback` or `disable-binding`. Each action consumes its
+own signed review. Use empty write and rollback claims, the complete image
+map and one phase named after the kind. Its exact direct argv is:
+
+```text
+/bin/sh ./RUNNER ACTION --plan ./PLAN --internal-network NETWORK_ID --retain-volume VOLUME --synthetic-only --no-published-ports
+```
+
+The gate checks the local internal bridge and external local database volume
+before and after the operation. The operator qualifies the controller and
+plan before enrollment. They must bind both Compose files, helpers, mount
+identities, exact service/sender images and synthetic binding, and check
+the rendered Compose definition. The controller owns bounded execution,
+peer and port inspection, restart and durable receipt readback. On failure
+it must disable the scoped binding, stop the scoped listener and preserve
+the database and evidence. The disable action must verify refusal after
+revocation. A refused freshness review authorizes no cleanup command.
+Enrollment and signing are separate from source review and publication.
+
+#### First deployment of a retained private integration
+
+Schema 3 admits actions against existing resource identities. First allocation
+requires a separate, recorded authorization from the host operator for the
+target Docker daemon, project, network name, subnet, gateway and volume name.
+None of the signed build, rehearsal or retained actions grants first allocation.
+The operator performs this step under exclusive coordination with other
+network and volume writers on that daemon.
+
+1. Record the approved values and Docker daemon ID in a private receipt.
+   Enumerate and inspect all Docker networks and host addresses and routes
+   (including policy routing tables). Check the proposed subnet for conflicting
+   allocations and more-specific routes, and verify that the gateway lies in
+   the approved subnet. Stop on an incomplete inventory, ambiguous routing or
+   either proposed resource name already in use.
+2. Create only the internal bridge, with the approved name, subnet and gateway.
+   Inspect it immediately. Record its full ID, local scope, bridge driver,
+   internal flag, IPAM settings and empty endpoint list before proceeding.
+3. Create only the named local volume with default driver options. Record its
+   exact name, driver, scope, options and Docker CreatedAt value. Verify no
+   container (including stopped containers) references it. On the daemon
+   host verify the inspected local mountpoint is an empty directory, including
+   hidden entries; do not mount the volume in a helper container.
+4. Re-read both identities, configuration and absence of attachments on the
+   same daemon. Save the timestamped receipt with the independent operator
+   readback. Only this completed pair can enter the project enrollment.
+   Allocation ends here. Runtime startup requires a fresh signed schema 3 review.
+5. On any error, including a lost Docker response, stop. Record a fresh
+   inventory of both names and any observed IDs. Leave the enrollment absent
+   and retain partial resources. Before retrying, the operator must reconcile
+   the original receipt, ownership, exact identities, emptiness and current
+   routes. Obtain a recorded decision to complete only the missing allocation
+   or remove only the positively identified empty resource. An unknown or
+   previously occupied resource stays on hold. Never remove or adopt it by name.
+
 A review lasts at most 30 minutes, a fresh marker at most 60 seconds
 with a 45-second reader timeout. Exact pinned/latest identities accept.
 Unknown, stale, regressed, mixed or same-version changed identities

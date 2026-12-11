@@ -589,6 +589,56 @@ def rehearsal_command(review):
             "--synthetic-requests", "2"]
 
 
+def retained_command(review):
+    scope = review["scope"]
+    fields = {"kind", "action", "runner", "plan", "network", "network_id", "volume", "volume_created_at"}
+    freshness_require(isinstance(scope, dict) and set(scope) == fields
+                      and scope["kind"] == "retained_private_integration"
+                      and scope["action"] in ("qualify-restart-readback", "disable-binding")
+                      and review["write_images"] == [] and review["rollback"] == [],
+                      "invalid retained private integration scope")
+    # The host operator enrolls an exact controller and plan for this project.
+    # A signed build review alone cannot select an arbitrary persistent workload.
+    trust = CFG["release_freshness"].get("retained_integrations", {}).get(review["project"])
+    freshness_require(isinstance(trust, dict) and set(trust) == {
+        "commit", "runner_sha256", "plan_sha256", "network", "network_id", "volume", "volume_created_at"},
+        "retained integration is not enrolled")
+    freshness_require(review["commit"] == trust["commit"], "retained source differs from enrollment")
+    for field in ("network", "network_id", "volume", "volume_created_at"):
+        freshness_require(scope[field] == trust[field], "retained integration resource differs")
+    for field in ("network", "volume"):
+        freshness_require(re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,127}", scope[field]),
+                          "invalid retained resource name")
+    freshness_require(_SHA256.fullmatch(scope["network_id"]) and scope["runner"] != scope["plan"],
+                      "invalid retained network or controller inputs")
+    for field in ("runner", "plan"):
+        path = reviewed_relative(scope[field])
+        freshness_require(_SHA256.fullmatch(trust[field + "_sha256"])
+                          and review["runner_files"].get(path) == trust[field + "_sha256"],
+                          "retained controller or plan is not operator-approved")
+    return ["/bin/sh", "./" + scope["runner"], scope["action"], "--plan", "./" + scope["plan"],
+            "--internal-network", scope["network_id"], "--retain-volume", scope["volume"],
+            "--synthetic-only", "--no-published-ports"]
+
+
+def verify_retained_resources(scope):
+    def inspect(kind, name):
+        raw = freshness_command(["docker", kind, "inspect", name])
+        rows = strict_json(raw)
+        freshness_require(isinstance(rows, list) and len(rows) == 1 and rows[0]["Name"] == name,
+                          "incomplete retained resource inventory")
+        return rows[0]
+    network = inspect("network", scope["network"])
+    freshness_require(network["Id"] == scope["network_id"] and network["Driver"] == "bridge"
+                      and network["Scope"] == "local" and network["Internal"] is True,
+                      "retained network differs or allows external traffic")
+    volume = inspect("volume", scope["volume"])
+    freshness_require(isinstance(scope["volume_created_at"], str) and scope["volume_created_at"]
+                      and volume["CreatedAt"] == scope["volume_created_at"]
+                      and volume["Driver"] == "local" and volume["Scope"] == "local"
+                      and volume["Options"] in (None, {}), "retained database volume differs")
+
+
 def verified_release_review(a, phases, now=None):
     """Load one signed source-bound build-only admission. No phase has run."""
     cfg = CFG.get("release_freshness")
@@ -609,11 +659,12 @@ def verified_release_review(a, phases, now=None):
                 "build_only", "waiver", "reader_sha256", "write_images", "rollback"}
     freshness_require(isinstance(review, dict) and type(review.get("schema")) is int,
                       "invalid release review schema")
-    if review["schema"] == 2:
+    if review["schema"] in (2, 3):
         required = (required - {"build_only"}) | {"scope"}
         freshness_require(set(review) == required and
-                          phases == [("isolated_rehearsal", shlex.join(rehearsal_command(review)))],
-                          "rehearsal requires its exact reviewed command")
+                          phases == [(review["scope"]["kind"], shlex.join(
+                              rehearsal_command(review) if review["schema"] == 2 else retained_command(review)))],
+                          "runtime scope requires its exact reviewed command")
     else:
         freshness_require(review["schema"] == 1 and set(review) == required
                           and review["build_only"] is True, "invalid build-only review")
@@ -677,6 +728,8 @@ def verify_review_inputs(review):
         reviewed_relative(relative)
         git("ls-files", "--error-unmatch", "--", relative)
         exact_hash(root / relative, digest)
+    if review["schema"] == 3:
+        verify_retained_resources(review["scope"])
     images = review["images"]
     freshness_require(isinstance(images, dict) and set(images) == {"runner", "current", "previous"},
                       "runner/current/previous image identities required")
@@ -914,13 +967,14 @@ def cmd_run(a):
         rc = EXIT_FLOOR
     else:
         sampler.start()
-        review = initial = rehearsal_argv = None
+        review = initial = reviewed_argv = None
         if freshness_requested:
             rec["freshness"] = {"before": None, "after": None}
             try:
                 review, review_sha = verified_release_review(a, phases)
-                if review["schema"] == 2:
-                    rehearsal_argv = rehearsal_command(review)
+                if review["schema"] in (2, 3):
+                    reviewed_argv = (rehearsal_command(review) if review["schema"] == 2
+                                     else retained_command(review))
                     rec["freshness"]["scope"] = review["scope"]
                 rec["freshness"]["review_sha256"] = review_sha
                 rec["freshness"]["before"] = {}
@@ -968,7 +1022,7 @@ def cmd_run(a):
             ph = {"name": name, "cmd": cmd, "start": utc(), "var_start": avail(DOCKER_FS)}
             with os.fdopen(os.open(os.path.join(out, f"{name}.log"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as log:
                 current["proc"] = subprocess.Popen(
-                    rehearsal_argv or cmd, shell=rehearsal_argv is None, stdout=log, stderr=subprocess.STDOUT,
+                    reviewed_argv or cmd, shell=reviewed_argv is None, stdout=log, stderr=subprocess.STDOUT,
                     cwd=review["source"] if freshness_requested else None,
                     start_new_session=True, preexec_fn=lambda: os.umask(caller_umask),
                     # Kernel tag claims survive a SIGKILL of this wrapper

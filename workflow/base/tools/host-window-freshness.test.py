@@ -195,6 +195,84 @@ class FreshnessTests(unittest.TestCase):
                 self.assertFalse(rec["phases"])
                 self.assertFalse(self.output.exists())
 
+    def prepare_retained(self, action="qualify-restart-readback"):
+        self.prepare_rehearsal()
+        scope = self.review["scope"]
+        del scope["port"]
+        scope.update(kind="retained_private_integration", action=action, network="fixture-net",
+                     network_id="a"*64, volume="fixture-db", volume_created_at="2026-12-01T00:00:00Z")
+        self.review["schema"] = 3
+        trust = {k: scope[k] for k in ("network", "network_id", "volume", "volume_created_at")}
+        trust.update(commit=self.review["commit"], runner_sha256=sha(self.root / "probe.sh"), plan_sha256=sha(self.root / "plan.json"))
+        self.config["release_freshness"]["retained_integrations"] = {"hv": trust}
+        self.cfg.write_text(json.dumps(self.config))
+        network = {"Id": scope["network_id"], "Name": scope["network"], "Driver": "bridge",
+                   "Scope": "local", "Internal": True}
+        volume = {"Name": scope["volume"], "Driver": "local", "Scope": "local", "CreatedAt": scope["volume_created_at"], "Options": {}}
+        self.docker.write_text("#!/bin/sh\ncase \"$1\" in\n"
+                               "network) echo '" + json.dumps([network]) + "';;\n"
+                               "volume) echo '" + json.dumps([volume]) + "';;\n"
+                               "image) echo " + DIGEST + ";;\n*) exit 2;;\nesac\n")
+        self.phase = ("retained_private_integration=/bin/sh ./probe.sh " + action
+                      + " --plan ./plan.json --internal-network " + scope["network_id"]
+                      + " --retain-volume fixture-db --synthetic-only --no-published-ports")
+        self.review["phase_sha256"] = hashlib.sha256(json.dumps(
+            [self.phase.split("=", 1)], separators=(",", ":")).encode()).hexdigest()
+        self.sign()
+
+    def test_retained_restart_readback_command(self):
+        self.prepare_retained()
+        rec = self.run_window()
+        self.assertEqual(self.output.read_text().splitlines(), shlex.split(self.phase.split("=", 1)[1])[2:])
+        self.assertEqual(rec["freshness"]["promotion"], "REVIEWED")
+        self.assertEqual(self.calls.read_text(), "2")
+
+    def test_retained_disable_binding_command(self):
+        self.prepare_retained("disable-binding")
+        self.assertEqual(self.run_window()["freshness"]["promotion"], "REVIEWED")
+        self.assertIn("disable-binding", self.output.read_text().splitlines())
+
+    def test_retained_refusals(self):
+        self.prepare_retained()
+        docker = self.docker.read_text()
+        signed = json.dumps(self.review)
+        config = json.dumps(self.config)
+        for case in ("network", "identity", "mount", "enrollment", "action", "resource",
+                     "controller", "plan", "write", "image", "freshness", "phase"):
+            with self.subTest(case=case):
+                self.review = json.loads(signed)
+                self.config = json.loads(config)
+                phase = self.phase
+                self.markers(self.pins)
+                self.docker.write_text(docker)
+                if case == "network":
+                    self.docker.write_text(docker.replace('"Internal": true', '"Internal": false'))
+                elif case == "identity":
+                    self.docker.write_text(docker.replace('"Id": "' + "a"*64, '"Id": "' + "b"*64))
+                elif case == "mount":
+                    self.docker.write_text(docker.replace('"Options": {}', '"Options": {"type":"nfs"}'))
+                elif case == "enrollment":
+                    del self.config["release_freshness"]["retained_integrations"]
+                elif case == "action":
+                    self.review["scope"]["action"] = "remove-volume"
+                elif case == "resource":
+                    self.review["scope"]["volume"] = "other-db"
+                elif case in ("controller", "plan"):
+                    field = "runner" if case == "controller" else "plan"
+                    self.review["runner_files"][self.review["scope"][field]] = "3"*64
+                elif case == "write":
+                    self.review["write_images"] = ["new:tag"]
+                elif case == "image":
+                    self.review["images"]["runner"]["runner:fixture"] = "sha256:" + "4"*64
+                elif case == "freshness":
+                    self.markers(None)
+                else:
+                    phase += " --publish"
+                self.cfg.write_text(json.dumps(self.config))
+                self.sign()
+                self.assertFalse(self.run_window(phase=phase, name=case, expected=78)["phases"])
+                self.assertFalse(self.output.exists())
+
     def test_equal_before_and_after(self):
         self.sign()
         self.markers(self.pins, self.pins)
