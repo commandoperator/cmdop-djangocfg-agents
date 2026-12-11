@@ -28,6 +28,23 @@ does not re-export them.
 SEO policy (canonical, robots, redirects, sitemaps, structured data) is [SEO and indexing](../general/seo-and-indexing.md)
 plus the project's own rule page; this page only says which import provides the mechanism.
 
+## Backend-first business-data ownership
+
+When a read originates in Django, first qualify its existing authorized
+service-level cache. Keep the source of truth and invalidation there,
+rather than another persistent copy of every API result in Next.
+Use request-local React deduplication and explicit no-store where
+Next must retain no shared data; verify the resulting rendering mode.
+Remove redundant unstable_cache wrappers only when the corresponding
+backend contract and load are qualified. Preserve useful public
+HTML/ISR, distinct CDN representations and session-scoped browser
+query caching. Any duplicate persistent data cache must justify its
+own latency/availability benefit, complete keys, invalidation and
+bounded lifetime. See [shared business-data caching](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/general/services-errors-and-integrations.md#shared-business-data-caching-belongs-to-the-service).
+Do not globally disable useful rendering caches, introduce a new
+proxy/cache service or connect Next directly to Django's internal
+Redis storage.
+
 ## Native runtime caching for self-hosted apps
 
 Prefer native settings for a single production standalone instance

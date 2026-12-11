@@ -160,15 +160,63 @@ In [Disk and Docker on the build host](disk-and-docker.md#before-stopping-a-cont
 
 In [Disk and Docker on the build host](disk-and-docker.md#fast-bounded-retirement-batches).
 
-## A shared Redis keeps queues safe
+## Redis cache and protected state have different custody
 
-Projects that share one Redis share its memory. The shared server evicts only keys with a TTL
-(`maxmemory-policy volatile-lru`), so queued jobs and scheduler keys, which have none, are never dropped silently;
-every cache key therefore carries a TTL. Bodies of files (photos, media, documents) never go into Redis: the edge
-caches them, and an origin cache of bodies lives on disk with a size limit. A project watches its own databases'
-memory in its monitor; a full Redis refuses writes instead of losing work.
-*Observed 2026-12-08:* one project's cached photo bodies (~75 KB each, about 3 GB) filled a shared 4 GB Redis under
-`allkeys-lru`; 85 000 keys were evicted, among them another project's job records.
+Redis stores values in memory. A key prefix or logical DB number is
+a namespace, not a separate server memory or eviction budget.
+On a shared instance allkeys-lru can evict queued jobs, scheduler
+state, sessions, locks and other protected keys under pressure.
+volatile-lru spares non-TTL keys from pressure eviction, but
+TTL-bearing sessions, expiring locks, auth/rate-limit counters and
+some transient job/lease keys can still be evicted. It is NOT a
+general queue/session safety boundary. Expiration and persistence
+are separate from eviction.
+
+Inventory actual clients, Redis maxmemory, policy, used memory,
+evictions, key lifetime and recovery contracts before changing
+capacity or storage. Keep protected queue/session/security state in
+a qualified non-evicting domain with sufficient headroom, appropriate
+durability/recovery and tested write-refusal behavior. noeviction is
+not a backup, nor does it prevent intentional TTL expiration. Do
+not change a live shared policy, flush data or assume every cache
+key is disposable. Review actual lock/queue/session negative tests
+with their owner, especially before release or load increase.
+
+Prefer the existing approved disposable-data cache capacity for
+bounded Django business-data projections. Use finite TTL, reviewed
+key/value/byte budgets and measure hit/miss, eviction, connection
+and DB/API load. A separate cache-only Redis instance is justified
+only if measured need and existing isolation/capacity cannot meet
+the contract; not a mandatory new service. On a fully regenerable
+isolated instance, a bounded native eviction policy and disabled
+persistence can be appropriate, with container memory headroom
+beyond maxmemory and verified cold-miss behavior. Never put RQ,
+sessions, security/lock state or unique data in that eviction domain.
+A RAM-only disposable cache needs no persistent volume merely to
+hold regenerable data.
+
+Do not put media/document/photo bodies into Redis; keep authorized
+storage or qualified public edge delivery. File caches are exceptional:
+use existing Django-CFG cache_dir / DJANGO_CFG_CACHE_DIR when
+appropriate. Place them in a reviewed separate bind/named mount
+outside source and the writable container layer, with actual
+physical device placement, allocated-byte and entry limits,
+expiration/eviction, access, review and safe retirement. A mount
+alone is not a quota or a different device. Never overlay immutable
+Next build output or mix disposable files with database/media/
+backup/queue data; costly or unique generated artifacts require
+separate custody. The FileBasedCache entry cap is not a byte cap.
+
+*Observed 2026-12-08:* one project's cached photo bodies (~75 KB
+each, about 3 GB) filled a shared 4 GB Redis under allkeys-lru;
+85 000 keys were evicted, among them another project's job records.
+The response is isolation and measured capacity, not a wider
+eviction policy or a global prune. Keep protected data and rollback
+until the actual product recovery/pressure tests pass.
+
+References: [Redis eviction](https://redis.io/docs/latest/develop/reference/eviction/),
+[Redis persistence](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/),
+[Docker volumes](https://docs.docker.com/engine/storage/volumes/).
 
 ## What stays with the owner
 

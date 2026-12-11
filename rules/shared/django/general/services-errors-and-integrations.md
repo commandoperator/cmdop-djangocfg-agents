@@ -1,9 +1,9 @@
 ---
 title: Services, Errors, and Integrations
 status: current
-version: "2.0"
+version: "2.1"
 audience: backend, platform, agents
-last_reviewed: 2026-09-01
+last_reviewed: 2026-12-11
 ---
 
 # Services, Errors, and Integrations
@@ -33,6 +33,57 @@ payload only when audit or replay genuinely requires it.
 
 A service coupled to a request object cannot be called by a job, a command, or
 the admin — which is exactly the reuse the service existed to provide.
+
+## Shared business-data caching belongs to the service
+
+Prefer the existing Django cache API for measured expensive reusable
+business-data projections. PostgreSQL and the domain service remain
+authoritative. Django-CFG already supplies typed CacheConfig, redis_url
+and named aliases using django-redis; do not add another cache framework
+or a mandatory server. Select the existing qualified cache endpoint
+and backend before adding infrastructure.
+
+Cache the bounded, successfully computed projection, not the permission
+decision or a second copy of the whole domain. Authenticate, authorize
+and enforce applicable limits before returning cached data. Keys must
+include all inputs that change the result: applicable principal/tenant,
+locale, region, normalized filter/page, schema/representation and
+capability epoch. Do not include secrets in keys. Reject or bypass
+unbounded/high-cardinality keys and oversized values. Never cache a
+401/403, one-time credential redemption or transient backend failure
+as reusable successful data or not-found.
+
+Keep one product-owned freshness policy, finite positive TTL and
+value/key/memory budgets. Put policy constants in the existing
+[configs layer](configs-layer.md). Target the affected key(s) after
+a successful committed write (transaction.on_commit), not before
+commit. Rollback must not publish an invalidation or new result.
+On-commit invalidation alone is not a strict concurrent consistency
+guarantee: qualify late reads and writers, race protection and
+revocation. Use a generation/version or other existing bounded
+coordination only when the measured consistency contract requires it.
+get_or_set does not guarantee single-flight cold computation.
+Measure stampedes and adopt a bounded existing coalescing/lock
+mechanism only when needed. Never treat cache errors as authority.
+
+The Next.js server may deduplicate within a request and preserve
+useful bounded public rendering/ISR; do not persist the same business
+data again by default. A second persistent cache needs a distinct
+measured benefit, its own freshness/invalidation contract and negative
+tests. See [Next.js runtime caching](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/frontend/djangocfg/nextjs.md#native-runtime-caching-for-self-hosted-apps).
+Browser query caching is a separate session/identity lifecycle, not a
+replacement for backend authorization or business-data freshness.
+
+Qualification: actual alias/backend and Redis capacity/eviction
+custody, cold/warm hit and DB/API/CPU/latency, bounded key and payload
+size, committed write and rolled-back (including nested) transaction,
+concurrent refill, two distinct tenant/principal scopes, revocation
+and late completion, valid/missing/outage, cache unavailable/pressure
+behavior. No blanket authenticated cache_page or global cache clear.
+Review queue/session/lock/throttle safety under the existing host
+Redis and storage rules; do not silently turn protected state into
+disposable cache. See the existing Django-CFG public CacheConfig docs
+and [Django cache API](https://docs.djangoproject.com/en/6.0/topics/cache/).
 
 ## Error ownership
 

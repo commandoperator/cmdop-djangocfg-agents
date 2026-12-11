@@ -1,5 +1,5 @@
 {
-  "version": "3.6.72",
+  "version": "3.6.73",
   "django_cfg": "2.4.211",
   "framework_releases": [
     "npm-v0.1.70",
@@ -185,7 +185,7 @@
     "base/githooks/install.sh": "ff3f4b29eeb45ce3e6c2e215285ba1582ad5701b14c3eeaefadbb0e847c3d453",
     "base/githooks/pre-commit": "a7b1c8ca0ad42968a5a2e75020e78944000938e583f0ba4b17f1df07ef11c358",
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
-    "base/host/build-host.md": "be18851f7b1c946038c8a824f509893ba1110c813f1b72c914338704bf5614dd",
+    "base/host/build-host.md": "071fc7958e6b9292467385b9314b6ba145b97ec49cd4fa88630d3571ee75dec0",
     "base/host/disk-and-docker.md": "397c91394566abb36383da666cbc425796ce92a750626528beb1d32d6d37dd71",
     "base/host/docker-builds.md": "4f4d1099c58fa7addd0e39ba9931f099a9d61dce8222f4b17868672905103ec6",
     "base/host/heavy-write-window.md": "d523a81f669871fc3c1dc5d22feb38819abbedf697a2816f8913af46b78b6ffe",
@@ -288,7 +288,7 @@
     "rules/django/general/observability-and-incidents.md": "953eac2d5b37c7600e62db368f5e178d51641e07249dfb685c9e19e42c37648d",
     "rules/django/general/python-code-quality.md": "8553b040870ae99d77a3fe8bf7cff03eba6b3a9a6a13a8456a3e8e9e25bad804",
     "rules/django/general/security-and-tenancy.md": "46f476ee4705a9e4e6e5cce0b23e76cbc66491c35909ff5db942ee8c389bd4b0",
-    "rules/django/general/services-errors-and-integrations.md": "ad8d80652ab9742a6d1c269a236a69cf87fa4e541fc53207ce03ffe4e79eee94",
+    "rules/django/general/services-errors-and-integrations.md": "493a02a7eac9406a2b375a4b927913410e89eab601b646121b6857cc112bb41a",
     "rules/django/general/testing-and-verification.md": "9b31fdb74f429966b1b03e42c13e673345d19d6aabc1495802b8f2bec899f422",
     "rules/frontend/djangocfg/README.md": "ccd16a393e707eebe3ebea0f2a177a3ea2a690b2ad0614aff47c23f16bd1a07b",
     "rules/frontend/djangocfg/api-and-others.md": "64156e7239d77d2208cb445b27b4e26c1dc04d43eef5162ea0290482eed7876d",
@@ -298,7 +298,7 @@
     "rules/frontend/djangocfg/editing-and-publishing.md": "d0282de2311b8f978dd0bcec2004fc2aba8c19ac7779d64d2a7223b12cbf5db9",
     "rules/frontend/djangocfg/layouts.md": "8a703e581135ab1273f3cd87ca4bc84a00e478536119b05b1f73036e8e8b355f",
     "rules/frontend/djangocfg/localisation.md": "4bc9898b7bfdf7229ffdf2de20950b3eedc84c122c6abcabea2b6a6d5b474b14",
-    "rules/frontend/djangocfg/nextjs.md": "26f393e5f409c6fc68d77d3a3e7a1f3f6f66a2a1068ea91b2730417c0e9e580b",
+    "rules/frontend/djangocfg/nextjs.md": "2e74db0472172e98d698f9360c2ccd73c27875da8e413804b2b1c782f3abc2be",
     "rules/frontend/djangocfg/overview.md": "6a29eab12deb40bffc24eaac416b093de48eb910fb724a4d12eb4d5451ab3c30",
     "rules/frontend/djangocfg/realtime.md": "24d55717fdc84bb1185011d18ffbdf8e95c6263a332809694b634e614925a56e",
     "rules/frontend/djangocfg/ui-core-components.md": "32f32235ce53d56bafd950d723dc26b0d1d3df0f6cd5a43d1057e1bb96fdd38c",
