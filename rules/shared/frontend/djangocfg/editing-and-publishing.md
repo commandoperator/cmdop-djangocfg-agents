@@ -79,6 +79,11 @@ for the same tag; never move it or upload already accepted versions.
 ## After publishing
 
 1. Communicate the exact published versions and release evidence.
+   When workspace links resolve to source, repeat the affected consumer
+   tests with the published archives. Verify registry integrity, package
+   versions and the resolved import paths. Exercise the shipped entry
+   points with the consumer's locked dependencies and record which
+   modules came from the archives.
 2. Adopt the current practice, then update the dependent projects in their
    owning lanes in the documented order. Preserve their admission,
    frozen-lock, no-cache rebuild, installed-version and acceptance gates.

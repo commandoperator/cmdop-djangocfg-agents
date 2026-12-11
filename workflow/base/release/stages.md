@@ -190,6 +190,10 @@ existing canonical Trusted Publishing gates.
    later than on loopback, and an input sent before hydration is lost. (GitPromo Stage 3 attempt 03,
    2026-12-07: a 390 px menu Enter right after `DOMContentLoaded` opened the menu 0/3 times; after `load`
    it opened 3/3.)
+   Assert an observable result from a real interaction. A 200 response can
+   serve HTML even when the controls never become interactive. For a dev
+   server, check the HMR WebSocket and the configured browser origin before
+   changing any origin policy.
 10. **Stage 2 and later reach the internet only through an allow-list egress.** The application containers sit on an
    `internal: true` network. One egress container is on that network and on an egress network, and it is the only
    way out: [`egress-proxy.py`](../tools/egress-proxy.py) (stdlib, no decryption). Port 8888 is HTTP CONNECT. The
@@ -232,6 +236,18 @@ existing canonical Trusted Publishing gates.
    in the release job. A test that SKIPs when its input is missing is not coverage: the gate that owns the
    check runs it with the input present, and a SKIP in that gate fails it. (2026-12-08: a drift found only at
    release time had been in `main` for days behind a skipped test.)
+
+### Static sites behind a CDN
+
+Compare changed pages at the origin and on the public host. Investigate
+unexpected differences before accepting a release. An edge email filter
+can rewrite a command example even inside a code block. Prefer a shell
+variable in the example when appropriate and repeat the public check.
+
+For versioned assets, keep a tab open across the switch and navigate
+without reloading. Test both directions on the candidate and recovery
+images. Include assets referenced by briefly served versions in the
+retention check, since a rollback can leave those tabs open.
 
 ## After every release or promotion
 

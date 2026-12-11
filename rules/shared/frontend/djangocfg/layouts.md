@@ -52,7 +52,8 @@ runtime layout router: the route group *is* the selector.
 | `auth` | `AuthConfig \| false`. `false` for a public site with no sign-in |
 | `i18n` | Locale plumbing. **Pass it whenever routing is locale-prefixed**: with `routing` set a locale-aware `<Link>` adapter is mounted, without it shell links drop the prefix |
 | `analytics`, `errorTracking`, `errorBoundary` | one config object each. The boundary is on by default and, since 2.1.660, reports a render error through `devtools.capture`; do not add a second top-level boundary to get reporting. There is no `swr` prop any more |
-| `queryClient` | The app's own QueryClient. It wins and is used as it is, its defaults not merged with django-cfg's. Leave it out unless the app needs other defaults; see [the QueryClient](#the-queryclient) |
+| `queryScope` | Core 2.1.716+ supports `app` (default) and `session` (authenticated routes with an owned client). |
+| `queryClient` | App scope only. The app's own QueryClient. It wins and is used as it is, its defaults not merged with django-cfg's. Leave it out unless the app needs other defaults; see [the QueryClient](#the-queryclient) |
 | `queryDevtools` | React Query Devtools, development builds only, loaded on demand: `queryDevtools={() => import('@tanstack/react-query-devtools')}`. The app installs the package |
 | `devtools` | `DevtoolsConfig`. Capture is on by default; `{ button: false }` hides the panel button, `ingest: false` keeps events local |
 | `pwaMeta` | Installed-app meta tags (`viewport-fit=cover`, apple web-app capable). On by default; `false` to opt out |
@@ -61,7 +62,22 @@ runtime layout router: the route group *is* the selector.
 
 ## The QueryClient
 
-**`BaseApp` owns the QueryClient.** It provides one per mounted app, with
+**Choose the cache lifetime at the route boundary.** With Core 2.1.716+
+and django-cfg 2.4.212+, set `queryScope="session"` on the existing
+authenticated `BaseApp` for protected pages. It creates a client for
+each session and rejects supplied or inherited clients. Keep the same
+auth provider mounted. Use `queryScope="app"` on public pages and during
+OTP, OAuth and two-factor completion so a successful sign-in does not
+unmount the flow. For localized routes, match the locale-free path at
+a segment boundary, including the protected root and its descendants.
+
+Verify that a new login, even by the same user, retires the previous
+cache. An ordinary refresh in the same session keeps it warm. Test a
+second tab and late responses using the [API checks](api-and-others.md#session-changes).
+A tenant or permission change within a session still needs application
+handling and server authorization.
+
+In the default app scope, `BaseApp` provides one client per mount, with
 django-cfg's defaults: no retry on a 4xx, a validation or a configuration
 error, up to two retries on a network error or a 5xx, `throwOnError: false`,
 `staleTime` 30 s, refetch on window focus, mutations never retried. A
@@ -71,7 +87,7 @@ Never create a module-scope QueryClient on an SSR server or mount
 a second QueryClientProvider beside BaseApp. The server cache must be
 request-scoped, not shared between visitors. A second client is a cache
 the realtime bridge never watches; hooks given their own client have
-the same problem. Use useQueryClient(). To customize defaults, pass
+the same problem. Use useQueryClient(). To customize defaults in app scope, pass
 queryClient created once per app mount:
 
 ```tsx

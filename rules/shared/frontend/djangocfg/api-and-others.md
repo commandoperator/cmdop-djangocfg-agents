@@ -34,6 +34,21 @@ Reaching for the wrong one compiles and calls the wrong host; name the client
 you import. Every generated tree sends through this package's `djangoFetch`,
 so it shares the session, the origin and the headers.
 
+### Session changes
+
+For generated protected calls, pause a read and a queued mutation under
+account A, sign in as B, then resume both. Check the actual requests and
+the rendered data. Even if cancellation is ignored, A's response must
+never populate B's view and a delayed write or retry must never use B's
+credentials. A 401 on an explicit `Authorization` header must not replay
+with the browser session. Keep credentials out of query keys and logs.
+
+Exercise logout in another tab, a partially updated token pair, blocked
+browser storage and a late 401. A denied read must hide stale protected
+data. Test a temporary 503 separately, since a network outage does not
+establish loss of permission. Fix shared transport or generator defects
+at their source and regenerate the client.
+
 ### Calling the API
 
 **MUST NOT** add SWR to any project: no `swr` dependency, `useSWR`,
