@@ -43,6 +43,15 @@ cleanup. Even a truth test can call `__len__`. Finished cleanup removes
 expired members with `ZREMRANGEBYSCORE`. Keep housekeeping separate.
 Review `Queue.get_job_ids()` independently. Its signature differs.
 
+Worker discovery has a separate side effect in RQ 3.0.0. For a read-only
+census, avoid `Worker.all()` and `Worker.find_by_key()`. The latter calls
+`SREM` on `rq:workers` when the worker hash is missing. Read the reviewed
+worker set with `SMEMBERS` and each worker's state with `HGET`. A missing
+state can also mean an existing hash lacks that field. Check `EXISTS`
+when the distinction matters and report uncertain observations if keys
+change between reads. Preserve stale members for separate housekeeping.
+Test with a live worker, a missing hash and a hash without a state field.
+
 Compare identities per queue and state before and after the operation.
 Account for waiting, started (including execution IDs), scheduled,
 deferred, failed and cancelled work. Equal totals can hide replacements.
