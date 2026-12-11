@@ -91,8 +91,9 @@ For the independently locked app, run the following in a clean checkout. The
 sample package declares `check`, `build` and an explicit `build:storybook` script. Use the actual app scripts.
 An admitted new app/frozen dependency receiving or actual application release qualifies the app build. Run
 configured story interaction and accessibility tests on the single live workbench. Ordinary story/source
-reviews do not call `build:storybook`; use [HMR first](../storybook/live-first.md). A required frozen
-interactive review is separately approved.
+reviews do not call `build:storybook`; use [HMR first](../storybook/live-first.md). Reserve that script for a separate explicit
+request for a standalone review or publication artifact. Inspect nested check scripts and lifecycle hooks
+so routine QA never invokes the export indirectly.
 
 ```sh
 cd apps/web

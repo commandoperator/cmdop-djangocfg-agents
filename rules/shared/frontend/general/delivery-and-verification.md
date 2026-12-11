@@ -30,6 +30,15 @@ Use the scenario and evidence contracts in
 [Executable UI specifications](./executable-ui-specifications.md) for material
 interface changes.
 
+## Storybook verification
+
+Use the existing watcher for story and component edits. Check the catalog, types and
+targeted interactions. Trace check and QA commands through Makefiles, package
+scripts and local skills, including lifecycle hooks. Verify that no direct or nested
+static export ran. Only a separate explicit request for a standalone review or
+publication artifact warrants an export. Evidence and milestones alone require
+no restart or second server. Preserve configuration and dependency verification.
+
 ## Browser evidence
 
 For each changed flow verify:

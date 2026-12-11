@@ -90,9 +90,9 @@ existing canonical Trusted Publishing gates.
    not start its own copy of them. A lane may run a task-scoped integration dev server only where the project
    admits it, and stops it when the task ends. **Storybook is not a per-lane server**: apply
    [one project, one running Storybook](../storybook/README.md#one-project-one-running-storybook).
-   Ordinary review, including milestones, uses the same live HMR workbench and source-bound evidence. A frozen
-   interactive artifact is only the rare owner-approved exception in [HMR first](../storybook/live-first.md),
-   never an additional live Storybook.
+   Ordinary review, including milestones, uses the same live HMR workbench and source-bound evidence. Only a separate explicit
+   request for a standalone review or publication artifact permits a [static export](../storybook/live-first.md).
+   A stage transition alone requires no export, restart or second server.
    Other admitted labs follow rule 5.
 2. **What moves forward is a commit of `main`.** Develop and test in admitted lanes;
    the shared Stage 1 catalog runs from the committed canonical integration source

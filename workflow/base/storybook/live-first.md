@@ -4,11 +4,14 @@
 Storybook dev server, one current catalog and one source-controlled stage.
 Ordinary editing of stories, fixtures, component source, CSS, locale strings,
 references and already-mounted assets must NOT rebuild a Docker image or
-compile a full static Storybook on every commit. Use the existing live HMR
-server. A normal review is source-bound evidence from that SAME HMR
-server. Compile a frozen interactive static artifact only as a rare
-owner-justified exception; never make one just because a milestone was
-accepted. Never weaken source/installed dependency, access, a11y,
+compile a full static Storybook for routine work. Use the existing live HMR
+server. Export a standalone static artifact only on a separate explicit
+request for review or publication. Ordinary QA, evidence collection and
+stage transitions do not require an export, restart or second server.
+Check the current catalog, types and targeted interactions on the running
+workbench. Trace ordinary checks through wrappers, Makefiles, package
+scripts, lifecycle hooks and local skills. Remove direct and nested exports
+from those paths and keep the explicit export command separate. Never weaken source/installed dependency, access, a11y,
 tenant or rollback acceptance to reduce disk writes.
 
 [One workbench](README.md) · [Stable IDs and review links](structure.md) ·
@@ -30,8 +33,8 @@ tenant or rollback acceptance to reduce disk writes.
    receipt. The URL points at the CURRENT moving development server; it is
    explicitly NOT an immutable interactive snapshot. Do not run Storybook
    build or make a new Docker image to prepare the next design review.
-3. **Immutable interactive review, RARE EXCEPTION:** only when an owner
-   records why a reviewer must revisit the exact navigable interactive
+3. **Immutable interactive review, RARE EXCEPTION:** only on a separate explicit request for a
+   standalone review or publication artifact. Record why a reviewer must revisit the exact navigable interactive
    state AFTER the main-backed live source has moved and a source-pinned
    evidence bundle is inadequate. Freeze one clean commit, verify actual
    dependencies/assets and current+previous image, budget a bounded
@@ -61,9 +64,9 @@ development target and a separately named explicit review-publish target.
 | Storybook config, manager, addon config, aliases, staticDirs | Check effective config and path/mount mapping; run staticDirs probe | Supervised config watcher restarts the child; re-create the SAME service only for an approved mount change | No new image unless an embedded runtime/dependency changed |
 | New design reference/image/font or other asset | Use a pinned tracked source read-only mount or independently verified materialized asset; inspect live bytes and content type | HMR or one config watcher restart | No image just for art. If asset exists ONLY inside old immutable image, fix the reviewed source mount or explicitly qualify an image transition |
 | UI package source with unchanged frozen workspace/lock | Verify mounted source, HMR and focused tests | Not ordinarily | Neither |
-| Lockfile, workspace package declaration, Node, pinned Playwright browser, native module, addon or Docker base change | Frozen install/security/startup test and source-qualified new immutable dependency image | One planned current+previous transition | Yes image; static review only under the separate rare owner-approved exception |
+| Lockfile, workspace package declaration, Node, pinned Playwright browser, native module, addon or Docker base change | Frozen install/security/startup test and source-qualified new immutable dependency image | One planned current+previous transition | Yes image; static review only under a separate explicit export request |
 | Normal design approval, walkthrough or milestone while current source is served | Live private HMR review; signed source/index/story IDs and screenshots/Compare as evidence | Existing dev server unchanged | Neither: NO default static build |
-| Owner proves a frozen interactive review must outlive later source updates | Record the reason, explicit immutable source+image and reviewer/retention window | Existing dev server unchanged | RARE admitted exception: ONE static artifact; never an implicit story-up step |
+| Owner explicitly requests a standalone artifact for review or publication | Record the reason, explicit immutable source+image and reviewer/retention window | Existing dev server unchanged | RARE admitted exception: ONE static artifact; never an implicit story-up step |
 | Stage 3 or production release | Follow normal synthetic/production ownership, auth and ingress gates | As explicitly approved by the release plan | Separate actual deployment; HMR/static review cannot replace it |
 
 New/moved story imports may require a process restart because importer
@@ -141,7 +144,7 @@ a new static artifact, Docker image or second process. Then verify one
 new/moved story with a bounded dev restart and preserved story IDs.
 Prove an ordinary reviewer milestone stays on the SAME HMR server
 with a signed source/index/screenshot evidence bundle and ZERO static
-builds. Keep existing previously published immutable review URLs.
+builds. Inspect the full command chain and confirm no nested build ran. Keep existing previously published immutable review URLs.
 Qualify a separate explicit frozen-interactive exception only where
 source evidence cannot preserve the required reviewer interaction.
 Finally test one REAL dependency-change case that refuses HMR-only
