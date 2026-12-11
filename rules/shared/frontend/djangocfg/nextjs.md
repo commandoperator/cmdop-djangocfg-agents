@@ -1,9 +1,9 @@
 ---
 title: "@djangocfg/nextjs"
 status: current
-version: "2.0"
+version: "2.1"
 audience: frontend, agents
-last_reviewed: 2026-11-05
+last_reviewed: 2026-12-11
 ---
 
 # `@djangocfg/nextjs`
@@ -27,6 +27,62 @@ does not re-export them.
 
 SEO policy (canonical, robots, redirects, sitemaps, structured data) is [SEO and indexing](../general/seo-and-indexing.md)
 plus the project's own rule page; this page only says which import provides the mechanism.
+
+## Native runtime caching for self-hosted apps
+
+Prefer native settings for a single production standalone instance
+with measured ISR/data filesystem growth. Independently qualified Next
+16.4.6 and 16.5.1 work with the existing Core 2.1.715 factory:
+
+    export default createBaseNextConfig({
+      cacheMaxMemorySize: 50 * 1024 * 1024,
+      experimental: { isrFlushToDisk: false },
+    });
+
+50 MiB is an illustrative payload budget, not a total Node RSS cap.
+Disk flush is experimental. Qualify the actual installed Next version
+and topology; do not extrapolate to dev, static export, Cache Components,
+custom handlers/adapters or multiple replicas. No new package/service.
+
+Distinguish the caches:
+
+- ISR/HTML/RSC freshness is not eviction. Open route keyspaces can
+  retain control metadata even when payload entries are evicted.
+  Preserve useful public ISR; qualify complete finite admission and
+  selective dynamic/no-store without truncating valid catalogues or
+  interpreting upstream outages as real 404.
+- Explicit server data/fetch: force-no-store read bypass may still
+  write through unstable_cache in these versions. Keep useful bounded
+  fixed-family reads and review redundant retention against Django.
+- Route/tag metadata and process RSS require their own measured
+  bounds. A payload LRU or custom handler is not a universal cap.
+- The image optimizer has a separate disk budget. In these tested
+  versions isrFlushToDisk=false also disables native image disk caching.
+  Verify existing unoptimized/CDN paths or cold/warm image CPU/latency.
+  images.maximumDiskCacheSize does not limit ISR/data files.
+- Webpack/Turbopack/BuildKit are build caches, not runtime ISR.
+- Browser query/Router cache and CDN have different ownership. Follow
+  [State and Data](../general/state-and-data.md) for client reads and
+  [SEO and indexing](../general/seo-and-indexing.md) for public HTTP
+  cache safety, cookies, locale, private responses and canonical/RSC.
+
+Adopt in the existing product stages. Bind exact source/lock/image;
+read actual deployed .next/required-server-files.json, not only source.
+Verify cold/warm valid/unknown/error, canonical redirects, locale/SEO/RSC,
+private/tenant/authorization, load/CPU/API/DB/RSS, invalidation and
+actual generated files. Confirm post-cutover runtime, retain a recoverable
+previous image, retire only the proved disposable old writable layer
+under the existing host disk/retirement rules. Measure physical device
+free space rather than Docker logical size. No hot purge, global prune
+or routine Storybook build.
+
+Only when measured multi-instance/persistence needs justify it evaluate
+an existing version-supported handler with bounded storage, serialization,
+isolated eviction and cross-instance invalidation. Do not install
+compulsory Redis for Next, add a daemon/cron, patch private Next internals
+or globally force dynamic. See
+[Next self-hosting](https://nextjs.org/docs/app/guides/self-hosting) and
+[Firebase server caching](https://firebase.google.com/docs/app-hosting/configure-server-caching).
 
 ## Traps
 

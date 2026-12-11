@@ -113,6 +113,19 @@ If inspection fails, the flag is missing, or the reported value is anything othe
 
 [Docker container lifecycle and volume cleanup](https://docs.docker.com/reference/cli/docker/container/run/)
 
+## Runtime cache is not a build cache
+
+For an affected self-hosted Next service prefer the existing native
+frontend cache profile before introducing infrastructure. Review
+actual installed configuration, route/data/optimizer file bytes and
+physical device headroom. A separate mount or TTL alone does not
+bound disk use. Do not mount over immutable build seeds, hot-purge
+live cache or change shared Redis eviction for disk relief. Qualify the
+product's existing release and retire only a proved disposable old
+writable layer, retaining its recoverable previous image and all
+protected data. Record measured physical before/min/end, not logical
+image size alone.
+
 ## Fast, bounded retirement batches
 
 Reuse the [lane lifecycle](../teamwork/lane-lifecycle.md#lifecycle-and-retirement)

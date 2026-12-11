@@ -118,6 +118,8 @@ Check: the production host serves no `noindex` and the robots.txt of production,
 
 ## Speed is part of ranking
 
+See [the native runtime cache profile](../djangocfg/nextjs.md#native-runtime-caching-for-self-hosted-apps) for server storage and actual installed configuration; the following HTTP checks still apply.
+
 1. A cacheable public page sends no `Set-Cookie`, does not redirect by reader, and says `s-maxage`, never
    `no-store`; error statuses and RSC requests are never cached at the edge.
    A site-wide `Cache-Control` in `next.config` `headers()` silently overrides the `s-maxage` Next sets on ISR
