@@ -1,5 +1,5 @@
 {
-  "version": "3.6.74",
+  "version": "3.6.75",
   "django_cfg": "2.4.211",
   "framework_releases": [
     "npm-v0.1.70",
@@ -281,7 +281,7 @@
     "rules/django/general/architecture-and-ownership.md": "b9e9d53c875421197ada6351736e47a9567084dbe556a1a1d7b52af2fa8c904d",
     "rules/django/general/configs-layer.md": "b7363f8bce2fe109f41eb3d7613b555f2a96f848c9e245b08a3c1c1ec29e2184",
     "rules/django/general/documentation-governance.md": "371f1fb98b90f990c4e1d5be865f732bc262c196506320f5c30ad9d86423ee3d",
-    "rules/django/general/jobs-and-side-effects.md": "76aac4c03da5e0f8618bb58b13030b00939a38895d2e2fc2e730251fbc10a052",
+    "rules/django/general/jobs-and-side-effects.md": "017b1bf1f71197576910df4d37e97b827567ee695521c4288b288a883e1fe4d9",
     "rules/django/general/logging-call-sites.md": "24343cec1e0f41f70e90907fe7a0580ef7d8eddbbabbfec282ef2511f7fd93a6",
     "rules/django/general/models-migrations-and-transactions.md": "599b0de164707f6fd94b4aabeae9c3442e3ca066e7160ed6acc0fdf8fefb2ce0",
     "rules/django/general/nested-apps-and-super-apps.md": "a45d817509d12fd3af01d7cb142273330afd9d031b2076c4d911d637585ddd46",

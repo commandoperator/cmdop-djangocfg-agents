@@ -3,7 +3,7 @@ title: Background Jobs and Side Effects
 status: current
 version: "2.0"
 audience: backend, platform, agents
-last_reviewed: 2026-11-18
+last_reviewed: 2026-12-11
 ---
 
 # Background Jobs and Side Effects
@@ -32,6 +32,29 @@ schedules are in `@rules/custom/README.md`.
   retry; a validation or authorization failure should not, and retrying it just
   burns the queue. Log enough structured context to diagnose the outcome without
   logging secrets or user payloads.
+
+## Inspecting RQ without changing jobs
+
+Check the installed RQ version and registry implementation before a
+deployment census. In RQ 3.0.0 use `registry.get_job_ids(cleanup=False)`
+and `registry.get_job_count(cleanup=False)`. Both methods default to
+cleanup. The registry's `.count` property and `len(registry)` also run
+cleanup. Even a truth test can call `__len__`. Finished cleanup removes
+expired members with `ZREMRANGEBYSCORE`. Keep housekeeping separate.
+Review `Queue.get_job_ids()` independently. Its signature differs.
+
+Compare identities per queue and state before and after the operation.
+Account for waiting, started (including execution IDs), scheduled,
+deferred, failed and cancelled work. Equal totals can hide replacements.
+Track Finished results separately against the configured `result_ttl`.
+They can expire naturally. Use durable application receipts to establish
+completion and investigate unexplained drift.
+
+Test the census source with negative cases for omitted or enabled cleanup,
+implicit counts, explicit `cleanup()` and Redis removals. In an isolated
+Redis fixture, include an expired Finished member and compare raw queue
+order, registry members and scores before and after inspection. Keep
+destructive controls in that fixture.
 
 ## Scheduled work
 
