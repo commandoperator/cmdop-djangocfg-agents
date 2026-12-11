@@ -29,6 +29,7 @@ change is the default; retain all applicable stage exit gates.
 
 | Changed input | Operation in the existing owned environment | Required evidence |
 |---|---|---|
+| Only tracked regular delivery metadata within the stage's reviewed authoring-input list | Advance the existing checkout with its metadata-only operation; no build, dependency refresh, migration or restart | Exact Git types/ancestry, accepted prior state, complete smoke, identical effective serving identities before/after; no runtime/build dependency |
 | Mounted story/component/fixture/CSS/reference/asset or ordinary review | Sync reviewed source, use HMR on the one live workbench; no static compilation or image build | Actual mounted source, index/story IDs, affected render and focused review/test proof ([HMR contract](../storybook/live-first.md)) |
 | Mounted application code with unchanged runtime/locks | Refresh the existing checkout and use the app's actual reload mechanism | Exact served source, unchanged installed image/dependencies, affected smoke |
 | Config, importer map or mount change | One supervised process restart if needed; recreate only the same affected service when Compose/mount inputs require it, without building | Effective config/source and image IDs, original dependencies/data, route/access and smoke |
@@ -37,6 +38,17 @@ change is the default; retain all applicable stage exit gates.
 | Relevant base/OS/runtime/dependency/security-input change | Qualify affected immutable images once; reuse accepted TLS-family preflight only where its evidence matches | Exact base/architecture and security scope, final effective linked-runtime readback ([TLS reuse](../upstream/security-and-dependencies.md#qualify-each-immutable-tls-runtime-family-once)) |
 | Production release or actual Stage 3 candidate | Existing release procedure, exact accepted immutable candidate; do not rebuild it merely to promote to the next stage | Source-to-image-to-serving identity, applicable isolated acceptance, backup/rollback and public route/content checks |
 | Stale or failed inspection of a retained candidate | Correct/re-run the cheap read-only check on that exact artifact; hold on unknown or real failure | Same immutable identity and corrected proof; no automatic cold rebuild |
+
+Keep the metadata list narrow, versioned and tied to the actual
+registered application's input graph, not generic file suffixes.
+The [delivery metadata boundary](../teamwork/plans-and-journal.md#delivery-metadata-and-runtime-inputs)
+also applies to policy text and machine-readable evidence. Check actual
+regular-file types and ancestry; symlink/mode drift, mixed, unknown,
+runtime/config/lock/compiled docs changes retain their applicable
+ordinary gates. A red metadata-only smoke restores the previous
+checkout and verifies runtime identity; do not restart healthy
+services merely to undo an authoring change. No global ignore rule,
+new daemon or duplicate stage.
 
 A routine Practice-only update, unrelated source commit or upstream
 announcement is not by itself a reason to rebuild every image. Reuse the

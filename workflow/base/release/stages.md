@@ -114,7 +114,11 @@ existing canonical Trusted Publishing gates.
    not a separate development branch.
    A long-lived stage environment builds from a **git worktree detached at its registered commit**, never from a
    copied source tree. Advance the existing stage to the reviewed commit using the [operation
-   matrix](../host/docker-builds.md#choose-the-operation-from-the-changed-inputs). For changed mounted source
+   matrix](../host/docker-builds.md#choose-the-operation-from-the-changed-inputs). A reviewed authoring-metadata-only
+   change may advance the existing checkout without rebuild, dependency refresh, migration or restart, when the
+   registered input boundary is proved, prior runtime is accepted, and complete stage smoke and exact effective
+   serving identities before/after agree. If metadata admission is uncertain, use the ordinary affected-input
+   path. Public documentation artifacts retain their own build and publication gates. For changed mounted source
    with unchanged runtime inputs use refresh or bounded reload/restart and verify the actual served commit,
    installed runtime and affected gates. Do not call `make update-images` or refresh dependency volumes solely
    because HEAD moved. Actual framework/runtime dependency receiving uses the mandatory cold build/frozen

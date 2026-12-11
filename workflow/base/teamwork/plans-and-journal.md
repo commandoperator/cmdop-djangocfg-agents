@@ -35,6 +35,22 @@ for Storybook is described in the framework's Storybook `WORKBENCH.md`.
 - An owner's decision is quoted in their words with a date; a paraphrase is
   re-read as a new decision by the next agent.
 
+## Delivery metadata and runtime inputs
+
+An authoring plan or reviewed evidence receipt is not automatically
+a runtime input. Declare a narrow, versioned list of the registered
+stage's delivery metadata paths, verified against the actual app,
+Storybook, docs artifact, generated inputs and image recipe. Keep
+executable reproductions, live fixtures, public documentation content
+and configuration in their owning input contract. If a new runtime or
+build reader consumes a former authoring path, re-review the input
+graph and reclassify it before selective promotion.
+
+Do not infer runtime irrelevance from a Markdown/JSON extension or
+any directory named @dev. For a proved metadata-only change use
+the existing stage's [operation matrix](../host/docker-builds.md#choose-the-operation-from-the-changed-inputs).
+This is not a release, archive or verification exclusion.
+
 ## Journal and workarounds
 
 - One checkpoint per batch: what changed, why, where it stumbled, what was
