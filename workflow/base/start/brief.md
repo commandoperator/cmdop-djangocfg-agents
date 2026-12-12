@@ -34,6 +34,7 @@ For a React project using its own toolchain, follow the [standalone frontend gui
   review, and prompt qualified security fixes. Use the existing plan and monitoring
   cycle; check the actual installed versions, not just locks.
 - **At every new or resumed session:** follow the [multi-agent entry/exit contract](../teamwork/lanes.md#every-agents-entry-and-exit-contract): read neighboring claims/messages, actual branch/worktree and Docker inventory, help reconcile abandoned work, and claim only a disjoint scope. At most three worktrees including primary; one environment per stage. Integrate tested work into main and retire qualified residue. External framework changes use [public Issues/PRs](../upstream/contributing.md).
+- **Browser tools:** Every development client must have [Chrome DevTools MCP](chrome-devtools-mcp.md). Verify the connection on first setup and after client or tool changes.
 - **Storybook:** if the product uses it, verify its
   [one running main-backed workbench and private preview](../storybook/README.md#one-project-one-running-storybook)
   at entry and closure. Consolidate accepted stories into that catalog;

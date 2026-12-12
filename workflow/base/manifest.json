@@ -1,5 +1,5 @@
 {
-  "version": "3.6.87",
+  "version": "3.6.88",
   "django_cfg": "2.4.214",
   "framework_releases": [
     "npm-v0.1.70",
@@ -123,7 +123,7 @@
     "pypi-v2.4.214"
   ],
   "files": {
-    "base/README.md": "1573a630c2fb72457ecee9cbb0e73b6660057223acc3382f79d580b8298a0c62",
+    "base/README.md": "896f00d035cda0bcd0b5eca63b9a0f4d610dfdba0b58645b2dfdd0a05bcda536",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
     "base/custom-template/Makefile.practice": "651c78fad81c88f42389c0a2b3ea23cad41a1b302766d6969944433a739ea8dd",
     "base/custom-template/README.md": "6bfcba4980b25838c8e8a5c0add2bd056428486456183188a92cab79e3f049ff",
@@ -213,9 +213,10 @@
     "base/skills/practice-update/SKILL.md": "ecc7c5325db64012d1b122442468efb9309e4929f17710d8e7719a7495b161d9",
     "base/skills/run-gate-and-explain/SKILL.md": "8228704a065d22e57a5cba432d43c684b01f7d8b6c1825526f99448c9ef1a77a",
     "base/skills/upstream-a-lesson/SKILL.md": "070230f652a193e33ca40f303e494fafd5636593ee985092f72108b2aa65ec19",
-    "base/start/brief.md": "ac82a9f8617f1580cbf1c57c5747f870eef6b7bb99a56fd530c91600693418bd",
+    "base/start/brief.md": "03a31e97f79ee74c9e0bc70ee0c54dfeae6d799449dd559e0b49b217fb4f6240",
     "base/start/choosing-a-domain.md": "5664f55dd3ccdb6d9e4267ab2a363579fa8821c3b27af5c2665924deba6dcbcc",
-    "base/start/new-project.md": "a4525d92ae6eb9cec26ff1cc55533cbb8369b2faba510fd22ba8cbbb79ecad0c",
+    "base/start/chrome-devtools-mcp.md": "161707db24309ae2401c4f53c33e94a07320a06cbc9590a0c1332cc5790a3914",
+    "base/start/new-project.md": "9138c913a07ece5573d4a7021c6bf4676f0af0213453b6dde0432114a11531ff",
     "base/start/standalone-frontend.md": "8746ba08e4b959ec8059bb52a843495cf09c24783063ebd3a60b12032155233e",
     "base/storybook/README.md": "d746a5dd7d669d402ec29424aa50e9adbf1ed29735136bef02a4cbfa4b5682bc",
     "base/storybook/check-static-dirs.mjs": "4b488a0deda3e973ef9f6aad92e841bfe263a70452e45789242441e8acfeb398",

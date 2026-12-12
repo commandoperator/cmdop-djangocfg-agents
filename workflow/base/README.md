@@ -88,6 +88,7 @@ links and commands to them.
 |---|---|
 | [brief.md](start/brief.md) | Read first: how framework, practice and project fit, and the stance every agent works with |
 | [new-project.md](start/new-project.md) | Bootstrap checklist for a new project |
+| [chrome-devtools-mcp.md](start/chrome-devtools-mcp.md) | Set up and verify the required browser tool in each development client |
 | [standalone-frontend.md](start/standalone-frontend.md) | A React project with its own toolchain |
 | [choosing-a-domain.md](start/choosing-a-domain.md) | Generate names, check availability and renewal costs, shortlist |
 

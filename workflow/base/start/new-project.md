@@ -41,6 +41,8 @@ workspace follow the steps below.
      ignored, ignore `.claude/*` and add `!.claude/settings.json`; personal
      settings stay in the ignored `settings.local.json`.
 
+   - Register [Chrome DevTools MCP](chrome-devtools-mcp.md) in each development client and call `list_pages` to verify the installation.
+
    *Check:* run `make practice-check PRACTICE_STRICT=1` and read its installed
    version and managed-file result.
 3. **Project guide, board and plan.** From the project root, run
