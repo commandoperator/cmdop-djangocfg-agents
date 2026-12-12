@@ -372,6 +372,23 @@ installed executable before enrolling a production project. Practice
 publication alone does not change the installed host tool or authorize
 a signing key.
 
+### Publish a synthetic Web release candidate on its approved host
+
+Schema 6 admits an existing synthetic Web RC for one public hostname. Enroll the project separately in
+`release_freshness.public_web_rcs` with its absolute `source`, exact `commit`, relative `runner` and
+`plan`, both file SHA-256 values (`runner_sha256` and `plan_sha256`), lowercase `host` and immutable
+`web_image`. Include that image in the signed current images. Use one signed action per window:
+
+```text
+public_web_rc=/usr/bin/python3 -I -B ./RUNNER publish-web --plan ./PLAN --host HOST
+public_web_rc=/usr/bin/python3 -I -B ./RUNNER restore-private --plan ./PLAN --host HOST
+```
+
+The scope fields are `kind`, `action`, `runner`, `plan` and `host`. Both image write claims and rollback
+tag lists are empty. The enrolled product controller owns the Web-only switch, checks the retained
+backend identities and verifies public HTTPS, access isolation and the indexing policy. Verify the
+private restore path before publication.
+
 ### Image retirement release-code pin proof
 
 Create a checked-in `image-pin-coverage.json` in the **owning project root**,

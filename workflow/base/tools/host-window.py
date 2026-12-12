@@ -662,7 +662,41 @@ def private_web_rc_command(review):
             "--listen", f"127.0.0.1:{port}", "--synthetic-only", "--no-public-router"]
 
 
-RUNTIME_COMMANDS = {2: rehearsal_command, 3: retained_command, 4: retained_command, 5: private_web_rc_command}
+def public_web_rc_command(review):
+    scope = review["scope"]
+    freshness_require(isinstance(scope, dict) and set(scope) == {"kind", "action", "runner", "plan", "host"}
+                      and scope["kind"] == "public_web_rc"
+                      and scope["action"] in ("publish-web", "restore-private")
+                      and review["write_images"] == [] and review["rollback"] == [],
+                      "invalid public Web RC scope")
+    host = scope["host"]
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    freshness_require(isinstance(host, str) and len(host) <= 253
+                      and re.fullmatch(rf"(?:{label}\.)+[a-z][a-z0-9-]*[a-z0-9]", host)
+                      and len(host.rsplit(".", 1)[1]) <= 63, "invalid public Web RC hostname")
+    runner = reviewed_relative(scope["runner"])
+    plan = reviewed_relative(scope["plan"])
+    files = review["runner_files"]
+    freshness_require(runner != plan and all(
+        p != "." and str(pathlib.PurePosixPath(p)) == p and p in files for p in (runner, plan)),
+        "invalid public Web RC controller paths")
+    trust = CFG["release_freshness"].get("public_web_rcs", {}).get(review["project"])
+    freshness_require(isinstance(trust, dict), "public Web RC is not enrolled")
+    image = trust.get("web_image")
+    images = review["images"]
+    freshness_require(isinstance(image, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", image)
+                      and isinstance(images, dict) and isinstance(images.get("current"), dict)
+                      and image in images["current"].values()
+                      and trust == {"source": review["source"], "commit": review["commit"],
+                                    "runner": runner, "runner_sha256": files[runner],
+                                    "plan": plan, "plan_sha256": files[plan], "host": host, "web_image": image},
+                      "public Web RC differs from enrollment")
+    return ["/usr/bin/python3", "-I", "-B", "./" + runner, scope["action"], "--plan", "./" + plan,
+            "--host", host]
+
+
+RUNTIME_COMMANDS = {2: rehearsal_command, 3: retained_command, 4: retained_command,
+                    5: private_web_rc_command, 6: public_web_rc_command}
 
 
 def verify_retained_resources(scope):

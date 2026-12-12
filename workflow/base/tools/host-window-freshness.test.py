@@ -285,6 +285,37 @@ class FreshnessTests(unittest.TestCase):
                     self.cfg.write_text(json.dumps(self.config))
                 self.assertFalse(self.output.exists())
 
+    def test_public_web_rc_actions(self):
+        self.prepare_production()
+        scope = {"kind": "public_web_rc", "action": "publish-web", "runner": "deploy.py",
+                 "plan": "plan.json", "host": "rc.example.test"}
+        self.review.update(schema=6, scope=scope)
+        files = self.review["runner_files"]
+        enrollment = {"source": str(self.root), "commit": self.review["commit"], "host": scope["host"],
+                      "web_image": DIGEST, "runner": "deploy.py", "runner_sha256": files["deploy.py"],
+                      "plan": "plan.json", "plan_sha256": files["plan.json"]}
+        self.config["release_freshness"]["public_web_rcs"] = {"hv": enrollment}
+        self.cfg.write_text(json.dumps(self.config))
+        for action, host, ok in [("publish-web", "rc.example.test", True),
+                                 ("restore-private", "rc.example.test", True),
+                                 ("publish-web", "other.example.test", False),
+                                 ("publish-web", "*.example.test", False),
+                                 ("provision-private", "rc.example.test", False)]:
+            scope.update(action=action, host=host)
+            argv = ["/usr/bin/python3", "-I", "-B", "./deploy.py", action, "--plan", "./plan.json", "--host", host]
+            phase = ["public_web_rc", shlex.join(argv)]
+            self.phase = "=".join(phase)
+            self.review["phase_sha256"] = hashlib.sha256(json.dumps(
+                [phase], separators=(",", ":")).encode()).hexdigest()
+            self.sign()
+            rec = self.run_window(name=action + "-" + host, expected=0 if ok else 78)
+            if ok:
+                self.assertEqual(self.output.read_text().splitlines(), argv[4:])
+                self.output.unlink()
+            else:
+                self.assertFalse(rec["phases"])
+                self.assertFalse(self.output.exists())
+
     def test_production_actions_and_reuse(self):
         self.prepare_production()
         for action in ("provision-readback", "activate-receiver", "disable-binding"):
