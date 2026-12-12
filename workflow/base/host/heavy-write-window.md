@@ -240,6 +240,29 @@ implement these arguments and reject unsupported settings. The gate verifies
 input identity and freshness; the runner owns runtime isolation and cleanup.
 All schema 1 freshness, signature, single-use and post-run checks also apply.
 
+A private production receiver on a shared host can use the project's production
+deployment controller under a schema 4 review. The host operator binds its
+commit, runner and plan SHA-256, internal network name and ID, and local volume
+name and creation time in `release_freshness.production_receivers[project]`.
+The fields match the retained resource inventory below. Use a dedicated production
+network and volume. Review the project's rendered service definitions, immutable
+images, backup scope and recovery command in its DEPLOYMENT.md.
+
+The scope kind is `private_production_receiver`. Sign each action separately.
+`provision-readback` prepares the receiver with its ingress closed.
+`activate-receiver` starts its private listener after the project's recovery
+check. `disable-binding` stops delivery while preserving accepted records.
+The host checks the bound resources and invokes the exact argument vector:
+
+```text
+/usr/bin/python3 -I -B ./RUNNER ACTION --plan ./PLAN --internal-network NETWORK_ID --retain-volume VOLUME --production --no-published-ports
+```
+
+The project controller verifies its complete inputs, admission state, allowed
+peers and mounts, and scoped database results for the selected action. Its
+result goes in the existing window receipt. This enrollment applies only to
+the named project and receiver.
+
 For a retained private integration, the operator enrolls one controller and
 one plan per project in `release_freshness.retained_integrations[project]`.
 Required keys are the reviewed Git `commit`, `runner_sha256`, `plan_sha256`, `network`, `network_id`

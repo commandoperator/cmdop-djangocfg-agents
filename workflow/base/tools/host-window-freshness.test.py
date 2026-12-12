@@ -220,6 +220,58 @@ class FreshnessTests(unittest.TestCase):
             [self.phase.split("=", 1)], separators=(",", ":")).encode()).hexdigest()
         self.sign()
 
+    def prepare_production(self):
+        self.prepare_retained()
+        runner = self.root / "deploy.py"
+        runner.write_text("import pathlib, sys\npathlib.Path(" + repr(str(self.output)) +
+                          ").write_text('\\n'.join(sys.argv[1:]))\n")
+        self.git("add", runner.name)
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                 "commit", "-qm", "add production controller")
+        scope = self.review["scope"]
+        scope.update(kind="private_production_receiver", runner=runner.name)
+        self.review.update(schema=4, commit=self.git("rev-parse", "HEAD").strip())
+        self.review["runner_files"] = {runner.name: sha(runner), "plan.json": sha(self.root / "plan.json")}
+        config = self.config["release_freshness"]
+        trust = config.pop("retained_integrations")["hv"]
+        trust.update(commit=self.review["commit"], runner_sha256=sha(runner))
+        config["production_receivers"] = {"hv": trust}
+        self.cfg.write_text(json.dumps(self.config))
+
+    def production_phase(self, action):
+        self.review["scope"]["action"] = action
+        self.phase = ("private_production_receiver=/usr/bin/python3 -I -B ./deploy.py " + action
+                      + " --plan ./plan.json --internal-network " + self.review["scope"]["network_id"]
+                      + " --retain-volume fixture-db --production --no-published-ports")
+        self.review["phase_sha256"] = hashlib.sha256(json.dumps(
+            [self.phase.split("=", 1)], separators=(",", ":")).encode()).hexdigest()
+        self.sign()
+
+    def test_production_actions_and_reuse(self):
+        self.prepare_production()
+        for action in ("provision-readback", "activate-receiver", "disable-binding"):
+            with self.subTest(action=action):
+                self.production_phase(action)
+                self.assertEqual(self.run_window(name=action)["freshness"]["promotion"], "REVIEWED")
+                self.assertEqual(self.output.read_text().splitlines(), shlex.split(self.phase.split("=", 1)[1])[4:])
+                self.output.unlink()
+                self.assertFalse(self.run_window(name=action + "-retry", expected=78)["phases"])
+                self.assertFalse(self.output.exists())
+
+    def test_production_rejects_wrong_action_or_integration_enrollment(self):
+        self.prepare_production()
+        self.production_phase("qualify-restart-readback")
+        self.assertFalse(self.run_window(name="wrong-action", expected=78)["phases"])
+        self.production_phase("activate-receiver")
+        cfg = self.config["release_freshness"]
+        cfg["retained_integrations"] = cfg["production_receivers"]
+        self.cfg.write_text(json.dumps(self.config))
+        self.assertFalse(self.run_window(name="shared-resources", expected=78)["phases"])
+        del cfg["production_receivers"]
+        self.cfg.write_text(json.dumps(self.config))
+        self.assertFalse(self.run_window(name="integration-only", expected=78)["phases"])
+        self.assertFalse(self.output.exists())
+
     def test_retained_restart_readback_command(self):
         self.prepare_retained()
         rec = self.run_window()

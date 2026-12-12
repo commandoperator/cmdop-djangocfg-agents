@@ -592,17 +592,27 @@ def rehearsal_command(review):
 def retained_command(review):
     scope = review["scope"]
     fields = {"kind", "action", "runner", "plan", "network", "network_id", "volume", "volume_created_at"}
+    if review["schema"] == 4:
+        kind = "private_production_receiver"
+        actions = ("provision-readback", "activate-receiver", "disable-binding")
+        registry = "production_receivers"
+        interpreter = ["/usr/bin/python3", "-I", "-B"]
+        mode = "--production"
+    else:
+        kind = "retained_private_integration"
+        actions = ("qualify-restart-readback", "disable-binding")
+        registry = "retained_integrations"
+        interpreter = ["/bin/sh"]
+        mode = "--synthetic-only"
     freshness_require(isinstance(scope, dict) and set(scope) == fields
-                      and scope["kind"] == "retained_private_integration"
-                      and scope["action"] in ("qualify-restart-readback", "disable-binding")
+                      and scope["kind"] == kind and scope["action"] in actions
                       and review["write_images"] == [] and review["rollback"] == [],
-                      "invalid retained private integration scope")
-    # The host operator enrolls an exact controller and plan for this project.
-    # A signed build review alone cannot select an arbitrary persistent workload.
-    trust = CFG["release_freshness"].get("retained_integrations", {}).get(review["project"])
+                      "invalid retained runtime scope")
+    config = CFG["release_freshness"]
+    trust = config.get(registry, {}).get(review["project"])
     freshness_require(isinstance(trust, dict) and set(trust) == {
         "commit", "runner_sha256", "plan_sha256", "network", "network_id", "volume", "volume_created_at"},
-        "retained integration is not enrolled")
+        "retained runtime is not enrolled")
     freshness_require(review["commit"] == trust["commit"], "retained source differs from enrollment")
     for field in ("network", "network_id", "volume", "volume_created_at"):
         freshness_require(scope[field] == trust[field], "retained integration resource differs")
@@ -616,9 +626,13 @@ def retained_command(review):
         freshness_require(_SHA256.fullmatch(trust[field + "_sha256"])
                           and review["runner_files"].get(path) == trust[field + "_sha256"],
                           "retained controller or plan is not operator-approved")
-    return ["/bin/sh", "./" + scope["runner"], scope["action"], "--plan", "./" + scope["plan"],
+    if review["schema"] == 4:
+        for other in config.get("retained_integrations", {}).values():
+            freshness_require(all(trust[k] != other[k] for k in ("network", "network_id", "volume")),
+                              "production receiver overlaps an enrolled integration")
+    return [*interpreter, "./" + scope["runner"], scope["action"], "--plan", "./" + scope["plan"],
             "--internal-network", scope["network_id"], "--retain-volume", scope["volume"],
-            "--synthetic-only", "--no-published-ports"]
+            mode, "--no-published-ports"]
 
 
 def verify_retained_resources(scope):
@@ -659,7 +673,7 @@ def verified_release_review(a, phases, now=None):
                 "build_only", "waiver", "reader_sha256", "write_images", "rollback"}
     freshness_require(isinstance(review, dict) and type(review.get("schema")) is int,
                       "invalid release review schema")
-    if review["schema"] in (2, 3):
+    if review["schema"] in (2, 3, 4):
         required = (required - {"build_only"}) | {"scope"}
         freshness_require(set(review) == required and
                           phases == [(review["scope"]["kind"], shlex.join(
@@ -728,7 +742,7 @@ def verify_review_inputs(review):
         reviewed_relative(relative)
         git("ls-files", "--error-unmatch", "--", relative)
         exact_hash(root / relative, digest)
-    if review["schema"] == 3:
+    if review["schema"] in (3, 4):
         verify_retained_resources(review["scope"])
     images = review["images"]
     freshness_require(isinstance(images, dict) and set(images) == {"runner", "current", "previous"},
@@ -972,7 +986,7 @@ def cmd_run(a):
             rec["freshness"] = {"before": None, "after": None}
             try:
                 review, review_sha = verified_release_review(a, phases)
-                if review["schema"] in (2, 3):
+                if review["schema"] in (2, 3, 4):
                     reviewed_argv = (rehearsal_command(review) if review["schema"] == 2
                                      else retained_command(review))
                     rec["freshness"]["scope"] = review["scope"]
