@@ -635,6 +635,36 @@ def retained_command(review):
             mode, "--no-published-ports"]
 
 
+def private_web_rc_command(review):
+    scope = review["scope"]
+    fields = {"kind", "action", "runner", "plan", "port"}
+    freshness_require(isinstance(scope, dict) and set(scope) == fields
+                      and scope["kind"] == "private_web_rc"
+                      and scope["action"] in ("provision-private", "stop-private")
+                      and review["write_images"] == [] and review["rollback"] == [],
+                      "invalid private Web RC scope")
+    port = scope["port"]
+    freshness_require(type(port) is int and 1024 <= port <= 65535,
+                      "invalid private Web RC port")
+    runner = reviewed_relative(scope["runner"])
+    plan = reviewed_relative(scope["plan"])
+    freshness_require(runner != plan and all(
+        path != "." and str(pathlib.PurePosixPath(path)) == path for path in (runner, plan)),
+        "invalid private Web RC controller paths")
+    files = review["runner_files"]
+    trust = CFG["release_freshness"].get("private_web_rcs", {}).get(review["project"])
+    freshness_require(isinstance(trust, dict) and runner in files and plan in files
+                      and trust == {"source": review["source"], "commit": review["commit"],
+                                    "runner": runner, "runner_sha256": files[runner],
+                                    "plan": plan, "plan_sha256": files[plan], "port": port},
+                      "private Web RC controller, plan or port differs from enrollment")
+    return ["/usr/bin/python3", "-I", "-B", "./" + runner, scope["action"], "--plan", "./" + plan,
+            "--listen", f"127.0.0.1:{port}", "--synthetic-only", "--no-public-router"]
+
+
+RUNTIME_COMMANDS = {2: rehearsal_command, 3: retained_command, 4: retained_command, 5: private_web_rc_command}
+
+
 def verify_retained_resources(scope):
     def inspect(kind, name):
         raw = freshness_command(["docker", kind, "inspect", name])
@@ -673,11 +703,11 @@ def verified_release_review(a, phases, now=None):
                 "build_only", "waiver", "reader_sha256", "write_images", "rollback"}
     freshness_require(isinstance(review, dict) and type(review.get("schema")) is int,
                       "invalid release review schema")
-    if review["schema"] in (2, 3, 4):
+    if review["schema"] in RUNTIME_COMMANDS:
         required = (required - {"build_only"}) | {"scope"}
         freshness_require(set(review) == required and
                           phases == [(review["scope"]["kind"], shlex.join(
-                              rehearsal_command(review) if review["schema"] == 2 else retained_command(review)))],
+                              RUNTIME_COMMANDS[review["schema"]](review)))],
                           "runtime scope requires its exact reviewed command")
     else:
         freshness_require(review["schema"] == 1 and set(review) == required
@@ -986,9 +1016,8 @@ def cmd_run(a):
             rec["freshness"] = {"before": None, "after": None}
             try:
                 review, review_sha = verified_release_review(a, phases)
-                if review["schema"] in (2, 3, 4):
-                    reviewed_argv = (rehearsal_command(review) if review["schema"] == 2
-                                     else retained_command(review))
+                if review["schema"] in RUNTIME_COMMANDS:
+                    reviewed_argv = RUNTIME_COMMANDS[review["schema"]](review)
                     rec["freshness"]["scope"] = review["scope"]
                 rec["freshness"]["review_sha256"] = review_sha
                 rec["freshness"]["before"] = {}

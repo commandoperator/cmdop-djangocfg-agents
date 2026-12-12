@@ -1,5 +1,5 @@
 {
-  "version": "3.6.93",
+  "version": "3.6.94",
   "django_cfg": "2.4.215",
   "framework_releases": [
     "npm-v0.1.70",
@@ -197,7 +197,7 @@
     "base/host/build-host.md": "071fc7958e6b9292467385b9314b6ba145b97ec49cd4fa88630d3571ee75dec0",
     "base/host/disk-and-docker.md": "397c91394566abb36383da666cbc425796ce92a750626528beb1d32d6d37dd71",
     "base/host/docker-builds.md": "340180215987307937a1ec21c5320b78d27c4c3b3e22cc5b4972fe267d41a601",
-    "base/host/heavy-write-window.md": "89a3fb0d8c5e87f1b004ab1f99e4fa391fa4ff932d363b5f8d2ab0bc7f2c1394",
+    "base/host/heavy-write-window.md": "f689569a3db658829625bb1d215839e841f9225e6c18d3249f8ab8b6001d78fd",
     "base/host/monitoring.md": "667d6689a38282bdf9bc75a3a7631d6596cb845b978994278fcbc123f60f4f8c",
     "base/host/previews.md": "8e25eea68485f2ea280b7ea54e3d885df6c98bab12eba58e5a68ecac179d4c2b",
     "base/integrations/notion-crm.md": "9abb829dd2cf638310697a7c012b88d3e292c051caceb2a81660794de793bfaa",
@@ -250,8 +250,8 @@
     "base/tools/generator-pins.json": "588f3b0198f3ec6e7ae7a5e59a7f731896f7295f31d727dc9ca9fadcfa58aee6",
     "base/tools/host-footprint.py": "394c5a51dcdb7279362758002a3a73f7ac9ba115d1cbe7e8d425c81eac0badc3",
     "base/tools/host-footprint.test.py": "98012c2def3b794631c910a9f958defb2d09eaae3cdce15476255d351b629213",
-    "base/tools/host-window-freshness.test.py": "b5ba598078324130d9d6981d517aab17ba005dda227f7a1e69a50f35891b29d6",
-    "base/tools/host-window.py": "1bff0d1cb2c24dc2ea5421845ebef971973f1f02d41be01a675352764a082cab",
+    "base/tools/host-window-freshness.test.py": "94f16d35956a81c7203d46cc0c68561eb0d0fe9afdb419ff4cba56ff8ee0fcec",
+    "base/tools/host-window.py": "ecb2dac73a253a063afbe60ff5de0bc85be6cdb322d259d6a2eae84cf9b325d9",
     "base/tools/host-window.test.py": "821c01f49fa57bbe3d411357969f0526bfbbf240abc7f4f7fc0c3aa6159b3683",
     "base/tools/keep-pull.py": "2f30ac6f89107d40b35b03fe3ef0ed19b4e0f09c2c3222ace5c2413ba65974b0",
     "base/tools/keep-pull.test.py": "d96b197eb9a92b35c9cc7f16dfbb8dc611746ce6d04a8ba79f812dd3626bb09d",

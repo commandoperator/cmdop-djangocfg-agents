@@ -240,6 +240,25 @@ implement these arguments and reject unsupported settings. The gate verifies
 input identity and freshness; the runner owns runtime isolation and cleanup.
 All schema 1 freshness, signature, single-use and post-run checks also apply.
 
+For a standing private Web release candidate, schema 5 binds the exact
+source checkout, commit, runner path and SHA-256, plan path and SHA-256,
+and loopback port in `release_freshness.private_web_rcs[project]`. The
+enrollment keys are `source`, `commit`, `runner`, `runner_sha256`, `plan`,
+`plan_sha256` and `port`. Set the signed scope to kind `private_web_rc`,
+action `provision-private` or `stop-private`, and the enrolled runner, plan
+and port. Review the two actions separately. Supply empty write-image and
+rollback lists. Use one phase named `private_web_rc` with this exact argv:
+
+```text
+/usr/bin/python3 -I -B ./RUNNER ACTION --plan ./PLAN --listen 127.0.0.1:PORT --synthetic-only --no-public-router
+```
+
+The receiving project pins the complete Compose inputs and image IDs,
+uses a dedicated synthetic database, and enforces the private topology
+before starting services. Check the actual host binding, disabled public
+router and network membership after startup. On failure the controller
+stops its own candidate. Use the host's private preview for qualification.
+
 A private production receiver on a shared host can use the project's production
 deployment controller under a schema 4 review. The host operator binds its
 commit, runner and plan SHA-256, internal network name and ID, and local volume

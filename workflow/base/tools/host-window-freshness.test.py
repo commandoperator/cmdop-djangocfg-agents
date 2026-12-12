@@ -247,6 +247,44 @@ class FreshnessTests(unittest.TestCase):
             [self.phase.split("=", 1)], separators=(",", ":")).encode()).hexdigest()
         self.sign()
 
+    def test_private_web_rc_actions_and_refusals(self):
+        self.prepare_production()
+        scope = {"kind": "private_web_rc", "action": "provision-private", "runner": "deploy.py",
+                 "plan": "plan.json", "port": 29562}
+        self.review.update(schema=5, scope=scope)
+        files = self.review["runner_files"]
+        enrollment = {"source": str(self.root), "commit": self.review["commit"], "port": 29562,
+                      "runner": "deploy.py", "runner_sha256": files["deploy.py"],
+                      "plan": "plan.json", "plan_sha256": files["plan.json"]}
+        self.config["release_freshness"]["private_web_rcs"] = {"hv": enrollment}
+        self.cfg.write_text(json.dumps(self.config))
+        for action in ("provision-private", "stop-private", "activate-receiver"):
+            with self.subTest(action=action):
+                scope["action"] = action
+                argv = ["/usr/bin/python3", "-I", "-B", "./deploy.py", action, "--plan", "./plan.json",
+                        "--listen", "127.0.0.1:29562", "--synthetic-only", "--no-public-router"]
+                phase = ["private_web_rc", shlex.join(argv)]
+                self.phase = "=".join(phase)
+                self.review["phase_sha256"] = hashlib.sha256(json.dumps(
+                    [phase], separators=(",", ":")).encode()).hexdigest()
+                self.sign()
+                if action == "activate-receiver":
+                    self.assertFalse(self.run_window(name=action, expected=78)["phases"])
+                else:
+                    self.assertEqual(self.run_window(name=action)["freshness"]["promotion"], "REVIEWED")
+                    self.assertEqual(self.output.read_text().splitlines(), argv[4:])
+                    self.output.unlink()
+                    self.assertFalse(self.run_window(name=action + "-used", expected=78)["phases"])
+                    for field in ("port", "plan_sha256", "runner", "commit", "source"):
+                        changed = {**enrollment, field: 29563 if field == "port" else "other"}
+                        self.config["release_freshness"]["private_web_rcs"]["hv"] = changed
+                        self.cfg.write_text(json.dumps(self.config))
+                        rec = self.run_window(name=action + "-wrong-" + field, expected=78)
+                        self.assertIn("differs from enrollment", rec["result"])
+                    self.config["release_freshness"]["private_web_rcs"]["hv"] = enrollment
+                    self.cfg.write_text(json.dumps(self.config))
+                self.assertFalse(self.output.exists())
+
     def test_production_actions_and_reuse(self):
         self.prepare_production()
         for action in ("provision-readback", "activate-receiver", "disable-binding"):
