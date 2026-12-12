@@ -7,7 +7,7 @@ out of the product and its stories; every picture keeps its source URL.
 
 | Product | Kind (direct / adjacent leader / bar) | URL | How looked (browser capture, image search, store) | Date |
 |---|---|---|---|---|
-| <name> | direct | <https://…> | capture 1440/390; image search "<name> dashboard" | <YYYY-MM-DD> |
+| <name> | direct | <https://…> | Chrome DevTools MCP at 1440/390; image search "<name> dashboard" | <YYYY-MM-DD> |
 
 ## Observations per page family
 
@@ -15,7 +15,7 @@ out of the product and its stories; every picture keeps its source URL.
 
 | Product | What they do (layout, navigation, primary action, lists/filters/detail, empty/error, copy) | Works for our audience? | Evidence |
 |---|---|---|---|
-| <name> | <one line> | yes / no / partly: <why> | `competitors/<name>/<file>` or <source URL> |
+| <name> | <task, action, visible result> | yes / no / partly: <why> | <page URL>, <date>, <viewport>, `competitors/<name>/<screenshot>` |
 
 ## Best per family (first references of the idea round; award references come second)
 

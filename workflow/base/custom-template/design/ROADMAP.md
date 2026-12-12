@@ -6,7 +6,7 @@
 
 | Milestone | Gate | Status |
 |---|---|---|
-| Discovery | Representative screens and constraints understood | |
+| Discovery | Chrome DevTools MCP walkthrough recorded in `discovery/competitors.md`; chosen references and page goals ready for the ImageGen brief | |
 | Screens generated (backward design) | Award-level screens from a description, two attempts at most each | |
 | Picked and taken apart | The owner's picks and the numbered ideas recorded | |
 | Design guide | One guide, decisions marked | |

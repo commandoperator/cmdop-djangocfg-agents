@@ -8,6 +8,13 @@ before this skeleton exists produces a nice picture of the wrong product.
 This applies to greenfield and brownfield alike. A brownfield product adds its own AS-IS audit
 ([capture tool](discovery/capture.mjs), the template's `discovery/as-is.md`); it does not replace looking outward.
 
+## Before starting discovery
+
+At the start of every design project, call `list_pages` through
+[Chrome DevTools MCP](../start/chrome-devtools-mcp.md) in the isolated development profile.
+If it fails, follow the setup guide and retry before starting design work.
+Use this connection for the live competitor walkthroughs below.
+
 ## 1. Business logic of the product
 
 Written in the product's `discovery/product-model.md` (template provided), from the owner, the plans, the API and
@@ -29,9 +36,12 @@ competitors, one or two adjacent leaders in the same kind of task, and one or tw
 
 How to look:
 
-- **The live product in a browser**, signed out (and signed in only with an account the owner provides). Capture the
-  representative pages at 1440 and 390 with the same capture tool used for the product's own audit (one config per
-  competitor; read-only GET), or a browser screenshot when a flow needs clicks. Record URL, date and state.
+- **Live competitor sites.** Open each available site through Chrome DevTools MCP. Follow a representative
+  visitor task at 1440 and 390 CSS pixels. For example, open a listing from filtered results, then return
+  and check whether the filters persist. Record the URL, date, viewport, action, visible result and a
+  screenshot of the state that informed the design. Use the existing capture tool for repeatable page sets.
+  Browse signed out unless the owner provides an account. If a screen is inaccessible, record that limit
+  and identify the source of any gallery or store image used for that screen.
 - **Image search** (Google Images and similar) for screens behind a sign-in, for app screens, and for older versions:
   search the product name with the page ("<product> dashboard", "<product> pricing page", "<product> mobile app").
   Keep the source URL of every picture.
@@ -63,5 +73,7 @@ The skeleton goes into the app brief (`brief.md`, the navigation tree and the st
 (`specs/<family>.md`). The idea round (stage 2) starts only when the skeleton exists; its directions differ on purpose
 within it.
 
-**Gate:** the product model and the competitor study exist with evidence; the skeleton names every page family with
-its goal and primary action; the owner's open questions are listed. Then stage 2.
+Before the first ImageGen prompt, check that the competitor study includes observations from the MCP
+walkthrough and that the brief links the chosen references to a page family, a visitor goal and a primary
+action. Record the owner's open questions. Use that brief to generate directions, select the strongest
+ideas and carry them into the editable wireframes.

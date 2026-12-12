@@ -14,7 +14,7 @@ references) and told the content, never a layout to keep.
 ## The app brief comes first
 
 The brief is written from the stage 1 skeleton ([discover](discover.md)): the product model and the competitor
-study decide the page families and the navigation tree before any screen is generated.
+study decide the page families and the navigation tree before any screen is generated. Use the linked observations and reference screens from the Chrome DevTools MCP walkthrough when briefing ImageGen.
 
 Before the first screen, write one brief of the whole application for the image model (owner, 2026-12-01), kept in
 the product's design folder as `brief.md`:

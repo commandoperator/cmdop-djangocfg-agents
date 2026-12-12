@@ -26,8 +26,8 @@ claude mcp add --scope user --transport stdio chrome-devtools -- npx -y chrome-d
 
 For another MCP client, use `npx` as the command and pass the same arguments
 from `-y` onward as separate strings. The server starts a temporary Chrome
-profile. Open the project's local development URL or its approved private
-preview in that profile. Keep the browser and its debugging connection on the
+profile. Use it for the project's local development URL, its approved private
+preview and the public competitor walkthroughs in [design discovery](../design/discover.md). Keep the browser and its debugging connection on the
 workstation. [Upstream client configuration and options](https://github.com/ChromeDevTools/chrome-devtools-mcp)
 
 ## Verify the connection
