@@ -44,6 +44,20 @@ host, never on the caller: `$([ "$(id -un)" = <owner> ] || echo sudo -u <owner>)
 gets no prefix: `sudo -u <owner>` to oneself is refused where sudo is scoped, and
 a deploy or release target that always prefixes it fails exactly there.
 
+## Shared host infrastructure belongs to the canonical checkout
+
+Services that several lanes use on one host (egress proxy, local registry, shared caches, the dev network) are started
+only from the project's canonical checkout, at an absolute path. A lane, clone or worktree attaches to them (an
+external network, a read-only cache) and never creates, recreates or reconfigures them. Mount every bind file with
+`create_host_path: false` (long syntax), so a missing file is a refusal, not an empty root-owned directory that Docker
+creates in its place. A lane's launcher refuses to start when the checkout lacks its submodules or a mounted file, or
+when a shared service it needs is not healthy, and names the exact command that fixes it.
+
+Why: on 2026-12-14 a hand-made release clone without its Practice submodule started a lane. The lane recreated the
+host's shared egress proxy with a bind mount into that clone; Docker created an empty directory for the missing proxy
+script, the proxy crash-looped, and for about an hour every dev lane on the host lost network access (package indexes,
+crate registry, advisory database). The first symptom looked like an empty dependency cache and was misdiagnosed.
+
 ## The dev image: shared, built per project
 
 A [standalone frontend](../start/standalone-frontend.md) can use its own verified Node image on the build host.
