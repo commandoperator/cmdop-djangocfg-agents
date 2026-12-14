@@ -84,6 +84,13 @@ image tags (a rollback tag per deploy, qa, pilot and experiment tags), 170 stopp
   alone is insufficient.
 - **Build cache** is a shared host resource under its existing operator retention policy. Confirm actual
   limits and [GC activity](https://docs.docker.com/build/cache/garbage-collection/), not a presumed timer.
+  Verify by the bytes it actually freed: read the retention job's own result per run (`journalctl -u <prune
+  unit>` "Total:") next to the build-cache size. Repeated 0 B runs while the cache grows mean the cap is not
+  working, whatever the configuration says. *Observed 2026-12-14:* on a shared host the 6-hourly
+  `docker builder prune --max-used-space 40GB` freed 0 B on all 13 runs after 2026-12-11 while the cache grew to
+  141 GB, and the daemon `builder.gc` policy (max 60 GiB) did not hold either. An unfiltered prune of unused
+  records freed 35 GB at once. The host's retention now prunes by age first (`--filter unused-for=24h`), then
+  applies the size cap. An age filter is the reliable floor; a size cap alone is not.
   `--no-cache` adds a full set of layers: use it for the mandated framework receiving or another specifically
   qualified cold build, not by default. Follow the [operation
   matrix](docker-builds.md#choose-the-operation-from-the-changed-inputs).
@@ -225,6 +232,8 @@ The date is checked as a real calendar date and is due **on** the review day, no
   an old RC pair and two retry builds.
 - A lab or evidence directory: 14 days unless its MANIFEST gives another date and the reason.
 - Anything else: 30 days.
+- A stopped service the owner keeps on purpose (an exited container and its image, not a rollback): the
+  project records the owner's decision with a review date, e.g. 2026-12-15: crawler/fastapi kept by the owner.
 
 On the review date the owner verifies eligibility and retires only a proved disposable resource, or records
 the hold, owner, reason and new review date. A date alone does not authorize deletion of unique data, backup,
