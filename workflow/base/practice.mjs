@@ -11,9 +11,12 @@
 //                                                        --skills claude,agents: relative links to the practice
 //                                                        skills in .claude/skills and/or .agents/skills (needs --link)
 //   materialize [--project .] [--design]                 create project-owned starter files from the installed base
+//                                                        sync also installs the git hooks (githooks/install.sh)
 //   check [--project .]                                  fail on a local edit, a missing or extra file, a stale lock,
-//                                                        a stale INDEX.md, or root instructions that do not link it
+//                                                        a stale INDEX.md, root instructions that do not link it, or
+//                                                        broken git hooks (missing ones too, outside CI)
 //   status [--project .] [--latest <url|file>]           read-only: is the lock behind the latest practice release?
+//                                                        and are the git hooks installed for the current @agents?
 //   relink [--project .] [--files <list>] [--check]      rewrite the project's own mentions and links of base pages
 //                                                        that moved (base/moves.tsv); --check only lists the files.
 //                                                        --files: NUL-separated `git ls-files -z` made on the host
@@ -23,7 +26,7 @@
 // --base defaults to this script's folder, --rules to the rules beside it.
 // Only Markdown is vendored from the rules. Node >= 22, no dependencies.
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,6 +51,25 @@ const PRACTICE = '@agents';
 const LINK = join('..', '@agents', 'workflow', 'base');
 // Where each agent family looks for project skills.
 const SKILL_DIRS = { claude: join('.claude', 'skills'), agents: join('.agents', 'skills') };
+
+// The practice git hooks (githooks/install.sh): installed by every sync, reported by check and status, so a project
+// gets them whether or not it includes Makefile.practice. PRACTICE_GITHOOKS=0 opts out. Node in a dev image has no
+// git: then the host side (Makefile.practice) installs and checks them.
+// Returns { state: 'ok' | 'missing' | 'broken' | 'nogit' | 'norepo' | 'off' | 'absent', text }.
+function githooks(project, check) {
+  if (process.env.PRACTICE_GITHOOKS === '0') return { state: 'off', text: 'practice: git hooks skipped (PRACTICE_GITHOOKS=0)' };
+  const script = join(project, '@workflow', 'base', 'githooks', 'install.sh');
+  if (!existsSync(script)) return { state: 'absent', text: '' };
+  if (spawnSync('git', ['--version'], { stdio: 'ignore' }).status !== 0 || spawnSync('sh', ['-c', 'exit 0'], { stdio: 'ignore' }).status !== 0) {
+    return { state: 'nogit', text: 'practice: no git in this runtime; make practice-update installs the git hooks on the host' };
+  }
+  if (spawnSync('git', ['-C', project, 'rev-parse', '--git-dir'], { stdio: 'ignore' }).status !== 0) {
+    return { state: 'norepo', text: 'practice: not a git checkout: no git hooks' };
+  }
+  const r = spawnSync('sh', [script, ...(check ? ['--check'] : [])], { cwd: project, encoding: 'utf8' });
+  const text = ((r.stdout ?? '') + (r.stderr ?? '')).trim();
+  return { state: r.status === 0 ? 'ok' : r.status === 3 ? 'missing' : 'broken', text };
+}
 // The default project section reproduces released INDEX files through v3.4.123.
 function releasedIndexText(version, kinds, linked, portableProject = false) {
   const rules = Object.entries(kinds).map(([k, rel]) => `- \`${rel}/\` — shared ${k} rules (read-only)`).join('\n');
@@ -695,6 +717,9 @@ if (cmd === 'manifest') {
       applyProjection(project, changes);
       console.log('synced ' + version + ' (' + Object.keys(kinds).join(', ') + ') into ' + project + '; review the diff, then commit');
       if (!rootLinked) console.log('next: link @workflow/INDEX.md from ' + ROOT_DOCS.join(' or ') + ' (check fails until it does)');
+      // Idempotent; a failure is reported here and fails the check that follows, never reads as installed.
+      const hooks = githooks(project, false);
+      if (hooks.text) console.log(hooks.text);
     }
   } catch (error) {
     fail(error.message);
@@ -771,6 +796,9 @@ if (cmd === 'manifest') {
   let behind = !a;
   if (a && b) for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) { behind = (a[i] ?? 0) < (b[i] ?? 0); break; }
   console.log(behind ? `practice: BEHIND: have ${have ?? 'none'}, latest ${latest}: run \`make practice-update\`` : `practice: current (${have}; latest ${latest})`);
+  // Read-only, never fails the status.
+  const hooks = githooks(resolve(values.project), true);
+  if (hooks.text) console.log(hooks.text);
 } else if (cmd === 'check') {
   const project = resolve(values.project);
   const lockFile = join(project, '@workflow', 'practice.lock');
@@ -842,6 +870,12 @@ if (cmd === 'manifest') {
     if (existsSync(join(dir, '.git')) || dirname(dir) === dir) break;
   }
   if (!hooked) console.log('practice: note: no .claude/settings.json hook calls session-start.sh (custom-template/README.md, step 2)');
+  // Git hooks: broken always fails; missing fails outside CI (a CI clone has no local hooks to run).
+  const hooks = githooks(project, true);
+  if (hooks.text) console.log(hooks.text);
+  if (hooks.state === 'broken' || (hooks.state === 'missing' && !process.env.CI)) {
+    problems.push(`git hooks ${hooks.state}: run make practice-update (or sh @workflow/base/githooks/install.sh)`);
+  }
   relinkNote(project);
   if (problems.length) fail(`${problems.length} problem(s)\n  ${problems.join('\n  ')}`);
   console.log(`practice ${manifest.version} (${Object.keys(kinds).join(', ')}): ${want.size} files match`);

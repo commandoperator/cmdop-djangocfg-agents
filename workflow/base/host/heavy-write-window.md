@@ -389,6 +389,47 @@ tag lists are empty. The enrolled product controller owns the Web-only switch, c
 backend identities and verifies public HTTPS, access isolation and the indexing policy. Verify the
 private restore path before publication.
 
+### Admit a project's production Web on its exact deployment plan
+
+Schema 7 admits a production Web on real data: a private provision with migrations, a Web-only public
+switch and its rollback. Scope kind `production_web`, fields `kind`, `action`, `runner`, `plan` and
+`host`; both image write claims and rollback tag lists are empty. One signed action per window:
+
+```text
+production_web=/usr/bin/python3 -I -B ./RUNNER provision-private --plan ./PLAN --host HOST
+production_web=/usr/bin/python3 -I -B ./RUNNER publish-web --plan ./PLAN --host HOST
+production_web=/usr/bin/python3 -I -B ./RUNNER unpublish-web --plan ./PLAN --host HOST
+```
+
+The host operator enrolls the project in `release_freshness.production_webs[project]` with exactly:
+absolute `source`; full `commit`; relative `runner` and `plan` with `runner_sha256` and `plan_sha256`;
+`publish` (`null` until the recovery check, then `{"commit", "plan_sha256"}` of the recovery-bound plan);
+lowercase `host`; loopback `port` of the private listener; `images` `{web, django, postgres, cache}` as
+`sha256:` IDs, all in the signed current images; `networks` `{backend, egress, preview}`, each
+`{"name", "id"}` with the full Docker ID; `volume` and its exact `volume_created_at`; absolute `secret_dir`.
+
+Before the writer the host checks, for every action:
+
+- source, commit, controller, plan and host equal the enrollment (`publish-web` uses the `publish` binding);
+- each network has its enrolled ID, is a local bridge, and only `backend` is internal; the volume has its
+  creation time, local driver and no options; every container using the volume sits on the enrolled backend
+  network (otherwise: foreign consumer, refused);
+- the plan names the enrolled images, network IDs, volume creation time and `secret_dir`, and lists the
+  secret file names in `secret_files`;
+- `secret_dir` is a `0700` folder of the runner user and each listed file is a non-empty `0600` file of
+  that user. The host reads metadata only, never a value.
+
+`publish-web` additionally requires the plan to bind `recovery_file` (absolute) and its `recovery_sha256`;
+the record must say `result: PASS` with the enrolled volume creation time and images. A recovery-bound plan
+is refused for the other two actions. The host records the backend containers (the backend network without
+the Web image) before the switch and holds the run as `PRODUCTION_WEB_BACKEND_CHANGED` if any differ after
+it. When the controller fails, the host checks that it restored the private Web (the Web container only on
+the backend and preview networks); otherwise it holds as `PRODUCTION_WEB_NOT_RESTORED`.
+
+The product controller owns migrations, the resume of its own partial provision, the Web-only switch, its
+automatic private restore and the public checks. Image writes, cleanup, volume removal and DNS changes
+are not admitted. Enrollment and installing the published tool on the host stay with the host operator.
+
 ### Image retirement release-code pin proof
 
 Create a checked-in `image-pin-coverage.json` in the **owning project root**,

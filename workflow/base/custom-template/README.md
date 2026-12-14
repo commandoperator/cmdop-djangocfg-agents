@@ -44,9 +44,9 @@ file too.
    The hook is opt-in: `practice-update` never writes `.claude/`;
    `practice-check` prints a note when no hook calls `session-start.sh`.
 3. Link `@workflow/INDEX.md` from the root `CLAUDE.md` or `AGENTS.md`.
-4. Optional: `PRACTICE_GITHOOKS=1` in the Makefile, then `make practice-githooks` once
-   per clone (and on the build host's checkout): the practice git hooks reach
-   every writer that commits ([hooks](../teamwork/hooks-and-permissions.md#the-practice-git-hooks)).
+4. Nothing to do for the practice git hooks: every `practice-update` installs them in the clone, and
+   `practice-status`/`practice-check` report them ([hooks](../teamwork/hooks-and-permissions.md#the-practice-git-hooks)).
+   A fresh clone gets them with its first `make practice-update` (or `sh @workflow/base/githooks/install.sh`).
 5. Optional: `PRACTICE_SKILLS=claude,agents` in the Makefile: `practice-update`
    links the practice skills into `.claude/skills/` and `.agents/skills/`
    (commit the links); the project's own skills sit beside them

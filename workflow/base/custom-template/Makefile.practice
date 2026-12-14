@@ -13,7 +13,8 @@
 #   make update            practice, exact published framework locks, then owned development images and dependency volumes
 #   make practice-check    the gate: the shared layer is untouched, the index is current and linked
 #   make practice-init-templates   start local project guides and board once (PRACTICE_DESIGN=1 includes @design)
-#   make practice-githooks install the practice git hooks for this clone (local wrappers; logic stays in @agents)
+#   make practice-githooks install the practice git hooks for this clone (local wrappers; logic stays in @agents);
+#                          practice-update does it itself, practice-status and practice-check report them
 #
 # PRACTICE_REPO the practice repository (public; the release is its main branch, each release also a tag)
 # PRACTICE_REF  main (the newest release tag), or a tag such as v2.0.0 to pin an older practice
@@ -60,8 +61,9 @@ FRAMEWORK_RUNTIME ?= @workflow/custom/framework-runtime.json
 FRAMEWORK_FINISH ?= @workflow/custom/framework-finish.json
 UPDATE_PYTHON ?= python3
 PRACTICE_STRICT ?=
-# PRACTICE_GITHOOKS 1: practice-update also installs the git hooks (pre-commit, pre-push; ../githooks/)
-PRACTICE_GITHOOKS ?=
+# PRACTICE_GITHOOKS practice-update installs the git hooks (pre-commit, pre-push; ../githooks/) unless 0
+PRACTICE_GITHOOKS ?= 1
+export PRACTICE_GITHOOKS
 # PRACTICE_SKILLS claude,agents: link the practice skills into .claude/skills and/or .agents/skills (empty: none)
 PRACTICE_SKILLS ?=
 PRACTICE_DIR  := @agents
@@ -96,6 +98,10 @@ HOST_NODE := $(shell command -v node 2>/dev/null)
 NODE = $(if $(HOST_NODE),node,$(if $(DEV_IMAGE),docker run --rm --pull=never -u $$(stat -c %u . 2>/dev/null || id -u) -v "$$PWD:$$PWD" $(PRACTICE_MOUNT) -w "$$PWD" --entrypoint node "$(DEV_IMAGE)"))
 # Test availability without putting the command and its quoted arguments inside another shell string.
 NODE_AVAILABLE = $(if $(strip $(NODE)),1)
+# Host-side git hook state for a node without git (a dev image); where node runs on the host, practice.mjs reports it.
+GITHOOKS_SH = $(call practice_quote,$(PRACTICE_BASE)/githooks/install.sh)
+GITHOOKS_HOST_CHECK = if [ -z "$(HOST_NODE)" ] && [ "$(PRACTICE_GITHOOKS)" != 0 ] && [ -f $(GITHOOKS_SH) ]; then \
+	sh $(GITHOOKS_SH) --check; r=$$?; if [ $$r = 1 ] || { [ $$r = 3 ] && [ -z "$$CI" ]; }; then exit 1; fi; fi
 
 .PHONY: lane-status lane-admit lane-doctor host-status host-audit host-capacity update update-locks update-images update-finish update-runtime-preflight update-runtime-check practice-update practice-update-local practice-update-linked practice-sync practice-status practice-check practice-githooks practice-init-templates practice-relink
 FRAMEWORK_ARGS = --project . --py-dir "$(PY_DIR)" --fe-dir "$(FE_DIR)"
@@ -106,10 +112,12 @@ practice-status:  ## read-only: practice and actual published framework versions
 		echo "practice: EMPTY: run git submodule update --init $(PRACTICE_DIR)"; echo "framework: SKIPPED"; exit 0; fi; \
 	L=$$(if command -v timeout >/dev/null 2>&1; then GIT_TERMINAL_PROMPT=0 timeout 7s git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=5 ls-remote --tags --refs "$(PRACTICE_REPO)" 'v*' 2>/dev/null; fi | sed 's|.*refs/tags/v||' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1); \
 	$(NODE) @workflow/base/practice.mjs status --project . $${L:+--latest-version $$L}; \
+	if [ -z "$(HOST_NODE)" ] && [ -f $(GITHOOKS_SH) ]; then sh $(GITHOOKS_SH) --check || true; fi; \
 	$(FRAMEWORK) status 2>/dev/null || echo "framework: SKIPPED"
 
 practice-update: $(if $(PRACTICE_SRC),practice-update-local,practice-update-linked)  ## take the latest practice only
-	@if [ -n "$(PRACTICE_GITHOOKS)" ]; then $(MAKE) --no-print-directory -f "$(firstword $(MAKEFILE_LIST))" practice-githooks; fi
+	@# Idempotent; an error (never "installed") on a hooks folder it cannot write or a foreign core.hooksPath.
+	@if [ "$(PRACTICE_GITHOOKS)" != 0 ]; then $(MAKE) --no-print-directory -f "$(firstword $(MAKEFILE_LIST))" practice-githooks || exit 1; fi
 	@if [ -f @workflow/base/upstream/public-repositories.md ]; then \
 		echo "review changes to your public repository paths and pins in @workflow/base/upstream/public-repositories.md"; fi
 	@echo "review the practice diff, then commit it on its own"
@@ -291,6 +299,7 @@ practice-check:  ## gate: the vendored base and rules match the lock; INDEX.md c
 	$(NODE) @workflow/base/practice.mjs check --project . || exit 1; \
 	$(FRAMEWORK) verify-generator || exit 1; \
 	$(PRACTICE_CREDENTIAL_CHECK) || exit 1; \
+	$(GITHOOKS_HOST_CHECK); \
 	$(PRACTICE_TAG_CHECK)
 
 practice-relink:  ## rewrite this project's links to base pages that moved (base/moves.tsv); review the diff (CHECK=1: list only)
@@ -300,7 +309,7 @@ practice-relink:  ## rewrite this project's links to base pages that moved (base
 	$(NODE) @workflow/base/practice.mjs relink --project . --files "$$list" $(if $(filter 1,$(CHECK)),--check); rc=$$?; rm -f "$$list"; exit $$rc
 
 practice-githooks:  ## install the practice git hooks for this clone (wrappers in the hooks folder; the hooks stay in @agents)
-	sh $(call practice_quote,$(PRACTICE_BASE)/githooks/install.sh)
+	sh $(GITHOOKS_SH)
 
 
 # Read-only local lane inventory. Set extra args from the project's known

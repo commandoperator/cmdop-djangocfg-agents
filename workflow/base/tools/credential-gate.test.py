@@ -31,6 +31,17 @@ class Rules(unittest.TestCase):
         self.assertIsNone(cg.bad_path("app/node_modules/pkg/test/fixture.key"))
         self.assertIsNone(cg.bad_path("app/settings.py"))
 
+    def test_root_env_files(self):
+        # str.lstrip("./") once turned these into "env…" and let a root .env through.
+        for path in (".env", "./.env", "/.env", ".env.local", "./.env.local", ".env.hooktest", "././.env"):
+            self.assertEqual(cg.bad_path(path), "env file", path)
+        for path in (".env.example", "./.env.sample", "./app/.env.template"):
+            self.assertIsNone(cg.bad_path(path), path)
+        self.assertEqual(cg.bad_path("./.git/"), "git metadata")
+        self.assertEqual(cg.bad_path("./server.key"), "key or certificate file")
+        self.assertEqual(cg.rel("./.env.local"), ".env.local")
+        self.assertEqual(cg.rel(".env"), ".env")
+
     def test_env(self):
         self.assertEqual(cg.secret_env(["SECRET_KEY=abc", "API_TOKEN=", "GPG_KEY=ABCD", "PATH=/bin", "DB_PASSWORD=x"]),
                          ["SECRET_KEY", "DB_PASSWORD"])
@@ -75,17 +86,23 @@ class DockerRoundTrip(unittest.TestCase):
             (d / "app" / ".env").write_text("X=1\n")
             (d / "app" / ".env.example").write_text("X=\n")
             (d / "app" / "main.txt").write_text("ok\n")
-            (d / "Dockerfile").write_text("FROM scratch\nCOPY app /app\nENV API_TOKEN=t0\nENV MODE=prod\n"
+            (d / "root").mkdir()
+            (d / "root" / ".env").write_text("X=1\n")
+            (d / "root" / ".env.local").write_text("X=1\n")
+            (d / "Dockerfile").write_text("FROM scratch\nCOPY app /app\nCOPY root /\nENV API_TOKEN=t0\nENV MODE=prod\n"
                                           "LABEL org.opencontainers.image.revision=feedface1234567\n")
             r = subprocess.run(["docker", "build", "-q", "-t", tag, str(d)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             r = subprocess.run([sys.executable, str(TOOL), tag], capture_output=True, text=True)
             self.assertEqual(r.returncode, 1, r.stderr)
             self.assertIn("app/.env (env file)", r.stdout)
+            self.assertIn(f"{tag}: .env (env file)", r.stdout)
+            self.assertIn(f"{tag}: .env.local (env file)", r.stdout)
             self.assertNotIn(".env.example", r.stdout)
             self.assertIn("env API_TOKEN", r.stdout)
             self.assertNotIn("t0", r.stdout)
-            (d / "allow").write_text(f"{tag}: app/.env  # test\n{tag}: env API_TOKEN  # test\n")
+            (d / "allow").write_text(f"{tag}: app/.env  # test\n{tag}: .env  # test\n{tag}: .env.local  # test\n"
+                                     f"{tag}: env API_TOKEN  # test\n")
             r = subprocess.run([sys.executable, str(TOOL), "--allow", str(d / "allow"), tag], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([sys.executable, str(TOOL), "--allow", str(d / "allow"), "--revision", "feedface1234567", tag],
@@ -153,6 +170,16 @@ class Tree(unittest.TestCase):
         rc, out = self.run_gate("--staged")
         self.assertEqual(rc, 1)
         self.assertEqual(out.strip(), "staged: new.pem (key or certificate file)")
+
+    def test_staged_root_env_is_caught(self):
+        names = (".env", ".env.local", ".env.hooktest")
+        for name in names:
+            Path(self.dir, name).write_text("API_KEY=x\n")
+            self.git("add", "-f", name)
+        rc, out = self.run_gate("--staged")
+        self.assertEqual(rc, 1)
+        for name in names:
+            self.assertIn(f"staged: {name} (env file; sets API_KEY)", out)
 
     def test_modes_are_exclusive(self):
         rc, _ = self.run_gate("--tree", "--staged")

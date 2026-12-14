@@ -591,3 +591,36 @@ test('freshness refuses stale lock, missing Practice, unknown and mixed registry
   writeFileSync(join(f.fe,'pnpm-lock.yaml'),readFileSync(join(f.fe,'pnpm-lock.yaml'),'utf8').replace('2.1.678','2.1.677'));
   await assert.rejects(releaseFreshness(f.root,f.pins(),options),/pnpm lock is not aligned/);
 });
+
+test('pnpm-workspace.yaml decides the members: an excluded package is neither aligned nor verified',async t=>{
+  const f=fixture(t);
+  // A consumer's shape: apps/news is a submodule with its own lock, excluded from the workspace.
+  for (const name of ['news','web_v1','admin']) {
+    mkdirSync(join(f.fe,'apps',name),{recursive:true});
+    writeFileSync(join(f.fe,'apps',name,'package.json'),JSON.stringify({name,dependencies:{[api]:'2.1.600'}}));
+  }
+  mkdirSync(join(f.fe,'packages/deep/inner'),{recursive:true});
+  writeFileSync(join(f.fe,'packages/deep/inner/package.json'),JSON.stringify({name:'inner',dependencies:{[core]:'2.1.671'}}));
+  writeFileSync(join(f.fe,'pnpm-workspace.yaml'),"packages:\n  - 'apps/*'\n  - \"packages/**\"   # nested\n  - '!apps/news'\n  - '!apps/web_v1'\n\ncatalog:\n  react: 19.3.1\n");
+  const paths=[...new Set(f.pins().declarations.map(d=>d.path.slice(f.fe.length+1)))].sort();
+  assert.deepEqual(paths,['apps/admin/package.json','apps/site/package.json','package.json','packages/deep/inner/package.json']);
+  const selected=await targets(f.pins(),{read:registry});alignNpm(f.pins(),selected);
+  assert.equal(JSON.parse(readFileSync(join(f.fe,'apps/news/package.json'))).dependencies[api],'2.1.600','excluded: untouched');
+  assert.equal(JSON.parse(readFileSync(join(f.fe,'apps/web_v1/package.json'))).dependencies[api],'2.1.600','excluded: untouched');
+  assert.equal(JSON.parse(readFileSync(join(f.fe,'apps/admin/package.json'))).dependencies[api],'2.1.678','included: aligned');
+  assert.equal(JSON.parse(readFileSync(join(f.fe,'packages/deep/inner/package.json'))).dependencies[core],'2.1.678','nested include: aligned');
+  const py=join(f.py,'uv.lock');writeFileSync(py,readFileSync(py,'utf8').replace('2.4.138','2.4.140'));
+  const lock=join(f.fe,'pnpm-lock.yaml');writeFileSync(lock,readFileSync(lock,'utf8').replaceAll('2.1.671','2.1.678').replace('0.1.30','0.1.39'));
+  verifyLocks(f.pins(),selected);
+});
+
+test('a flow-sequence workspace list works, and no workspace file keeps the apps/packages/widgets layout',async t=>{
+  const f=fixture(t);
+  mkdirSync(join(f.fe,'widgets/chart'),{recursive:true});
+  writeFileSync(join(f.fe,'widgets/chart/package.json'),JSON.stringify({name:'chart',dependencies:{[api]:'2.1.671'}}));
+  const before=[...new Set(f.pins().declarations.map(d=>d.path.slice(f.fe.length+1)))].sort();
+  assert.deepEqual(before,['apps/site/package.json','package.json','widgets/chart/package.json']);
+  writeFileSync(join(f.fe,'pnpm-workspace.yaml'),"packages: ['apps/*', '!widgets/*']\n");
+  const after=[...new Set(f.pins().declarations.map(d=>d.path.slice(f.fe.length+1)))].sort();
+  assert.deepEqual(after,['apps/site/package.json','package.json']);
+});

@@ -48,9 +48,18 @@ class ToolError(Exception):
     pass
 
 
+def rel(path):
+    """The path without its leading "./" and "/" prefixes. Never str.lstrip("./"): that strips characters, so a
+    root ".env" became "env" and passed unnoticed."""
+    p = path
+    while p.startswith(("./", "/")):
+        p = p[2:] if p.startswith("./") else p[1:]
+    return p
+
+
 def bad_path(path):
     """The reason a path in an image is a credential file, or None."""
-    p = path.lstrip("./")
+    p = rel(path)
     if p.startswith(PACKAGE_TREES) or any(m in "/" + p for m in PACKAGE_MARKERS):
         return None
     base = os.path.basename(p.rstrip("/"))
@@ -237,7 +246,7 @@ def check(image, revision=None):
     for path in image_paths(image):
         why = bad_path(path)
         if why:
-            findings.append(f"{image}: {path.lstrip('./')} ({why})")
+            findings.append(f"{image}: {rel(path)} ({why})")
     for name in secret_env(image_env(image)):
         findings.append(f"{image}: env {name} (value in image config)")
     for name in secret_history(image_history(image)):

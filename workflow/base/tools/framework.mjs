@@ -34,10 +34,66 @@ export function pythonPin(path, {retain=false}={}) {
   return [...versions][0] ?? null;
 }
 
+/** The `packages:` globs of pnpm-workspace.yaml (include and `!` exclude), or null without the file. Only that one
+ * list is read: a block sequence of plain or quoted scalars, or a flow sequence on the key's line. */
+export function workspaceGlobs(root) {
+  const file=join(root,'pnpm-workspace.yaml');
+  if (!existsSync(file)) return null;
+  const lines=readFileSync(file,'utf8').split(/\r?\n/);
+  const unquote=s=>s.trim().replace(/\s+#.*$/,'').replace(/^(['"])(.*)\1$/,'$2');
+  const globs=[];
+  for (let i=0;i<lines.length;i++) {
+    const key=/^packages\s*:\s*(.*)$/.exec(lines[i]);
+    if (!key) continue;
+    const rest=key[1].replace(/\s+#.*$/,'').trim();
+    if (rest.startsWith('[')) {
+      for (const item of rest.replace(/^\[|\]$/g,'').split(',')) if (unquote(item)) globs.push(unquote(item));
+      break;
+    }
+    for (let j=i+1;j<lines.length;j++) {
+      if (/^\s*(#.*)?$/.test(lines[j])) continue;
+      const item=/^\s+-\s+(.+)$/.exec(lines[j]);
+      if (!item) break;
+      globs.push(unquote(item[1]));
+    }
+    break;
+  }
+  return globs;
+}
+
+function globRegex(glob) {
+  const clean=glob.replace(/^\.\//,'').replace(/\/+$/,'');
+  let re='';
+  for (let i=0;i<clean.length;i++) {
+    const c=clean[i];
+    if (c==='*' && clean[i+1]==='*') { re+= clean[i+2]==='/' ? '(?:.*/)?' : '.*'; i+= clean[i+2]==='/' ? 2 : 1; }
+    else if (c==='*') re+='[^/]*';
+    else if (c==='?') re+='[^/]';
+    else re+=c.replace(/[.+^${}()|[\]\\]/g,'\\$&');
+  }
+  return new RegExp('^'+re+'$');
+}
+
 function manifests(root) {
   if (!root || !existsSync(join(root,'package.json'))) return [];
   const result=[join(root,'package.json')];
-  // The canonical project layout: root and workspace member manifests. Walk
+  const globs=workspaceGlobs(root);
+  if (globs) {
+    // pnpm's own member set: an excluded package (a submodule with its own lock) is never aligned or verified.
+    const include=globs.filter(g=>!g.startsWith('!')).map(globRegex);
+    const exclude=globs.filter(g=>g.startsWith('!')).map(g=>globRegex(g.slice(1)));
+    const walk=(dir,depth)=>{
+      for (const item of readdirSync(join(root,dir),{withFileTypes:true})) {
+        if (!item.isDirectory() || /^\./.test(item.name) || item.name==='node_modules') continue;
+        const rel=dir ? dir+'/'+item.name : item.name;
+        if (existsSync(join(root,rel,'package.json')) && include.some(r=>r.test(rel)) && !exclude.some(r=>r.test(rel))) result.push(join(root,rel,'package.json'));
+        if (depth<6) walk(rel,depth+1);
+      }
+    };
+    walk('',1);
+    return [...new Set(result)].sort();
+  }
+  // No workspace file: the canonical project layout, root and member manifests. Walk
   // only the member trees, never node_modules, dot dirs, source or archives.
   for (const group of ['apps','packages','widgets']) {
     const path=join(root,group);

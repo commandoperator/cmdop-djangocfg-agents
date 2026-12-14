@@ -522,6 +522,276 @@ class FreshnessTests(unittest.TestCase):
             self.assertFalse(self.run_window(name=name, expected=78)["phases"])
         self.assertFalse(self.output.exists())
 
+    # --- schema 7: a project's production Web on its exact deployment plan ---------------------------------
+
+    def prepare_production_web(self):
+        """Enrolled production Web with a stateful fake Docker (state.json) and a fixture controller.
+        Callable again inside one test: it resets plan, enrollment, secrets, recovery record and Docker state."""
+        if not getattr(self, "_pw_ready", False):
+            self.prepare_production()
+            self._pw_ready = True
+        (self.d / "effect.json").unlink(missing_ok=True)
+        self.output.unlink(missing_ok=True)
+        ids = {r: "sha256:" + c * 64 for r, c in (("web", "b"), ("django", "c"), ("postgres", "d"), ("cache", "e"))}
+        nets = {r: {"name": f"pw-{r}-v1", "id": c * 64} for r, c in (("backend", "1"), ("egress", "2"), ("preview", "3"))}
+        self.secrets = self.d / "secrets"
+        self.secrets.mkdir(mode=0o700, exist_ok=True)
+        self.secrets.chmod(0o700)
+        for name in ("google_oauth", "smtp"):
+            p = self.secrets / name
+            p.write_text("x")
+            p.chmod(0o600)
+        self.recovery = self.d / "recovery.json"
+        self.recovery.write_text(json.dumps({"result": "PASS", "project": "pw", "images": ids,
+                                             "volume_created_at": "2026-12-12T16:58:35+01:00"}))
+        self.base_plan = {"images": ids, "networks": {r: n["id"] for r, n in nets.items()},
+                          "volume_created_at": "2026-12-12T16:58:35+01:00", "secret_dir": str(self.secrets),
+                          "secret_files": ["google_oauth", "smtp"]}
+        # The fixture controller records its argv and applies an optional side effect from effect.json.
+        runner = self.root / "deploy.py"
+        runner.write_text(
+            "import json, pathlib, sys\n"
+            f"pathlib.Path({str(self.output)!r}).write_text('\\n'.join(sys.argv[1:]))\n"
+            f"e = pathlib.Path({str(self.d / 'effect.json')!r})\n"
+            "if e.exists():\n"
+            "    effect = json.loads(e.read_text())\n"
+            f"    s = pathlib.Path({str(self.d / 'state.json')!r}); state = json.loads(s.read_text())\n"
+            "    state['containers'].update(effect.get('containers', {}))\n"
+            "    s.write_text(json.dumps(state)); sys.exit(effect.get('rc', 0))\n")
+        (self.root / "plan.json").write_text(json.dumps(self.base_plan))
+        self.git("add", ".")
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-q", "--allow-empty", "-m", "production web")
+        commit = self.git("rev-parse", "HEAD").strip()
+        self.review.update(schema=7, commit=commit,
+                           scope={"kind": "production_web", "action": "provision-private", "runner": "deploy.py",
+                                  "plan": "plan.json", "host": "crm.example.test"},
+                           runner_files={"deploy.py": sha(runner), "plan.json": sha(self.root / "plan.json")})
+        self.review["images"]["current"] = {f"pw-{r}:fixture": i for r, i in ids.items()}
+        self.enrollment = {"source": str(self.root), "commit": commit, "runner": "deploy.py",
+                           "runner_sha256": sha(runner), "plan": "plan.json", "plan_sha256": sha(self.root / "plan.json"),
+                           "publish": None, "host": "crm.example.test", "port": 29563, "images": ids,
+                           "networks": nets, "volume": "pw-pgdata-v1",
+                           "volume_created_at": "2026-12-12T16:58:35+01:00", "secret_dir": str(self.secrets)}
+        cfg = self.config["release_freshness"]
+        cfg.pop("production_receivers", None)
+        cfg["production_webs"] = {"hv": self.enrollment}
+        self.cfg.write_text(json.dumps(self.config))
+
+        def container(cid, role, roles):
+            return {"Id": cid, "Image": ids[role],
+                    "NetworkSettings": {"Networks": {nets[r]["name"]: {"NetworkID": nets[r]["id"]} for r in roles}}}
+        self.state = {
+            "images": {**{f"{k}:fixture": DIGEST for k in ("runner", "previous")},
+                       **{f"pw-{r}:fixture": i for r, i in ids.items()}},
+            "networks": {n["name"]: {"Name": n["name"], "Id": n["id"], "Driver": "bridge", "Scope": "local",
+                                     "Internal": r == "backend"} for r, n in nets.items()},
+            "volumes": {"pw-pgdata-v1": {"Name": "pw-pgdata-v1", "Driver": "local", "Scope": "local",
+                                         "CreatedAt": "2026-12-12T16:58:35+01:00", "Options": None}},
+            "volume_users": {"pw-pgdata-v1": ["p" * 64]},
+            "containers": {"p" * 64: container("p" * 64, "postgres", ["backend"]),
+                           "k" * 64: container("k" * 64, "cache", ["backend"]),
+                           "j" * 64: container("j" * 64, "django", ["backend", "egress"]),
+                           "w" * 64: container("w" * 64, "web", ["backend", "preview"])},
+        }
+        self.container = container
+        self.nets = nets
+        self.write_state()
+        self.docker.write_text(f"#!{sys.executable}\n" + r'''
+import json, sys
+state = json.load(open(%r))
+a = sys.argv[1:]
+def out(x): print(json.dumps(x)); sys.exit(0)
+if a[:2] == ["image", "inspect"]:
+    ref = a[-1]
+    if ref in state["images"]: print(state["images"][ref]); sys.exit(0)
+    sys.exit(1)
+if a[:2] == ["network", "inspect"]:
+    n = state["networks"].get(a[2])
+    if n is None: sys.exit(1)
+    n = dict(n, Containers={c["Id"]: {} for c in state["containers"].values()
+                            if any(v["NetworkID"] == n["Id"] for v in c["NetworkSettings"]["Networks"].values())})
+    out([n])
+if a[:2] == ["volume", "inspect"]:
+    v = state["volumes"].get(a[2])
+    if v is None: sys.exit(1)
+    out([v])
+if a[:2] == ["container", "inspect"]:
+    c = state["containers"].get(a[2])
+    if c is None: sys.exit(1)
+    out([c])
+if a[:1] == ["ps"]:
+    vol = a[a.index("--filter") + 1].split("=", 1)[1]
+    print("\n".join(state["volume_users"].get(vol, []))); sys.exit(0)
+sys.exit(2)
+''' % str(self.d / "state.json"))
+        self.docker.chmod(0o700)
+
+    def write_state(self):
+        (self.d / "state.json").write_text(json.dumps(self.state))
+
+    def web_phase(self, action, host="crm.example.test"):
+        self.review["scope"].update(action=action, host=host)
+        argv = ["/usr/bin/python3", "-I", "-B", "./deploy.py", action, "--plan", "./plan.json", "--host", host]
+        phase = ["production_web", shlex.join(argv)]
+        self.phase = "=".join(phase)
+        self.review["phase_sha256"] = hashlib.sha256(json.dumps([phase], separators=(",", ":")).encode()).hexdigest()
+        self.sign()
+        return argv
+
+    def bind_publish_plan(self, **changes):
+        plan = {**self.base_plan, "recovery_file": str(self.recovery), "recovery_sha256": sha(self.recovery), **changes}
+        (self.root / "plan.json").write_text(json.dumps(plan))
+        self.git("add", "plan.json")
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "bind recovery")
+        commit = self.git("rev-parse", "HEAD").strip()
+        self.review["commit"] = commit
+        self.review["runner_files"]["plan.json"] = sha(self.root / "plan.json")
+        self.enrollment["publish"] = {"commit": commit, "plan_sha256": sha(self.root / "plan.json")}
+        self.cfg.write_text(json.dumps(self.config))
+
+    def enroll(self, **changes):
+        self.config["release_freshness"]["production_webs"]["hv"] = {**self.enrollment, **changes}
+        self.cfg.write_text(json.dumps(self.config))
+
+    def test_production_web_private_actions_exact_argv_and_single_use(self):
+        self.prepare_production_web()
+        for action in ("provision-private", "unpublish-web"):
+            with self.subTest(action=action):
+                argv = self.web_phase(action)
+                rec = self.run_window(name=action)
+                self.assertEqual(rec["freshness"]["promotion"], "REVIEWED", rec["result"])
+                self.assertEqual(self.output.read_text().splitlines(), argv[4:])
+                self.output.unlink()
+                self.assertFalse(self.run_window(name=action + "-used", expected=78)["phases"])
+
+    def test_production_web_refuses_unknown_action_and_wrong_host(self):
+        self.prepare_production_web()
+        for action, host in (("stop-private", "crm.example.test"), ("provision-private", "other.example.test"),
+                             ("publish-web", "*.example.test")):
+            with self.subTest(action=action, host=host):
+                self.web_phase(action, host)
+                self.assertFalse(self.run_window(name=action + host, expected=78)["phases"])
+        self.assertFalse(self.output.exists())
+
+    def test_production_web_refuses_wrong_commit_runner_or_plan_sha(self):
+        self.prepare_production_web()
+        self.web_phase("provision-private")
+        for field, value in (("commit", "f" * 40), ("runner_sha256", "0" * 64), ("plan_sha256", "0" * 64),
+                             ("source", "/elsewhere"), ("runner", "other.py")):
+            with self.subTest(field=field):
+                self.enroll(**{field: value})
+                rec = self.run_window(name="wrong-" + field, expected=78)
+                self.assertFalse(rec["phases"])
+                self.assertIn("FRESHNESS_HOLD", rec["result"])
+        self.enroll()
+        self.config["release_freshness"].pop("production_webs")
+        self.cfg.write_text(json.dumps(self.config))
+        self.assertIn("not enrolled", self.run_window(name="not-enrolled", expected=78)["result"])
+        self.assertFalse(self.output.exists())
+
+    def test_production_web_refuses_foreign_volume_consumer_and_resource_drift(self):
+        self.prepare_production_web()
+        self.web_phase("provision-private")
+        self.state["containers"]["x" * 64] = {"Id": "x" * 64, "Image": DIGEST,
+                                              "NetworkSettings": {"Networks": {"other": {"NetworkID": "9" * 64}}}}
+        self.state["volume_users"]["pw-pgdata-v1"].append("x" * 64)
+        self.write_state()
+        self.assertIn("foreign consumer", self.run_window(name="foreign", expected=78)["result"])
+        self.prepare_production_web()
+        self.web_phase("provision-private")
+        self.state["volumes"]["pw-pgdata-v1"]["CreatedAt"] = "2026-12-13T00:00:00Z"
+        self.write_state()
+        self.assertIn("volume differs", self.run_window(name="volume", expected=78)["result"])
+        self.prepare_production_web()
+        self.web_phase("provision-private")
+        self.state["networks"]["pw-egress-v1"]["Id"] = "9" * 64
+        self.write_state()
+        self.assertIn("egress network differs", self.run_window(name="network", expected=78)["result"])
+        self.assertFalse(self.output.exists())
+
+    def test_production_web_refuses_missing_or_wrong_mode_secret(self):
+        for case in ("missing", "mode", "empty", "folder"):
+            with self.subTest(case=case):
+                self.prepare_production_web()
+                self.web_phase("provision-private")
+                p = self.secrets / "smtp"
+                if case == "missing":
+                    p.unlink()
+                elif case == "mode":
+                    p.chmod(0o644)
+                elif case == "empty":
+                    p.write_text("")
+                else:
+                    self.secrets.chmod(0o755)
+                rec = self.run_window(name="secret-" + case, expected=78)
+                self.assertFalse(rec["phases"])
+                self.assertIn("secret", rec["result"])
+                self.assertFalse(self.output.exists())
+
+    def test_production_web_publish_needs_matching_recovery_record(self):
+        self.prepare_production_web()
+        self.web_phase("publish-web")
+        self.assertIn("no recovery-bound plan", self.run_window(name="unbound", expected=78)["result"])
+        self.bind_publish_plan()
+        self.web_phase("publish-web")
+        self.recovery.write_text(json.dumps({"result": "FAIL"}))
+        self.assertIn("SHA-256 changed", self.run_window(name="changed-record", expected=78)["result"])
+        for record in ({"result": "FAIL"}, {"result": "PASS", "project": "pw", "images": {},
+                                             "volume_created_at": "2026-12-12T16:58:35+01:00"}):
+            with self.subTest(record=record):
+                self.prepare_production_web()
+                self.recovery.write_text(json.dumps(record))
+                self.bind_publish_plan()
+                self.web_phase("publish-web")
+                self.assertIn("recovery record does not pass", self.run_window(name="bad-record", expected=78)["result"])
+        self.prepare_production_web()
+        self.web_phase("provision-private")
+        self.bind_publish_plan()
+        self.enroll(plan_sha256=self.enrollment["publish"]["plan_sha256"], commit=self.enrollment["publish"]["commit"])
+        self.web_phase("provision-private")
+        self.assertIn("for publish-web only", self.run_window(name="recovery-on-provision", expected=78)["result"])
+        self.assertFalse(self.output.exists())
+
+    def test_production_web_publish_ok_and_backend_must_not_change(self):
+        self.prepare_production_web()
+        self.bind_publish_plan()
+        argv = self.web_phase("publish-web")
+        rec = self.run_window(name="publish")
+        self.assertEqual(rec["freshness"]["promotion"], "REVIEWED", rec["result"])
+        self.assertTrue(rec["phases"][0]["backend_unchanged"])
+        self.assertEqual(self.output.read_text().splitlines(), argv[4:])
+        self.output.unlink()
+        # The controller replaces the Django container during the publish: held, not reviewed.
+        self.prepare_production_web()
+        self.bind_publish_plan()
+        self.web_phase("publish-web")
+        django = self.container("n" * 64, "django", ["backend", "egress"])
+        (self.d / "effect.json").write_text(json.dumps({"containers": {"j" * 64: {**django, "Id": "n" * 64}}}))
+        rec = self.run_window(name="backend-changed", expected=78)
+        self.assertEqual(rec["result"], "PRODUCTION_WEB_BACKEND_CHANGED in production_web")
+        self.assertFalse(rec["phases"][0]["backend_unchanged"])
+        self.assertEqual(rec["freshness"]["promotion"], "HOLD")
+
+    def test_production_web_failed_publish_requires_private_restore(self):
+        self.prepare_production_web()
+        self.bind_publish_plan()
+        self.web_phase("publish-web")
+        # Failed publish that restored the private Web itself: the controller's failure, reported as such.
+        (self.d / "effect.json").write_text(json.dumps({"rc": 1}))
+        rec = self.run_window(name="failed-restored", expected=1)
+        self.assertTrue(rec["phases"][0]["web_private_restored"])
+        self.assertEqual(rec["result"], "FAILED phase production_web rc=1")
+        # Failed publish that left the Web on a public network: a hold the operator must see.
+        self.prepare_production_web()
+        self.bind_publish_plan()
+        self.web_phase("publish-web")
+        web = self.container("w" * 64, "web", ["backend"])
+        web["NetworkSettings"]["Networks"]["edge"] = {"NetworkID": "e" * 64}
+        (self.d / "effect.json").write_text(json.dumps({"rc": 1, "containers": {"w" * 64: web}}))
+        rec = self.run_window(name="failed-public", expected=78)
+        self.assertFalse(rec["phases"][0]["web_private_restored"])
+        self.assertEqual(rec["result"], "PRODUCTION_WEB_NOT_RESTORED in production_web rc=1")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

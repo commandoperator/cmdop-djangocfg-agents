@@ -695,8 +695,190 @@ def public_web_rc_command(review):
             "--host", host]
 
 
+PRODUCTION_WEB_ENROLLMENT = {"source", "commit", "runner", "runner_sha256", "plan", "plan_sha256", "publish",
+                             "host", "port", "images", "networks", "volume", "volume_created_at", "secret_dir"}
+PRODUCTION_WEB_IMAGES = {"web", "django", "postgres", "cache"}
+PRODUCTION_WEB_NETWORKS = {"backend", "egress", "preview"}
+
+
+def _public_host(host, what):
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    freshness_require(isinstance(host, str) and len(host) <= 253
+                      and re.fullmatch(rf"(?:{label}\.)+[a-z][a-z0-9-]*[a-z0-9]", host)
+                      and len(host.rsplit(".", 1)[1]) <= 63, f"invalid {what} hostname")
+    return host
+
+
+def production_web_trust(review):
+    """The enrolled production Web of this project, shape-checked. publish is null until the host operator
+    binds the recovery-checked publish plan: {"commit": <full sha>, "plan_sha256": <sha256>}."""
+    trust = CFG["release_freshness"].get("production_webs", {}).get(review["project"])
+    freshness_require(isinstance(trust, dict) and set(trust) == PRODUCTION_WEB_ENROLLMENT,
+                      "production Web is not enrolled")
+    freshness_require(type(trust["port"]) is int and 1024 <= trust["port"] <= 65535
+                      and isinstance(trust["images"], dict) and set(trust["images"]) == PRODUCTION_WEB_IMAGES
+                      and all(isinstance(v, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", v)
+                              for v in trust["images"].values())
+                      and isinstance(trust["networks"], dict) and set(trust["networks"]) == PRODUCTION_WEB_NETWORKS
+                      and all(isinstance(n, dict) and set(n) == {"name", "id"}
+                              and isinstance(n["name"], str) and re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,127}", n["name"])
+                              and isinstance(n["id"], str) and _SHA256.fullmatch(n["id"])
+                              for n in trust["networks"].values())
+                      and len({n["id"] for n in trust["networks"].values()}) == 3
+                      and isinstance(trust["volume"], str) and re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,127}", trust["volume"])
+                      and isinstance(trust["volume_created_at"], str) and trust["volume_created_at"]
+                      and isinstance(trust["secret_dir"], str) and pathlib.PurePosixPath(trust["secret_dir"]).is_absolute()
+                      and ".." not in pathlib.PurePosixPath(trust["secret_dir"]).parts
+                      and isinstance(trust["commit"], str) and re.fullmatch(r"[a-f0-9]{40}", trust["commit"])
+                      and _SHA256.fullmatch(str(trust["runner_sha256"])) and _SHA256.fullmatch(str(trust["plan_sha256"])),
+                      "invalid production Web enrollment")
+    publish = trust["publish"]
+    freshness_require(publish is None or (isinstance(publish, dict) and set(publish) == {"commit", "plan_sha256"}
+                                          and isinstance(publish["commit"], str)
+                                          and re.fullmatch(r"[a-f0-9]{40}", publish["commit"])
+                                          and _SHA256.fullmatch(str(publish["plan_sha256"]))),
+                      "invalid production Web publish binding")
+    _public_host(trust["host"], "production Web")
+    return trust
+
+
+def production_web_command(review):
+    scope = review["scope"]
+    freshness_require(isinstance(scope, dict) and set(scope) == {"kind", "action", "runner", "plan", "host"}
+                      and scope["kind"] == "production_web"
+                      and scope["action"] in ("provision-private", "publish-web", "unpublish-web")
+                      and review["write_images"] == [] and review["rollback"] == [],
+                      "invalid production Web scope")
+    host = _public_host(scope["host"], "production Web")
+    runner = reviewed_relative(scope["runner"])
+    plan = reviewed_relative(scope["plan"])
+    files = review["runner_files"]
+    freshness_require(runner != plan and all(
+        p != "." and str(pathlib.PurePosixPath(p)) == p and p in files for p in (runner, plan)),
+        "invalid production Web controller paths")
+    trust = production_web_trust(review)
+    if scope["action"] == "publish-web":
+        # The recovery record is bound into a new plan, so a publish runs on the operator's publish binding.
+        freshness_require(trust["publish"] is not None, "production Web publish has no recovery-bound plan")
+        commit, plan_sha = trust["publish"]["commit"], trust["publish"]["plan_sha256"]
+    else:
+        commit, plan_sha = trust["commit"], trust["plan_sha256"]
+    freshness_require(trust["source"] == review["source"] and commit == review["commit"]
+                      and trust["runner"] == runner and trust["runner_sha256"] == files[runner]
+                      and trust["plan"] == plan and plan_sha == files[plan] and trust["host"] == host,
+                      "production Web source, controller, plan or host differs from enrollment")
+    images = review["images"]
+    freshness_require(isinstance(images, dict) and isinstance(images.get("current"), dict)
+                      and set(trust["images"].values()) <= set(images["current"].values()),
+                      "production Web images are not all in the signed current images")
+    return ["/usr/bin/python3", "-I", "-B", "./" + runner, scope["action"], "--plan", "./" + plan,
+            "--host", host]
+
+
+def _docker_json(*args):
+    rows = strict_json(freshness_command(["docker", *args]))
+    freshness_require(isinstance(rows, list), "unexpected Docker inventory")
+    return rows
+
+
+def production_web_backend(trust):
+    """{container id: image} of every container on the enrolled backend network, the Web excluded."""
+    name = trust["networks"]["backend"]["name"]
+    rows = _docker_json("network", "inspect", name)
+    freshness_require(len(rows) == 1 and rows[0]["Id"] == trust["networks"]["backend"]["id"],
+                      "production Web backend network differs")
+    found = {}
+    for cid in sorted((rows[0].get("Containers") or {})):
+        c = _docker_json("container", "inspect", cid)
+        freshness_require(len(c) == 1, "incomplete production Web container inventory")
+        if c[0]["Image"] != trust["images"]["web"]:
+            found[c[0]["Id"]] = c[0]["Image"]
+    return found
+
+
+def production_web_web_private(trust):
+    """True when every running Web container of the enrolled image sits only on the backend and preview networks."""
+    allowed = {trust["networks"][r]["id"] for r in ("backend", "preview")}
+    rows = _docker_json("network", "inspect", trust["networks"]["backend"]["name"])
+    freshness_require(len(rows) == 1, "production Web backend network missing")
+    seen = False
+    for cid in sorted((rows[0].get("Containers") or {})):
+        c = _docker_json("container", "inspect", cid)[0]
+        if c["Image"] != trust["images"]["web"]:
+            continue
+        seen = True
+        nets = {n.get("NetworkID") for n in (c["NetworkSettings"].get("Networks") or {}).values()}
+        if not nets <= allowed:
+            return False
+    return seen
+
+
+def verify_production_web(review):
+    """Host-side admission of an enrolled production Web: resources, plan content, secrets, recovery record."""
+    trust = production_web_trust(review)
+    scope = review["scope"]
+    for role, net in trust["networks"].items():
+        rows = _docker_json("network", "inspect", net["name"])
+        freshness_require(len(rows) == 1 and rows[0]["Name"] == net["name"] and rows[0]["Id"] == net["id"]
+                          and rows[0]["Driver"] == "bridge" and rows[0]["Scope"] == "local"
+                          and rows[0]["Internal"] is (role == "backend"),
+                          f"production Web {role} network differs")
+    vols = _docker_json("volume", "inspect", trust["volume"])
+    freshness_require(len(vols) == 1 and vols[0]["Name"] == trust["volume"]
+                      and vols[0]["CreatedAt"] == trust["volume_created_at"]
+                      and vols[0]["Driver"] == "local" and vols[0]["Options"] in (None, {}),
+                      "production Web database volume differs")
+    users = freshness_command(["docker", "ps", "-aq", "--no-trunc", "--filter",
+                               "volume=" + trust["volume"]]).decode().split()
+    for cid in users:
+        c = _docker_json("container", "inspect", cid)
+        nets = {n.get("NetworkID") for n in (c[0]["NetworkSettings"].get("Networks") or {}).values()} if len(c) == 1 else set()
+        freshness_require(trust["networks"]["backend"]["id"] in nets,
+                          "foreign consumer of the production Web volume")
+    root = pathlib.Path(review["source"])
+    plan = strict_json(bounded_bytes(root / scope["plan"], 256 * 1024))
+    freshness_require(isinstance(plan, dict) and plan.get("images") == trust["images"]
+                      and plan.get("networks") == {r: n["id"] for r, n in trust["networks"].items()}
+                      and plan.get("volume_created_at") == trust["volume_created_at"]
+                      and plan.get("secret_dir") == trust["secret_dir"],
+                      "production Web plan differs from enrollment")
+    names = plan.get("secret_files")
+    freshness_require(isinstance(names, list) and names and len(names) == len(set(names))
+                      and all(isinstance(n, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", n) for n in names),
+                      "production Web plan lists no valid secret file names")
+    uid = os.geteuid()
+    folder = os.lstat(trust["secret_dir"])
+    freshness_require(stat.S_ISDIR(folder.st_mode) and stat.S_IMODE(folder.st_mode) == 0o700
+                      and folder.st_uid == uid, "production Web secret folder is not a 0700 folder of the runner")
+    for name in names:
+        # Metadata only: a secret value is never opened, read or logged.
+        try:
+            f = os.lstat(os.path.join(trust["secret_dir"], name))
+        except FileNotFoundError:
+            freshness_require(False, f"production Web secret file missing: {name}")
+        freshness_require(stat.S_ISREG(f.st_mode) and stat.S_IMODE(f.st_mode) == 0o600
+                          and f.st_uid == uid and f.st_size > 0,
+                          f"production Web secret file is not a non-empty 0600 file of the runner: {name}")
+    if scope["action"] == "publish-web":
+        recovery = plan.get("recovery_file")
+        freshness_require(isinstance(recovery, str) and pathlib.PurePosixPath(recovery).is_absolute()
+                          and isinstance(plan.get("recovery_sha256"), str)
+                          and _SHA256.fullmatch(plan["recovery_sha256"]),
+                          "production Web publish plan carries no recovery record")
+        raw = exact_hash(recovery, plan["recovery_sha256"], 1024 * 1024)
+        record = strict_json(raw)
+        freshness_require(isinstance(record, dict) and record.get("result") == "PASS"
+                          and isinstance(record.get("project"), str) and record["project"]
+                          and record.get("volume_created_at") == trust["volume_created_at"]
+                          and record.get("images") == trust["images"],
+                          "production Web recovery record does not pass for this target")
+    else:
+        freshness_require("recovery_file" not in plan and "recovery_sha256" not in plan,
+                          "a recovery-bound plan is for publish-web only")
+
+
 RUNTIME_COMMANDS = {2: rehearsal_command, 3: retained_command, 4: retained_command,
-                    5: private_web_rc_command, 6: public_web_rc_command}
+                    5: private_web_rc_command, 6: public_web_rc_command, 7: production_web_command}
 
 
 def verify_retained_resources(scope):
@@ -808,6 +990,8 @@ def verify_review_inputs(review):
         exact_hash(root / relative, digest)
     if review["schema"] in (3, 4):
         verify_retained_resources(review["scope"])
+    if review["schema"] == 7:
+        verify_production_web(review)
     images = review["images"]
     freshness_require(isinstance(images, dict) and set(images) == {"runner", "current", "previous"},
                       "runner/current/previous image identities required")
@@ -1096,6 +1280,19 @@ def cmd_run(a):
                 rec["result"] = "ABORTED_FLOOR before phase " + name
                 rc = EXIT_FLOOR
                 break
+            web_publish = (freshness_requested and review["schema"] == 7
+                           and review["scope"]["action"] == "publish-web")
+            if web_publish:
+                # The backend must be the same containers after the Web switch; read it before the writer.
+                try:
+                    web_trust = production_web_trust(review)
+                    backend_before = production_web_backend(web_trust)
+                    freshness_require(backend_before, "production Web backend is not running")
+                except (ValueError, OSError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
+                    rec["freshness"]["promotion"] = "HOLD"
+                    rec["result"] = "FRESHNESS_HOLD before writer: " + str(exc)[:240]
+                    rc = EXIT_FRESHNESS_HOLD
+                    break
             ph = {"name": name, "cmd": cmd, "start": utc(), "var_start": avail(DOCKER_FS)}
             with os.fdopen(os.open(os.path.join(out, f"{name}.log"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as log:
                 current["proc"] = subprocess.Popen(
@@ -1109,6 +1306,20 @@ def cmd_run(a):
                 prc = current["proc"].wait()
             ph.update(end=utc(), var_end=avail(DOCKER_FS), rc=prc)
             rec["phases"].append(ph)
+            if web_publish:
+                try:
+                    ph["backend_unchanged"] = production_web_backend(web_trust) == backend_before
+                    if prc != 0:
+                        ph["web_private_restored"] = production_web_web_private(web_trust)
+                except (ValueError, OSError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
+                    ph["backend_unchanged"] = False
+                    ph["readback_error"] = str(exc)[:240]
+                if not ph["backend_unchanged"] or ph.get("web_private_restored") is False:
+                    rec["freshness"]["promotion"] = "HOLD"
+                    rec["result"] = ("PRODUCTION_WEB_BACKEND_CHANGED in " + name if not ph["backend_unchanged"]
+                                     else "PRODUCTION_WEB_NOT_RESTORED in " + name + f" rc={prc}")
+                    rc = EXIT_FRESHNESS_HOLD
+                    break
             if interrupted["signal"] is not None:
                 rec["result"] = f"ABORTED_SIGNAL {interrupted['signal']} in {name}"
                 rc = 128 + interrupted["signal"]

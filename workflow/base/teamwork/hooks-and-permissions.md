@@ -33,10 +33,16 @@ Every hook we ship or a project writes:
 
 ## The practice git hooks
 
-`githooks/` holds `pre-commit` and `pre-push`, run with `sh` (no node on a build host). `make practice-githooks`
+`githooks/` holds `pre-commit` and `pre-push`, run with `sh` (no node on a build host). `githooks/install.sh`
 writes a one-line wrapper per hook into the clone's hooks folder (git runs only executable hooks; the practice ships
-without the bit), so the logic moves with the practice tag; `PRACTICE_GITHOOKS=1` in the project's Makefile makes
-`practice-update` install them. A hook already there that is not ours is left alone.
+without the bit), so the logic moves with the practice tag. Every `practice-update` runs it, idempotently, through
+`practice.mjs sync` and `Makefile.practice`, so a project gets the hooks with or without the Makefile include;
+`PRACTICE_GITHOOKS=0` opts a clone out. `practice-status` shows the state; `practice-check` fails on broken hooks
+and, outside CI, on missing ones. `install.sh --check` exits 0 installed, 1 broken, 3 missing.
+
+Broken, never "installed": a hooks folder that cannot be written, a `core.hooksPath` outside the repository (a
+path copied from another machine: `git config --unset core.hooksPath`), a wrapper that is not executable or points
+at another `@agents`, or a hook that is not ours and does not call ours (call ours from it with `sh`).
 
 - `pre-commit` refuses edits of the copied shared rules unless the commit is a practice update (it stages
   `@workflow/practice.lock`); with a line `leak-scan` in `@workflow/custom/githooks.conf`, it refuses an added line
