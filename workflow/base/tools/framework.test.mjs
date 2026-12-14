@@ -624,3 +624,23 @@ test('a flow-sequence workspace list works, and no workspace file keeps the apps
   const after=[...new Set(f.pins().declarations.map(d=>d.path.slice(f.fe.length+1)))].sort();
   assert.deepEqual(after,['apps/site/package.json','package.json']);
 });
+
+test('no reachable Docker daemon: runtime steps are none for this run, said aloud; an explicit value wins',t=>{
+  const f=fixture(t);
+  const base=fileURLToPath(new URL('..',import.meta.url));
+  mkdirSync(join(f.root,'@workflow'));
+  symlinkSync(base,join(f.root,'@workflow/base'),'dir');
+  writeFileSync(join(f.root,'Makefile'),'PY_DIR=django\nFE_DIR=frontend\ninclude @workflow/base/custom-template/Makefile.practice\n');
+  const bin=join(f.root,'bin');mkdirSync(bin);
+  const docker=code=>writeFileSync(join(bin,'docker'),`#!/bin/sh\nexit ${code}\n`,{mode:0o755});
+  const env={...process.env,PATH:bin+':'+process.env.PATH};
+  const dry=(...a)=>execFileSync('make',['-n',...a],{cwd:f.root,encoding:'utf8',env});
+  docker(1);
+  assert.match(dry('update-runtime-check'),/--config "none"/);
+  assert.match(execFileSync('make',['-n','-p','update-runtime-check'],{cwd:f.root,encoding:'utf8',env}),/FRAMEWORK_RUNTIME_AUTO := 1/);
+  assert.match(dry('update-runtime-check','FRAMEWORK_RUNTIME=ops/runtime.json'),/--config "ops\/runtime.json"/);
+  docker(0);
+  assert.match(dry('update-runtime-check'),/--config "@workflow\/custom\/framework-runtime.json"/);
+  // A pnpm that would ask before purging node_modules never waits on a missing TTY.
+  assert.match(dry('update-locks'),/--lockfile-only --ignore-scripts --no-frozen-lockfile --config\.confirmModulesPurge=false/);
+});

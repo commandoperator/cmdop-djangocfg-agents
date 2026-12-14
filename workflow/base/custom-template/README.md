@@ -43,7 +43,8 @@ file too.
    credential files ([hooks](../teamwork/hooks-and-permissions.md)).
    The hook is opt-in: `practice-update` never writes `.claude/`;
    `practice-check` prints a note when no hook calls `session-start.sh`.
-3. Link `@workflow/INDEX.md` from the root `CLAUDE.md` or `AGENTS.md`.
+3. Link `@workflow/INDEX.md` from the root `CLAUDE.md` or `AGENTS.md`, and ignore `/.cache/` in `.gitignore`
+   (update receipts and solver caches live there; `practice-check` fails until it is ignored).
 4. Nothing to do for the practice git hooks: every `practice-update` installs them in the clone, and
    `practice-status`/`practice-check` report them ([hooks](../teamwork/hooks-and-permissions.md#the-practice-git-hooks)).
    A fresh clone gets them with its first `make practice-update` (or `sh @workflow/base/githooks/install.sh`).

@@ -54,7 +54,9 @@ def observation_inputs(root, config, py_dir, fe_dir):
         paths.extend(frontend_manifests(frontend))
         if (frontend / "pnpm-lock.yaml").is_file():
             paths.append(frontend / "pnpm-lock.yaml")
-    return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+    # The runtime config may live outside the project root (a shared config beside the checkout): key it by its
+    # relative path from the root (`../x`), never fail on it.
+    return {os.path.relpath(p, root):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 
 def expected_pins(root, py_dir, fe_dir, *, check_lock=True):
@@ -1209,11 +1211,13 @@ def main():
                            mapping, config, read, allow_selected=allow_selected),
                        project_root=root)
     except (ValueError, OSError, subprocess.SubprocessError, KeyError, TypeError) as exc:
-        if args.action=="check":
-            print(json.dumps({"status":"UNKNOWN","stage_acceptance":False,"mutation":False,"services":[]}))
-            raise SystemExit(2)
         # Do not dump expanded Compose config or arbitrary command arguments.
         msg = str(exc) if isinstance(exc, ValueError) and not isinstance(exc, json.JSONDecodeError) else type(exc).__name__
+        if args.action=="check":
+            # UNKNOWN always says why (stdout stays the one JSON document).
+            print(json.dumps({"status":"UNKNOWN","reason":msg,"stage_acceptance":False,"mutation":False,"services":[]}))
+            print("framework: runtime check UNKNOWN: " + msg, file=sys.stderr)
+            raise SystemExit(2)
         print("framework: runtime update failed: " + msg, file=sys.stderr)
         raise SystemExit(1)
 

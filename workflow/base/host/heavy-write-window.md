@@ -51,6 +51,10 @@ window.
   **GRANTED** line from the operator permits a heavy run. FAILED, DONE,
   ROLLED BACK, BLOCKED and similar history must never be accepted as grants.
   The explicit `--next` name is only a hint and never overrides queue order.
+- **One run, one grant.** With several open `GRANTED` lines for one project (a
+  stage, then its release), each run names its row: `host-window run --grant
+  <number>`. An unnamed run is refused (rc 76, the open row numbers listed), so
+  a second run of one stage can never consume the next stage's grant.
 - **Close the exact queue line on release.** An admitted heavy run writes its
   private receipt and SHA-256 first, then changes **only its own original**
   `QUEUED`/`GRANTED` line to `DONE` or `FAILED`

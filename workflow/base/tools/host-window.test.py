@@ -409,6 +409,32 @@ class HostWindowTests(unittest.TestCase):
         self.assertEqual(self.run_tool("run", "--project", "hv", "--heavy",
                                        "--out", str(self.d / "o3"), "--phase", "x=true").returncode, 76)
 
+    def test_two_open_grants_one_run_consumes_only_the_named_row(self):
+        """14.12: a second run of stage A consumed stage B's grant. One run, one named row."""
+        now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        queue = self.d / "QUEUE.md"
+        queue.write_text(f"# q\n161. hv: GRANTED {now} (A) stage\n162. hv: GRANTED {now} (B) release\n")
+        ambiguous = self.run_tool("run", "--project", "hv", "--heavy", "--out", str(self.d / "amb"),
+                                  "--planned-bytes", "1000", "--phase", "x=true")
+        self.assertEqual(ambiguous.returncode, 76)
+        self.assertIn("several open grants (161, 162)", ambiguous.stderr)
+        self.assertIn("161. hv: GRANTED", queue.read_text())
+        self.assertIn("162. hv: GRANTED", queue.read_text())
+        r = self.run_tool("run", "--project", "hv", "--heavy", "--grant", "161", "--out", str(self.d / "a"),
+                          "--planned-bytes", "1000", "--phase", "x=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        report = queue.read_text()
+        self.assertIn("161. hv: DONE", report)
+        self.assertIn(f"162. hv: GRANTED {now} (B) release", report)
+        self.assertEqual(self.run_tool("run", "--project", "hv", "--heavy", "--grant", "161",
+                                       "--out", str(self.d / "again"), "--planned-bytes", "1000",
+                                       "--phase", "x=true").returncode, 76)
+        # The one remaining grant: unnamed works again.
+        r = self.run_tool("run", "--project", "hv", "--heavy", "--out", str(self.d / "b"),
+                          "--planned-bytes", "1000", "--phase", "x=true")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("162. hv: DONE", queue.read_text())
+
     def test_stale_or_undated_grant_refused_before_any_phase(self):
         now = dt.datetime.now(dt.timezone.utc)
         old = (now - dt.timedelta(hours=13)).strftime("%Y-%m-%dT%H:%MZ")

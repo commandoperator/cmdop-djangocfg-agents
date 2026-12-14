@@ -876,6 +876,12 @@ if (cmd === 'manifest') {
   if (hooks.state === 'broken' || (hooks.state === 'missing' && !process.env.CI)) {
     problems.push(`git hooks ${hooks.state}: run make practice-update (or sh @workflow/base/githooks/install.sh)`);
   }
+  // The update tools keep solver caches and receipts under .cache (framework-finish, Makefile.practice): it must be
+  // ignored, or a receipt or a cached package lands in a commit. Only where git runs; a dev image has none.
+  if (spawnSync('git', ['-C', project, 'rev-parse', '--git-dir'], { stdio: 'ignore' }).status === 0 &&
+      spawnSync('git', ['-C', project, 'check-ignore', '-q', '--no-index', '.cache/framework-update/receipt.json'], { stdio: 'ignore' }).status !== 0) {
+    problems.push('.cache is not ignored: add /.cache/ to the project .gitignore (update receipts and solver caches live there)');
+  }
   relinkNote(project);
   if (problems.length) fail(`${problems.length} problem(s)\n  ${problems.join('\n  ')}`);
   console.log(`practice ${manifest.version} (${Object.keys(kinds).join(', ')}): ${want.size} files match`);

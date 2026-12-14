@@ -1068,4 +1068,29 @@ version = "1.1.6"
             self.assertNotEqual(before,f.observation_inputs(root,config,"django","frontend"))
 
 
-if __name__=='__main__':unittest.main()
+
+
+class OutsideRootTests(unittest.TestCase):
+    def test_runtime_config_outside_the_project_root_is_hashed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"project"; (root/"django").mkdir(parents=True)
+            (root/"django"/"uv.lock").write_text("lock\n")
+            config=Path(tmp)/"shared"/"framework-runtime.json"; config.parent.mkdir()
+            config.write_text("{}\n")
+            inputs=f.observation_inputs(root,config,"django","")
+            self.assertIn(os.path.join("..","shared","framework-runtime.json"),inputs)
+            self.assertIn(os.path.join("django","uv.lock"),inputs)
+
+    def test_unknown_check_states_its_reason(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r=subprocess.run(["python3",str(Path(__file__).with_name('framework-images.py')),"check",
+                              "--config","missing.json","--project",tmp],capture_output=True,text=True)
+            self.assertEqual(r.returncode,2)
+            doc=json.loads(r.stdout)
+            self.assertEqual(doc["status"],"UNKNOWN")
+            self.assertIn("missing.json",doc["reason"])
+            self.assertIn("runtime check UNKNOWN",r.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main()

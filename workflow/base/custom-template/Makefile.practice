@@ -34,7 +34,9 @@
 # PNPM         like UV: pnpm inside PNPM_IMAGE (default DEV_IMAGE), else host pnpm, or a project command
 # UV_IMAGE / PNPM_IMAGE  the image each solver runs in (default DEV_IMAGE); empty: host tool
 # FRAMEWORK_RUNTIME path to the explicit development Compose mapping (see upstream/framework-updates.md).
-#                   none is an explicit opt-out only for a project with no Docker runtime.
+#                   none is an explicit opt-out only for a project with no Docker runtime. Left unset on a machine
+#                   with no reachable Docker daemon (a laptop whose dev runtime lives on the build host) it is none
+#                   for this run, said aloud: locks update here, the runtime steps run where the runtime is.
 # FRAMEWORK_FINISH path to the project's codegen and gates run at the end of `make update` (offline codegen,
 #                   then gates, then the runtime check must MATCH; one receipt). Missing file: runtime check only.
 # UPDATE_PYTHON host Python >=3.11 for Compose coordination; Docker must be owned by this project.
@@ -57,7 +59,15 @@ UV            ?= $(if $(strip $(UV_IMAGE)),$(SOLVER_RUN) --entrypoint uv "$(UV_I
 DJANGOCFG_PY ?= latest
 DJANGOCFG_NPM ?= latest
 PNPM          ?= $(if $(strip $(PNPM_IMAGE)),$(SOLVER_RUN) --entrypoint pnpm "$(PNPM_IMAGE)",pnpm)
-FRAMEWORK_RUNTIME ?= @workflow/custom/framework-runtime.json
+ifeq ($(origin FRAMEWORK_RUNTIME),undefined)
+  ifneq ($(filter update update-runtime-preflight update-images update-finish update-runtime-check,$(MAKECMDGOALS)),)
+    _DOCKER_REACHABLE := $(shell docker info >/dev/null 2>&1 && echo 1)
+  else
+    _DOCKER_REACHABLE := 1
+  endif
+  FRAMEWORK_RUNTIME := $(if $(_DOCKER_REACHABLE),@workflow/custom/framework-runtime.json,none)
+  FRAMEWORK_RUNTIME_AUTO := $(if $(_DOCKER_REACHABLE),,1)
+endif
 FRAMEWORK_FINISH ?= @workflow/custom/framework-finish.json
 UPDATE_PYTHON ?= python3
 PRACTICE_STRICT ?=
@@ -250,6 +260,7 @@ practice-update-linked:  # internal: one host Git transaction around the Node pr
 practice-sync: practice-update
 
 update: practice-update  ## take practice, published framework locks, rebuild and verify the owned dev runtime
+	@$(if $(FRAMEWORK_RUNTIME_AUTO),echo "framework: no Docker daemon reachable here: runtime steps SKIPPED (FRAMEWORK_RUNTIME=none for this run); locks only. Run make update where the dev runtime lives (or set FRAMEWORK_RUNTIME)")
 	@# Re-read the included template after practice-update; old make recipes are not a release boundary.
 	@# Pin the caller's ONE owned frontend input. A consumer's target-scoped FE_DIR
 	@# overrides must not make the finalizer inspect a different physical tree
@@ -274,7 +285,7 @@ update-locks:  ## align only the declared framework packages with a verified reg
 		$(FRAMEWORK) check-pnpm-version --tool-version "$$N" || exit 1; fi; \
 	if [ -n "$$V" ] && [ "$(DJANGOCFG_PY)" = latest ]; then echo "update: django-cfg $$V (PyPI; practice pin is advisory)"; (cd "$(PY_DIR)" && $(UV) lock --refresh-package django-cfg --upgrade-package "django-cfg==$$V") || exit 1; fi; \
 	if [ -n "$(FE_DIR)" ] && [ "$(DJANGOCFG_NPM)" = latest ] && [ -f "$(FE_DIR)/package.json" ]; then \
-		$(FRAMEWORK) align-npm --plan "$$P" && (cd "$(FE_DIR)" && CI=true $(PNPM) install --lockfile-only --ignore-scripts --no-frozen-lockfile) || exit 1; fi; \
+		$(FRAMEWORK) align-npm --plan "$$P" && (cd "$(FE_DIR)" && CI=true $(PNPM) install --lockfile-only --ignore-scripts --no-frozen-lockfile --config.confirmModulesPurge=false) || exit 1; fi; \
 	$(FRAMEWORK) verify-locks --plan "$$P"
 
 update-runtime-preflight:  ## verify explicit development target before editing dependency locks

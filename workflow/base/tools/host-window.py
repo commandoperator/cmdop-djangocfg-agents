@@ -248,23 +248,37 @@ def next_in_queue(queue, exclude=(), *, now=None, skipped=None):
     return project
 
 
-def granted(queue, project):
-    """Only an exact, fresh GRANTED row authorizes a heavy job; QUEUED only schedules."""
+class AmbiguousGrant(Exception):
+    """More than one fresh GRANTED row for the project and no --grant to choose one."""
+
+
+def granted(queue, project, item=None):
+    """Only an exact, fresh GRANTED row authorizes a heavy job; QUEUED only schedules.
+
+    One run consumes one grant. With several open grants for the project (stage A, then a
+    release B) the run names its row (--grant 162); an unnamed run never takes one of them,
+    or a second run of A would close B's grant (seen 2026-12-14).
+    """
     try:
         with queue_lock(queue):
             text = pathlib.Path(queue).read_text(encoding="utf-8")
     except OSError:
         return None
     now = datetime.datetime.now(datetime.timezone.utc)
-    for _, _, who, state, _, when, line in _queue_rows(text):
+    open_rows = []
+    for _, prefix, who, state, _, when, line in _queue_rows(text):
         # A QUEUED line is only a scheduling request, never a grant. The
         # host operator's exact GRANTED token is required to run heavy phases.
         if who != project or state != "GRANTED" or when is None:
             continue
         age = (now - when).total_seconds()
         if 0 <= age <= _QUEUE_STALE_SEC:
-            return line.strip()
-    return None
+            open_rows.append((prefix.strip().rstrip("."), line.strip()))
+    if item is not None:
+        return next((line for number, line in open_rows if number == str(item)), None)
+    if len(open_rows) > 1:
+        raise AmbiguousGrant(", ".join(number for number, _ in open_rows))
+    return open_rows[0][1] if open_rows else None
 
 
 def close_queue_run(queue, *, project, original, rc, finished, receipt, digest, exclude=()):
@@ -1098,7 +1112,12 @@ def cmd_run(a):
     if not a.heavy and a.planned_bytes <= 0:
         print("host-window: give --planned-bytes (light if <= 15 GiB) or --heavy", file=sys.stderr)
         return 2
-    line = "light (no queue grant needed)" if light else granted(a.queue, a.project)
+    try:
+        line = "light (no queue grant needed)" if light else granted(a.queue, a.project, a.grant)
+    except AmbiguousGrant as many:
+        print(f"host-window: '{a.project}' has several open grants ({many}) in {a.queue}; "
+              f"name this run's row with --grant <number>", file=sys.stderr)
+        return EXIT_NO_GRANT
     if not line:
         print(f"host-window: no open grant for '{a.project}' in {a.queue}; ask the coordinator", file=sys.stderr)
         return EXIT_NO_GRANT
@@ -1141,7 +1160,11 @@ def cmd_run(a):
             mark_waiting(a.project, False)
             # The grant might have been withdrawn while this process was
             # trying for the lock. Check the same exact row again before use.
-            if granted(a.queue, a.project) != line:
+            try:
+                still = granted(a.queue, a.project, a.grant)
+            except AmbiguousGrant:
+                still = None
+            if still != line:
                 print("host-window: original heavy grant changed before admission; no phase started",
                       file=sys.stderr)
                 fcntl.flock(fd, fcntl.LOCK_UN)
@@ -2119,6 +2142,7 @@ def main():
     r.add_argument("--planned-bytes", type=int, default=0, help="expected peak write on the Docker filesystem (measure it: last window's start-min)")
     r.add_argument("--label", default="default", help="job kind (e.g. full-gate, receiving); the measured dip is learned per project+label")
     r.add_argument("--heavy", action="store_true", help="force the exclusive heavy class (needs a QUEUE.md grant)")
+    r.add_argument("--grant", help="QUEUE.md row number this run consumes (required when the project has several open grants)")
     r.add_argument("--rollback", action="append", default=[], metavar="SRC=DST")
     r.add_argument("--phase", action="append", default=[], metavar="NAME=COMMAND")
     r.add_argument("--image", action="append", default=[], help="read-only image IDs for receipt (not exclusive)")
