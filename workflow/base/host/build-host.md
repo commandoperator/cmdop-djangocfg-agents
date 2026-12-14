@@ -38,6 +38,12 @@ acceptable only for a deployed app's owner-facing view. Each call is checked aga
 is the answer, never routed around. No AI is launched or messaged through a
 machine. Details: `WORKBENCH.md`, section 5.
 
+A remote command that must run as the checkout owner decides the switch on the
+host, never on the caller: `$([ "$(id -un)" = <owner> ] || echo sudo -u <owner>) <command>`
+(escaped so the host's shell expands it). An SSH login that already is the owner
+gets no prefix: `sudo -u <owner>` to oneself is refused where sudo is scoped, and
+a deploy or release target that always prefixes it fails exactly there.
+
 ## The dev image: shared, built per project
 
 A [standalone frontend](../start/standalone-frontend.md) can use its own verified Node image on the build host.

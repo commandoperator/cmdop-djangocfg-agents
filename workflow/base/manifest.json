@@ -1,5 +1,5 @@
 {
-  "version": "3.6.98",
+  "version": "3.6.99",
   "django_cfg": "2.4.216",
   "framework_releases": [
     "npm-v0.1.70",
@@ -197,7 +197,7 @@
     "base/githooks/install.sh": "80b9e44db513b5e94e6ca127d709f63c2fd4d591fc7743753cfbad3e8b7a5edb",
     "base/githooks/pre-commit": "a7b1c8ca0ad42968a5a2e75020e78944000938e583f0ba4b17f1df07ef11c358",
     "base/githooks/pre-push": "de3a61cac723e3b1efee3550fdec21b659f43d56ac296815a1b5a329ad1acdc1",
-    "base/host/build-host.md": "071fc7958e6b9292467385b9314b6ba145b97ec49cd4fa88630d3571ee75dec0",
+    "base/host/build-host.md": "2569dbbf55bc9f55667867517f586c486a801ce6bc9fe3fddae017afd82370c0",
     "base/host/disk-and-docker.md": "397c91394566abb36383da666cbc425796ce92a750626528beb1d32d6d37dd71",
     "base/host/docker-builds.md": "340180215987307937a1ec21c5320b78d27c4c3b3e22cc5b4972fe267d41a601",
     "base/host/heavy-write-window.md": "28761fdfd4dbaabe09d983ec2d9e67f1197edc50f84dd205bbd5a6b396a50478",
