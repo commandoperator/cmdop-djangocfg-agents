@@ -1,5 +1,5 @@
 {
-  "version": "3.6.121",
+  "version": "3.6.122",
   "django_cfg": "2.4.221",
   "framework_releases": [
     "npm-v0.1.70",
@@ -146,7 +146,7 @@
     "pypi-v2.4.221"
   ],
   "files": {
-    "base/README.md": "896f00d035cda0bcd0b5eca63b9a0f4d610dfdba0b58645b2dfdd0a05bcda536",
+    "base/README.md": "2e8c85940fde29ad49fe91e6aafe00f14b40d8b1c767564d10ffb5152b66bdf5",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
     "base/custom-template/Makefile.practice": "9042c032ab85f58abe8d89ca52645fd6518844f90c5adbd866ecb12731c16aa3",
     "base/custom-template/README.md": "01f196daa65f9838ee728ebd5645124be4f09f6733e1c6ab09b6d99975bbcbda",
@@ -219,6 +219,7 @@
     "base/host/disk-and-docker.md": "a1b81804f8f735986d975747592b1c8b4db2f24b12d003b5fbe6708035d5b733",
     "base/host/docker-builds.md": "340180215987307937a1ec21c5320b78d27c4c3b3e22cc5b4972fe267d41a601",
     "base/host/heavy-write-window.md": "be525cb8ff7e5ebfa02b08fb7876ecb5f93b70045ba8c208f6b9a6e4e4e737c4",
+    "base/host/local-origins.md": "da440c3edc37ff69c3a5d7c17e3946ad9b683480ab5e919aa3d2894d56d8e32d",
     "base/host/monitoring.md": "667d6689a38282bdf9bc75a3a7631d6596cb845b978994278fcbc123f60f4f8c",
     "base/host/previews.md": "8e25eea68485f2ea280b7ea54e3d885df6c98bab12eba58e5a68ecac179d4c2b",
     "base/integrations/notion-crm.md": "9abb829dd2cf638310697a7c012b88d3e292c051caceb2a81660794de793bfaa",
@@ -248,7 +249,7 @@
     "base/storybook/json-import-attributes.ts": "c0ebbc3d84b359addc59d686c0f8031e54c5ee6a48cc8680f629bc9eaa572544",
     "base/storybook/live-first.md": "7a98b259a835586c91944d02c5c27c2a4043e90e340f11a5712189af7d8bd1d6",
     "base/storybook/pair.mjs": "4e92302fc50a614163e77956fccda583a3dee60da4b4a84c82c665d9667e348e",
-    "base/storybook/storybook-dev.mjs": "8b4c67bda87eeb637ee0663d2487a1919abd7891d32df643e692a154606c7451",
+    "base/storybook/storybook-dev.mjs": "5db8717baa632fd9c31743476dc6f8e2eeba2326406f12e02b2d1446eaa5c053",
     "base/storybook/structure.md": "1025c18f28f6918dbf8c078db5d1b271b8992fa05b0ddc7e081f71f454bbdae6",
     "base/teamwork/concurrency.md": "3133b535857ba66dd47ab637ef0583579f51746208004495600a97b53e6ed230",
     "base/teamwork/hooks-and-permissions.md": "3a068d52f3ceb384fd8427f1871f166ca0812eb32ad5766b3d4d590f6840a5ad",

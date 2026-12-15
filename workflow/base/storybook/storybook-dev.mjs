@@ -24,7 +24,16 @@ const origin = 'http://127.0.0.1:' + port;
 const manifest = appRequire().resolve('storybook/package.json');
 const bin = JSON.parse(readFileSync(manifest, 'utf8')).bin;
 const cli = join(dirname(manifest), typeof bin === 'string' ? bin : bin.storybook);
-const cliArgs = ['dev', ...(option(['--port', '-p'], null) ? [] : ['--port', String(port)]), '--no-open', '--exact-port', ...args];
+// One fixed local origin: http://127.0.0.1:<port>. Never localhost or *.localhost (a MapKit token is valid for one
+// exact origin); a busy port is an error (--exact-port), never a move to another project's port.
+const cliArgs = [
+  'dev',
+  ...(option(['--host'], null) ? [] : ['--host', '127.0.0.1']),
+  ...(option(['--port', '-p'], null) ? [] : ['--port', String(port)]),
+  '--no-open',
+  '--exact-port',
+  ...args,
+];
 
 let closing = false;
 let child;

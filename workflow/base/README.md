@@ -115,6 +115,7 @@ links and commands to them.
 | [disk-and-docker.md](host/disk-and-docker.md) | Disk, footprint and preflight, Docker cleaned as you go, stopping and retiring safely |
 | [docker-builds.md](host/docker-builds.md) | Portable ownership and operation matrix; source-to-installed-to-serving proof, credential gate, hotfix path |
 | [monitoring.md](host/monitoring.md) | Hourly coverage, immediate storage recovery, build windows and incident routing |
+| [local-origins.md](host/local-origins.md) | One fixed `http://127.0.0.1:<port>` origin per app: bind, scripts, port registry, origin-bound tokens |
 
 **[release/](release/stages.md): the way to production**
 
