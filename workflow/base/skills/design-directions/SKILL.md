@@ -21,9 +21,11 @@ design folder (brief, guides, references, decisions).
    (hierarchy, layout, interaction or framing) only when the family needs a particular comparison. Write them, or
    "chosen by the model", into the family's register entry before generating.
 3. **Format.** Three separate tall pictures, one per direction, each the whole page header to footer at the
-   family's width: template "An idea-round page". Fix only the strings that must survive (title and lead included),
-   "these words only", exactly one primary action and the never-list; leave structure and look to the model; attach
-   the best competitor screen of the same width as the bar. A one-picture sheet only for a quick structure check.
+   family's width: template "An idea-round page". Ask for depth: the model thinks the whole page through, below the
+   fold included, and draws the details a shipped product has. Give a data pack (several real records with their
+   fields) plus the strings that must read exactly (title and lead included), "facts only from the data", exactly one
+   primary action and the never-list; leave structure, look and functional labels to the model; attach the best
+   competitor screen of the same width as the bar. A one-picture sheet only for a quick structure check.
 4. **Generate** one job at a time; at most two attempts per direction: the generation and one edit
    ("Change only: … Keep exactly: …").
 5. **Pick and take apart** (generate-first, stage 3): compare the tradeoffs and present the options to the owner. Record the chosen files, decision-maker, reasons and numbered ideas in the register. Choose on the owner's behalf only with explicit delegation; identify that delegation in the entry.

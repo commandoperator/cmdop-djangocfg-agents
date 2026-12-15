@@ -1,5 +1,5 @@
 {
-  "version": "3.6.111",
+  "version": "3.6.112",
   "django_cfg": "2.4.220",
   "framework_releases": [
     "npm-v0.1.70",
@@ -193,10 +193,10 @@
     "base/design/discover.md": "97b42d5e2d30f3dc33516b959a60629c6bd4862f71d0ea4766e946cc3bbd9987",
     "base/design/discovery/capture.example.json": "df9127ecf3ce4d7eae4c1c8b85ed472244b98b3defe06af59928628d0fc4c39c",
     "base/design/discovery/capture.mjs": "fa7c4546deb441240f6b4437826fc4e91ce2c83c6f69f05498a1700a3b6e2635",
-    "base/design/generate-first.md": "0a212e22fffaa5632a3f1154132e6f9c049d32eed745e68d0a87e9e0ff82a912",
+    "base/design/generate-first.md": "963f1e05027dea78ef26eab6aadda6349fd6d4e91ac1f18b177459cbabaf83f6",
     "base/design/guides-upkeep.md": "b6aa637503c96cef87c12e93bf1b55f1aa5b7291607ec48f6b977f1549ae2457",
     "base/design/layout.md": "5c8c7ce641a5e31e84e4c3481096e302141f7356d442fe8394e610ea6c14f519",
-    "base/design/prompt-template.md": "d3e1a7ec53f77f507625ca2cc46e07ea38aef6a60732daefe323815f3dba4c4e",
+    "base/design/prompt-template.md": "545e143b2c384269001e28bffd62bb394a0e1f34ff5ce779f4182099b902b180",
     "base/design/reviews.md": "5f16bb134f24497f6a9d92b43244d54856c2340e16b2267a3768032239077eaa",
     "base/design/to-storybook.md": "80fbb6155ca78f0e2d34002bb92f93e1aecdf359640ebb45b02ad5e52e50e357",
     "base/design/wireframe-to-render.md": "cff55e3fa38334254d5b3b333c3486d94a39f6fd30be60286c1055cff98b7145",
@@ -224,7 +224,7 @@
     "base/release/stages.md": "3c18ce835f2a79f38e3e575ccefff9d691209e0de87c4a065c63ba91849d3304",
     "base/session-start.sh": "947b32d0cc55cd9db6ebcd14ed9d55039b0c4dcf553014a3e271568c456e439b",
     "base/skills/README.md": "3de145295daaad71bb374517a4840929e988b0284b4198265e8570d153b1ae18",
-    "base/skills/design-directions/SKILL.md": "983f9529d31fe1f06029119431f4e2832e7736f2a2cecb7d7236390d1307f617",
+    "base/skills/design-directions/SKILL.md": "b793f47d05fd2f84f5dd000fb619455ee383d8d7c01160b64ad51cb3d37fdfbf",
     "base/skills/practice-update/SKILL.md": "a2be6f0795fe289ee4da93d5f41eccb1c8dc0ee57936f12d095d3f606bcb185d",
     "base/skills/run-gate-and-explain/SKILL.md": "8228704a065d22e57a5cba432d43c684b01f7d8b6c1825526f99448c9ef1a77a",
     "base/skills/upstream-a-lesson/SKILL.md": "070230f652a193e33ca40f303e494fafd5636593ee985092f72108b2aa65ec19",

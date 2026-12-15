@@ -16,6 +16,12 @@ director: invent how this page could look at all - its structure and its look
 a typical template would give. [Direction <A|B|C>: <axis or idea, only when the
 brief asks for a particular comparison>.]
 
+Design it in depth: first think through what a person deciding here needs on the
+whole page, section by section, below the fold included, then draw every detail a
+shipped product has (metadata, counts, secondary actions, helper text, empty and
+active states). Fill it from the data below; labels are yours, facts only from
+the data.
+
 Format: ONE tall vertical long-screenshot of the whole page, header to footer, at
 <1440 | 390> px wide, portrait <2:3 | 9:19.5>, flat, no device frame, readable at
 real product sizes.
@@ -24,16 +30,20 @@ The bar: image 1 is <the best competitor screen for this family, same width>. Ma
 or beat its quality and density; do not copy its identity, layout or text.
 
 Product: <two sentences from brief.md>.
-Every page has: <header and footer strings>; <every string that must survive, in
-quotes, the title and lead included>; exactly one primary action "<its label>".
-Use these words only: invent the layout and the look, never claims, numbers or names.
+Data: <several real records with their real fields>.
+Must read exactly: <header and footer strings>; <every string that must survive,
+in quotes, the title and lead included>; exactly one primary action "<its label>".
+Facts only from the data: invent the layout, the look and functional labels, never
+claims, numbers or names.
 Never: <the product's hard bans>; no night sky or mountains, no glass panels, no
 violet or purple gradients, no glowing objects, no concept-art or illustrated maps.
 ```
 
 Why: a strict prompt gave one tidy screen in every direction, and a three-column
 sheet hid width and density, so a whole look read as a toy (2026-12-15). The
-real competitor screen keeps the free look at product quality.
+real competitor screen keeps the free look at product quality. A prompt that
+listed only strings returned the top of the page and nothing below the fold, so
+the round asks for depth and gives data, not a string list (2026-12-15).
 
 ## A quick structure sheet (optional)
 
@@ -91,8 +101,14 @@ Why each line is there:
   start matches a recent one, and every prompt shares the brief.
 - **"Shipped".** Describing the product as existing gives a product; concept
   words give concept art.
+- **"Design it in depth" and a data pack.** A list of strings is drawn as a
+  header and a few cards; asking the model to think the whole page through,
+  with real records to fill it, gives sections below the fold, metadata,
+  secondary actions and states (2026-12-15). The pack is facts, not a layout.
 - **Required elements and a few exact strings, the rest off-screen.** A full
-  content inventory over-constrained the result; constrain what, free how.
+  content inventory of the layout over-constrained the result; constrain what,
+  free how. (Data records are not an inventory: they say what is true, not
+  where it goes.)
 - **The award named in words.** It carries most of the quality even without
   images. Without a named bar, the model drifts into a generic SaaS dashboard.
 - **No screenshot of the current page or a template.** It was copied twice

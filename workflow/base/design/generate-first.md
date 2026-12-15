@@ -69,6 +69,12 @@ So:
 - **Free the how, fix the what.** Fixed: the required strings and facts, one primary action, the product's hard
   bans. Free: composition, grouping, emphasis, type, colour, imagery. Name axes or an art direction only when the
   brief calls for a particular comparison.
+- **Ask for depth.** Ask the model to think the page through as its product designer before drawing: every section
+  a person deciding on this page needs, top to bottom and below the fold, and every detail a shipped product has
+  (metadata, counts, secondary actions, helper text, empty and active states, trust cues). A hero and a few cards
+  is not a page: a prompt that listed only strings returned only the top of the page, with nothing below the fold
+  (2026-12-15). Give a data pack rather than a string list: several real records with their real fields.
+  Functional labels and section names are the model's; facts, numbers and names come only from the pack.
 - **The bar is a real screen.** Attach the family's best competitor screen of the same width as image 1 (stage 1,
   [discover](discover.md)): it anchors quality and density without being copied. A look invented with no shown bar
   drifts to the model's house style or to a concept-art toy.
