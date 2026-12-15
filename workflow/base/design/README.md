@@ -21,7 +21,7 @@ that owns the problem; do not regenerate what it did not touch.
 | 3 | **Pick and take apart** | The selected screens or parts of screens, then the ideas taken apart from them: a numbered list per screen of what the image model showed that is worth keeping (a hero's anchor figure, a row's live value, a sidebar's grouping), each with the screen it came from | The actual chooser and rationale recorded beside each pick, including explicit delegation when used; every idea that goes forward is on the list; no tokens locked yet |
 | 4 | **Distill** | The design guide, distilled from the picks: identity, tokens, type, spacing, layout, navigation, components, imagery, responsive rules, page families; the logo package ([brand assets](brand.md)) | One guide, no contradictions; proposed and approved decisions marked |
 | 5 | **Structure** | SVG wireframes built from the picks, in levels: L1 global shell, L2 contextual shells and page frames, L3 every distinct page family, L4 the atlas assembled from the saved L3 sources | Shell and information architecture accepted before detailed pages; every journey covered without competing controls |
-| 6 | **Render** | High-fidelity references, one page at a time in dependency order: the wireframe PNG plus the picked screen attached to ChatGPT ([wireframe to render](wireframe-to-render.md)) | Each candidate carries every wireframe block in its priority and passes the review score ([reviews](reviews.md)) |
+| 6 | **Render** | High-fidelity references, one page at a time in dependency order: the wireframe PNG plus the picked screen attached to ChatGPT ([wireframe to render](wireframe-to-render.md)); a text-heavy screen is rendered in code ([why](wireframe-to-render.md#a-text-heavy-screen-is-rendered-in-code)) | Each candidate carries every wireframe block in its priority and passes the review score ([reviews](reviews.md)) |
 | 7 | **Accept** | The acceptance record per candidate, the page spec updated, the asset register entry | Recorded in the same cycle, before the next candidate ([reviews](reviews.md#acceptance-record)) |
 | 8 | **Cross-page review** | Accepted screens side by side; end-to-end journeys walked | Shell, navigation, repeated actions and return paths consistent |
 | 9 | **Hand off** | Stories built to the references ([to Storybook](to-storybook.md)) | The done gate: side-by-side reviewed, every departure fixed or recorded |
@@ -62,6 +62,9 @@ later picture starts from that image, never from a text description again ([mast
   and a component sheet generated from a JSON file of the product's brand,
   nav, sizes and pages as lists of bands (`frames.example.json`);
   `render.mjs` renders them to PNG and fails on an SVG that does not parse.
+- **An interface is a real screenshot or a code render, never an image-model picture** of finished UI: exact text and
+  numbers come only from a browser drawing real fonts ([text-heavy screens](wireframe-to-render.md#a-text-heavy-screen-is-rendered-in-code)).
+  Idea rounds may still compose freely; the accepted render of a text-heavy screen is code.
 - **Composites prove nothing.** A board or collage summarises individually
   reviewed states; it cannot pass a state that failed alone.
 - **Never invent.** Sample values in a reference are not data; a capability

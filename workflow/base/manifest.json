@@ -1,5 +1,5 @@
 {
-  "version": "3.6.128",
+  "version": "3.6.129",
   "django_cfg": "2.4.221",
   "framework_releases": [
     "npm-v0.1.70",
@@ -68,6 +68,7 @@
     "npm-v2.1.737",
     "npm-v2.1.738",
     "npm-v2.1.739",
+    "npm-v2.1.740",
     "pypi-v2.4.141",
     "pypi-v2.4.142",
     "pypi-v2.4.143",
@@ -201,7 +202,7 @@
     "base/custom-template/release-checklist.md": "7803da62a9629962b4278ce390fda85247467f9e563a4bca8a7201dbdf4e7baa",
     "base/custom-template/seo.check.example.json": "687e668ab1fdb8fa91a49d09265c13f94a11f8ae0d9a24be21b6c2a712b19078",
     "base/custom-template/stages.md": "f93368c6bbf8d8b7f897be56dd8935e87fffba12e714801b839b744b07fa71c8",
-    "base/design/README.md": "60190f0b937d58276c7641b17c5ebe8507bae5f92431008f2e27fa36dd3ac44a",
+    "base/design/README.md": "3beb9758215f80211f8a028b401f8a4a74e947338f505a230f75718564048b52",
     "base/design/brand.md": "d3e6d7ec936f8ac948bbea61fd21c53824d906953663bdb37156b5ee70464e50",
     "base/design/characters.md": "f70ee8dad4ffc14b4d805169de33b0fd1b9602a4dfd0597ef5b39d12b4b0fe25",
     "base/design/discover.md": "97b42d5e2d30f3dc33516b959a60629c6bd4862f71d0ea4766e946cc3bbd9987",
@@ -213,7 +214,7 @@
     "base/design/prompt-template.md": "545e143b2c384269001e28bffd62bb394a0e1f34ff5ce779f4182099b902b180",
     "base/design/reviews.md": "5f16bb134f24497f6a9d92b43244d54856c2340e16b2267a3768032239077eaa",
     "base/design/to-storybook.md": "c72fa1f41a3490e75e8b043ff657fabaf687ecbdfd3284e79d108fe90a5f48fc",
-    "base/design/wireframe-to-render.md": "bfe53d4947b995531207008896c78c0f52f47f0fb91974fa228606226109f2df",
+    "base/design/wireframe-to-render.md": "72eed4a478316e3e4dbf88634145812c1c4cc1a7278e795ea6a53590f2517360",
     "base/design/wireframes/frames.example.json": "914f8b81ac64647e12f44aeb152cdf99f19ff29237a2547cd073c0f46c0282f4",
     "base/design/wireframes/frames.mjs": "a858c20e981648df42d2ac4db3af0aaff9f5411def1017468206b36e83681c5a",
     "base/design/wireframes/render.mjs": "167ee00e579ca0406abe8e938b5127e406ce671fe1503e104880b15def866006",

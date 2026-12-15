@@ -15,6 +15,20 @@ Measured 2026-12-01:
 
 So a wireframe drawn before any design never goes as an image. The words never ask to keep positions.
 
+## A text-heavy screen is rendered in code
+
+A product screen, dashboard, chart, table or labelled map must show every word and number exactly, which the image
+model cannot (owner, 2026-12-15). Its final render is built in code, in the same chain: either `generate_image` with
+`render="code"` and `reference=[wireframe, pick]` (the model writes HTML/SVG with real fonts and returns the PNG and
+its source), or the agent writes one self-contained HTML file from the wireframe and renders it with `render_html`.
+Steps 1–3 and 5 below are unchanged; step 4 uses one of these two.
+
+The source (`.source.html` / `.svg`) is filed with the wireframe revision and is the starting markup of the
+hand-off story (design stage 9, delivery Stage 1, [to Storybook](to-storybook.md)). Once the story exists, its own render (`render_html` of the story iframe)
+replaces the mockup as the reference; a loose HTML mockup is not kept beside it. The image model stays for
+illustrations, photos, icons and mood scenes; inside a code-built screen a photo is a flat placeholder until the real
+one, and a generated illustration goes in as an `<img>`.
+
 ## Steps (a wireframe drawn from a pick)
 
 1. **Label the blocks.** Each block carries a short id chip in the SVG: `B1
