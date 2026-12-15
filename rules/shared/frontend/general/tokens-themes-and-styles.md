@@ -3,7 +3,7 @@ title: Tokens, Themes, and Styles
 status: current
 version: "3.0"
 audience: design, frontend, agents
-last_reviewed: 2026-09-01
+last_reviewed: 2026-12-15
 ---
 
 # Tokens, Themes, and Styles
@@ -70,6 +70,28 @@ Prefer these roles:
 | Status | `success`, `warning`, `destructive`, `info` and their background/border/foreground pairs |
 | Navigation | `sidebar-background`, `sidebar-foreground`, `sidebar-accent`, `sidebar-border` |
 | Data visualization | `chart-1` through `chart-5` |
+
+### What each token paints
+
+A product theme maps its brand onto these roles by what the design system
+paints with them, not by what the name suggests. In ui-core:
+
+| Token | Paints | Brand colour here? |
+|---|---|---|
+| `--primary`, `--primary-foreground` | Primary buttons, active and selected states | Yes |
+| `--ring` | Focus rings | Yes (or a tint of it) |
+| `--accent`, `--accent-foreground` | The hover surface of ghost and outline controls and the highlighted menu row | No: a quiet neutral |
+| `--input` | A field's background | No: the field surface |
+| `--border` | A field's and a container's edge | No: a neutral line |
+
+Mapping the brand to `--accent` fills every ghost button with it on hover;
+mapping a border grey to `--input` gives grey, heavy fields (one product,
+2026-12-15).
+
+A product theme sets these on `:root` and `.dark`, never on a class. A token
+read through another (`--color-primary: var(--primary)`) is resolved where it is
+declared, on `:root`, so a value set on a class below it never reaches the
+utility.
 
 Add a semantic token only when an enduring role is missing. Do not add a token
 named after one screen or one component instance — `--settings-page-blue` names

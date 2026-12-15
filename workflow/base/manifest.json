@@ -1,6 +1,6 @@
 {
-  "version": "3.6.117",
-  "django_cfg": "2.4.220",
+  "version": "3.6.118",
+  "django_cfg": "2.4.221",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -139,7 +139,8 @@
     "pypi-v2.4.217",
     "pypi-v2.4.218",
     "pypi-v2.4.219",
-    "pypi-v2.4.220"
+    "pypi-v2.4.220",
+    "pypi-v2.4.221"
   ],
   "files": {
     "base/README.md": "896f00d035cda0bcd0b5eca63b9a0f4d610dfdba0b58645b2dfdd0a05bcda536",
@@ -351,8 +352,8 @@
     "rules/frontend/general/product-ux.md": "e94d99689d21fa102662f667b1f61829c9f4de28cc4c4c33b4fe976486d8c3f3",
     "rules/frontend/general/seo-and-indexing.md": "bdddb0add4e917ccd303b41f5ea5250befe98736ac34996d0155ca5ae2bfa650",
     "rules/frontend/general/state-and-data.md": "c041b26c29d33a7610ebf3bbe4aef26b7644c26446eb091b84a381825d85f6a4",
-    "rules/frontend/general/stylesheets-and-class-lists.md": "0ec2a4a4b01d0cb80c92fcaa0ad1a6860a0bd6d8152fcde15cef8a189f892536",
-    "rules/frontend/general/tokens-themes-and-styles.md": "679fcd022d6eb3f5b2b943db45a1208dcdb3606396d257c8fb1ad3194e3bafe4",
+    "rules/frontend/general/stylesheets-and-class-lists.md": "9c138e3ee603c66c671d1578683c7433286e2357e60d14f18ff29d6e99a997ab",
+    "rules/frontend/general/tokens-themes-and-styles.md": "f7153cd13934d1c672d6e1ce58b17bc655d46c0e7865dd1bd2e5075365f2a460",
     "rules/frontend/general/typing-and-type-safety.md": "85501658e2296683ec911332c5a5f12280b112ccf9d66feac96dfb9fd9075252",
     "rules/frontend/general/working-agreement.md": "9b892730b316965d555586817134e19559630a3bf95331930d733f4203c13125"
   }

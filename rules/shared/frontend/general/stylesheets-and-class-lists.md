@@ -3,7 +3,7 @@ title: Stylesheets and Class Lists
 status: current
 version: "3.0"
 audience: frontend, agents
-last_reviewed: 2026-08-26
+last_reviewed: 2026-12-15
 ---
 
 # Stylesheets and Class Lists
@@ -44,6 +44,19 @@ When a component takes styling through a prop (`itemClassName`,
 `chipClassName`), that prop is the seam: either the host passes a full class
 list, or it passes ONE semantic class and the package's stylesheet owns the
 rest. A prop carrying half of each is the shape to avoid.
+
+## Element resets lose to utilities only from the right layer
+
+A rule in an app layer declared after Tailwind outranks every Tailwind utility,
+and so does a sub-layer nested inside it: `@layer app-base { @layer base { … } }`
+is `app-base.base`, still after `utilities`, whatever its inner name says. An
+`a { color: inherit }` reset there beat `text-primary-foreground` on every
+`Button asChild` link: dark text on the primary colour (one product,
+2026-12-15).
+
+An element reset that utilities must override goes into Tailwind's `base` layer
+(the design system's `base.css` or preflight), never into an app layer. An app
+layer holds only rules that should win over utilities on purpose.
 
 ## Decompose a package stylesheet by subsystem
 
