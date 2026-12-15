@@ -95,7 +95,9 @@ Label each candidate with a file or revision. Record concrete tradeoffs and any 
 ## The prompt: constrain what, free how
 
 One screen per prompt, in the product's image series (named in the product's custom layer). Template and the reason
-for each line: [prompt template](prompt-template.md). In this order:
+for each line: [prompt template](prompt-template.md). Before writing it, walk the whole owner's requirements register
+(`requirements.md`, [design flow](README.md#rules-that-hold-at-every-stage)): every row that bears on this family goes
+into the prompt as a hard rule or a must-read string. In this order:
 
 1. **The direction and the screen** ("Direction B, timeline-first. Now this screen: …"). The brief goes last.
 2. **The frame**: a shipped product, described as if it already exists ("the final reference screen of a premium
@@ -162,5 +164,7 @@ For each pick, write in the [asset register](layout.md):
   '2 of 3'; 2. each resource is a thin inline meter, not a table cell; 3. sidebar rows carry the computer's state").
   An idea that is not on the list does not reach the wireframe. A generated picture never establishes routes,
   permissions or capabilities: an idea that needs a capability the product lacks is marked proposed.
+- **the register check**: each row of `requirements.md` that bears on the family, met or not. A pick that breaks a
+  row goes forward only with the owner's change recorded as a new row, or the break listed as a fix for the render.
 
 Then distill the guide from the picks (stage 4) and lay the picks out as wireframes (stage 5).

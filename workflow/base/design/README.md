@@ -66,9 +66,20 @@ later picture starts from that image, never from a text description again ([mast
   reviewed states; it cannot pass a state that failed alone.
 - **Never invent.** Sample values in a reference are not data; a capability
   the product does not have is marked as proposed.
+- **One register of the owner's requirements.** Every owner statement about
+  the design becomes a row of the design folder's `requirements.md` in the same
+  turn: an id, the requirement, the owner's words and date, where it is
+  checked. Guides, specs and decisions explain a requirement and cite its id;
+  none holds a requirement that has no row. Before each prompt, wireframe,
+  render or story, walk the whole register and check the result against every
+  row, not only against the last accepted picture; a departure is a recorded
+  decision that names the row. A requirement spread over several documents and
+  checked against the last picture is lost, and an agent's line saying the
+  opposite survives (owner, 2026-12-15: a full-width layout with a collapsing
+  left menu disappeared while "no left menu" stayed in a guide).
 - **One owner per rule.** A decision lands in the guide or spec that owns it,
   quoted and dated ([design guides](guides-upkeep.md)); not in a chat, not
-  twice.
+  twice. An owner requirement's one place is its register row.
 - **Checkpoint at turns.** A finished phase, a reversed architecture, a failed
   hypothesis or an owner decision that changes the process gets a checkpoint
   ([reviews](reviews.md#checkpoints)).

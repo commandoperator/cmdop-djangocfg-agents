@@ -5,8 +5,11 @@ component and page-composition rules) are working documents, not a record:
 refresh them, consolidate them, keep rethinking them, remove filler,
 reorganise them when they grow.
 
-- Every owner design decision lands in the guide that owns it in the same
-  change as the code, quoted and dated; never only in a plan row or a chat.
+- Every owner design requirement is first a row of `requirements.md`, in the
+  same turn it is said; the guide that owns the topic explains it and cites the
+  row id, in the same change as the code. Never only in a plan row or a chat.
+- A guide line that contradicts a register row is a defect: fix the line, or
+  record the owner's change as a new row that supersedes the old one.
 - At each batch closure that touched UI, re-read the guide sections the batch
   relied on: merge duplicates, delete superseded lines (keep the decision, drop
   the narrative), move a page-specific note to its page, lift a repeated page

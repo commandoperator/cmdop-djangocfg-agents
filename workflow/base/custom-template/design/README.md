@@ -21,6 +21,8 @@ Backward design: generate first, pick and take apart, then structure, then rende
 | 9 | Hand off | [plans/handoff.md](plans/handoff.md); `specs/state-matrix.md`; [decisions.md](decisions.md) for every departure |
 | 10 | Learn | [checkpoints/](checkpoints/README.md); [ROADMAP.md](ROADMAP.md) next action |
 
-Always: [ROADMAP.md](ROADMAP.md) holds the current milestone and the next action; [visual_new/](visual_new/README.md)
+Always: [requirements.md](requirements.md) holds every owner requirement as one row, written in the same turn it is
+said and walked in full before each prompt, render and story; [ROADMAP.md](ROADMAP.md) holds the current milestone
+and the next action; [visual_new/](visual_new/README.md)
 is the owner's inbox, emptied at the start and end of each cycle; [archive/](archive/README.md) takes what is
 superseded, outside every active path.

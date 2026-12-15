@@ -9,6 +9,7 @@ preview and build consumers), never from a second editable copy. Start it from
 | Path | Holds |
 |---|---|
 | `README.md` | Entry: what is active, links to the roadmap and guides |
+| `requirements.md` | The owner's requirements register: one row per owner statement about the design (id, requirement, the owner's words and date, where it is checked); superseded rows struck through with a link to their replacement. Every other design document cites these ids ([design flow](README.md#rules-that-hold-at-every-stage)) |
 | `brief.md` | The app brief for the image model: product, surfaces and shells, navigation tree, style rules, the award bar ([generate first](generate-first.md#the-app-brief-comes-first)) |
 | `ROADMAP.md` | The design plan: phases, current milestone, the next action |
 | `discovery/` | `route-inventory.md`, `as-is.md` (the audit and the retain / improve / merge / remove / add matrix), `capture.json` and `captures/<date>/` from the base `design/discovery/capture.mjs` |

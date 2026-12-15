@@ -46,11 +46,15 @@ A page row closes only when:
 
 1. the story is compared with its reference at 1440 and 390, both themes, and
    the comparison is reviewed;
-2. every departure is either fixed or a **recorded decision** (RD) in the
-   design folder's `decisions.md`, listed in the plan row as the deviation list:
+2. the story is checked against every bearing row of the owner's requirements
+   register (`requirements.md`), not only against its reference; a row the
+   reference itself breaks is a departure too;
+3. every departure is either fixed or a **recorded decision** (RD) in the
+   design folder's `decisions.md` (naming the register row when it departs from
+   one), listed in the plan row as the deviation list:
    a block dropped for missing data, a control that needs an API, a photo that
    waits for art, a renamed page;
-3. the gates passed once for the batch (type-check, tests, the story suite).
+4. the gates passed once for the batch (type-check, tests, the story suite).
 
 Green tests alone are not done; a reference followed silently is not done.
 

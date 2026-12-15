@@ -29,7 +29,9 @@ So a wireframe drawn before any design never goes as an image. The words never a
       to final quality. Image 1 is only the content and priority map, not the
       design. Image 2 is the look to reach."
    2. What must survive: the blocks in priority order by id, the key texts and
-      numbers, the one primary action, the honesty lines.
+      numbers, the one primary action, the honesty lines, and every row of the
+      owner's requirements register (`requirements.md`) that bears on this
+      page, walked in full before writing.
    3. What is free: sizes, alignment, card styles, merging or splitting
       blocks, density, micro-typography, and the numbered ideas from the
       pick's register entry.
@@ -46,7 +48,9 @@ So a wireframe drawn before any design never goes as an image. The words never a
 5. **Review** as any candidate ([reviews](reviews.md)). Judge the render
    against the wireframe on content and priority only. Judge the design on
    the review score. A missing block is fixed by a sharper line for that
-   block.
+   block. Then check it against every bearing row of the requirements register,
+   not only against the last accepted picture: a broken row fails the render
+   unless the owner's change is recorded as a new row.
 
 A project trial used these two inputs to produce accepted desktop and phone references for two page families.
 Its records identify the wireframe, the selected concept and the reviewer's decision. Record the outcome for each
