@@ -47,31 +47,36 @@ quality: without a named bar the model drifts to the generic SaaS dashboard, wit
 2026-12-01: the award-led prompt gave the page its anchor figure). Generate the shell's key families first (the home,
 a list, a detail, activity); the rest follow the picks.
 
-## The idea sheet: three directions in one picture (default)
+## Three tall pictures, one per direction (default)
 
-The round is one picture: **three tall full-page designs side by side**, labelled A, B, C, on a plain board
-(owner, 2026-12-02). The model is the art director: it invents the three structures (and which state each column
-shows) inside the fixed look, unless the brief names the axes. Template: [prompt template](prompt-template.md#an-idea-sheet-stage-2-default).
+The round is **three separate pictures, one per direction, each a tall vertical full page** from header to footer
+(owner, 2026-12-15). The model is the art director: it invents how the page could look at all, its structure and its
+look, so the three are different products, not three skins of one layout. Template:
+[prompt template](prompt-template.md#an-idea-round-page-stage-2-default).
 
-Measured on one product the same day (2026-12-02), against three separate pictures for the next family:
+Why it replaced the one-picture sheet (two products, 2026-12-02 and 2026-12-15):
 
-| | Three pictures | One sheet |
-|---|---|---|
-| Pictures per round | 3 | 1 |
-| Uploads (each a failure point) | 3 (all three failed once on upload and page load) | 1 |
-| Time | about 14 minutes in the queue | under 2 minutes |
-| Structures differ | yes | yes: a chevron sequence, a rail with a product miniature per step, the evidence beside the title |
-| Desktop width tested | yes | no: columns read as narrow pages |
-| Copy | as prompted | the model wrote its own lead lines where the brief gave none |
+- **A sheet hides density.** Three columns on one 3:2 picture read as narrow pages: few cards per screen, large type,
+  oversized logos. A whole look was rejected as a toy on such a sheet, while the same page drawn alone at full width
+  with a portal screen as the bar was accepted at first sight.
+- **A strict prompt gives one tidy screen.** A fixed palette, every string and a block list returned the same page in
+  every direction. The owner asked for more freedom so the model proposes what a page can be.
+- **Cost.** Three pictures cost three jobs and three uploads (about 14 minutes in a queue, against under 2 for a
+  sheet). Plan the round within the image account's limits.
 
 So:
 
-- **The sheet chooses structure, the wireframe decides width.** Two-column and side-panel choices are made in
-  stage 5, as they already are; the render (stage 6) brings the picked column back at full size.
+- **Free the how, fix the what.** Fixed: the required strings and facts, one primary action, the product's hard
+  bans. Free: composition, grouping, emphasis, type, colour, imagery. Name axes or an art direction only when the
+  brief calls for a particular comparison.
+- **The bar is a real screen.** Attach the family's best competitor screen of the same width as image 1 (stage 1,
+  [discover](discover.md)): it anchors quality and density without being copied. A look invented with no shown bar
+  drifts to the model's house style or to a concept-art toy.
 - **Give every string that must survive**, the lead included: where the brief leaves a gap, the model writes copy.
-  The truth check of the pick reads the sheet as closely as a single screen.
-- **Three separate pictures** (one per direction) when the decision requires a legible full composition, when desktop density matters, or after two unsuccessful sheet attempts. Choose the format before generating when the review requires it.
-- If one direction needs a closer look, generate it alone. Record the pick and its useful ideas, distill the guide, then draw the wireframe.
+- **A sheet is the index, not the round.** Compose the three pictures side by side afterwards for the owner if useful;
+  generate a one-picture sheet only for a quick structure check where width and density do not matter.
+- If one direction needs a closer look, edit it alone. Record the pick and its useful ideas, distill the guide, then
+  draw the wireframe.
 
 ## Choosing a complete screen or task
 
@@ -101,10 +106,11 @@ for each line: [prompt template](prompt-template.md). In this order:
    do not copy its look", the model redraws it (CMDOP, 2026-12-01, twice).
 5. **Leave the how open**: composition, grouping and emphasis are the model's. Say what reads first as intent, never
    boxes. Two measured failures bound this freedom (2026-12-01):
-   - **Look left free converges on the model's house style.** Three free home directions came back in one skin (a
-     night sky with mountains, glass panels, violet gradient buttons, a glowing object); only their structural devices
-     were useful. So each direction also names a concrete art direction, and every prompt carries the anti-default
-     list: no night sky or mountains, no glass panels, no violet or purple gradients, no glowing objects.
+   - **Look left free with no bar converges on the model's house style.** Three free home directions came back in one
+     skin (a night sky with mountains, glass panels, violet gradient buttons, a glowing object); only their
+     structural devices were useful. So the look stays free but is anchored by a real competitor screen (image 1),
+     and every prompt carries the anti-default list: no night sky or mountains, no glass panels, no violet or purple
+     gradients, no glowing objects.
    - **Everything fixed converges on one tidy screen.** A prompt with the hex palette, every string and a block list
      gave the same screen in every direction, with no character. Fix the hard rules and a few strings, not the whole
      page.
@@ -133,7 +139,7 @@ For example, a booking screen may show both the selected date and nearby availab
 
 ## Pacing
 
-A sheet costs one picture per family; three separate directions cost three. Plan the key families first and spread the rest over
+A round costs three pictures per family. Plan the key families first and spread the rest over
 days, inside the image account's limits (all sessions on one account share them; the custom layer names the
 numbers). Work on one screen at a time and keep to the agreed directions.
 
