@@ -10,7 +10,8 @@ to the next free port changes the origin too, and may land on another project's 
 
 ## Rules
 
-1. **Bind 127.0.0.1.** Every local server listens on `127.0.0.1`, never `0.0.0.0` (it would be reachable from the
+1. **Bind 127.0.0.1** (one exception: [apps that rewrite to a locale path](#exception-apps-that-rewrite-to-a-locale-path)).
+   Every local server listens on `127.0.0.1`, never `0.0.0.0` (it would be reachable from the
    network) and never `localhost` (it may resolve to `::1` first). The canonical origin is
    `http://127.0.0.1:<port>`, not `localhost`, not `*.localhost`.
 2. **Host and port are in the script.** Each `dev`/`start`/Storybook script hard-codes both:
@@ -30,6 +31,18 @@ to the next free port changes the origin too, and may land on another project's 
 5. **A port is not a permission to run.** The registry reserves addresses; it does not raise the machine's limit
    on concurrent local servers. Check what listens before starting one
    (`lsof -nP -iTCP -sTCP:LISTEN`), stop yours when done.
+
+## Exception: apps that rewrite to a locale path
+
+Next.js 16 normalises a `127.x` (or `[::1]`) host to `localhost` inside its URL handling. An app whose middleware
+rewrites to a locale path (next-intl with `localePrefix: 'as-needed'` or `'never'`, which includes the
+`@djangocfg/nextjs` i18n proxy, `createProxy`, by default) then rewrites `/x` to `http://localhost:<port>/en/x`
+while the request came to `127.0.0.1:<port>`: Next treats the rewrite as external and the page ends in a 307/308
+loop.
+
+Such an app binds `localhost` instead: `next dev -H localhost -p <port>` (and `next start`), canonical origin
+`http://localhost:<port>`, and its MapKit token and allowed origins name that origin. An app without locale
+rewrites keeps `127.0.0.1`. The port registry records which host each app uses.
 
 Containers keep their in-network ports; only ports published on the host follow these rules, and those are
 published on `127.0.0.1` too.

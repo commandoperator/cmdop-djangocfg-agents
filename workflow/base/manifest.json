@@ -1,5 +1,5 @@
 {
-  "version": "3.6.124",
+  "version": "3.6.125",
   "django_cfg": "2.4.221",
   "framework_releases": [
     "npm-v0.1.70",
@@ -221,7 +221,7 @@
     "base/host/disk-and-docker.md": "a1b81804f8f735986d975747592b1c8b4db2f24b12d003b5fbe6708035d5b733",
     "base/host/docker-builds.md": "340180215987307937a1ec21c5320b78d27c4c3b3e22cc5b4972fe267d41a601",
     "base/host/heavy-write-window.md": "be525cb8ff7e5ebfa02b08fb7876ecb5f93b70045ba8c208f6b9a6e4e4e737c4",
-    "base/host/local-origins.md": "da440c3edc37ff69c3a5d7c17e3946ad9b683480ab5e919aa3d2894d56d8e32d",
+    "base/host/local-origins.md": "1356dd0d584ac9b95fbed22972d9d977b8306c3877a1ab56c9e324d1ed4ec53a",
     "base/host/monitoring.md": "667d6689a38282bdf9bc75a3a7631d6596cb845b978994278fcbc123f60f4f8c",
     "base/host/previews.md": "8e25eea68485f2ea280b7ea54e3d885df6c98bab12eba58e5a68ecac179d4c2b",
     "base/integrations/notion-crm.md": "9abb829dd2cf638310697a7c012b88d3e292c051caceb2a81660794de793bfaa",
