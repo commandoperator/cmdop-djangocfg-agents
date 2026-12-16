@@ -48,12 +48,21 @@ later picture starts from that image, never from a text description again ([mast
 - **Wireframes are block compositions, not long reads.** Before drawing (Stage 5), list every
   block of the page: an ID, the user's job it serves, its priority, the real data, states and
   actions it holds, the existing component or pattern it uses, its place and weight at the wide
-  width and its reading order at the narrow one. The drawing then shows a real hierarchy: the
+  width, and separately whether and where it appears in the phone composition (next rule). The drawing then shows a real hierarchy: the
   focus or decision first, then conditional attention, collections, filters, supporting context,
   and disclosure or an inspector. Blocks are told apart by spacing, alignment, dividers or a
   shared boundary that means something, not a card around every row. The render
   ([wireframe to render](wireframe-to-render.md)) carries these same block IDs (owner,
   2026-12-03; CMDOP simple-interfaces W2/W3).
+- **The phone is its own composition.** A page's phone version is a separate, simpler composition
+  chosen per page family, not the desktop layout stacked into one column. Phone visitors come with
+  fewer, shorter tasks: the phone puts those first and defers the rest. Each page family gets its own
+  phone block list, wireframe and render at 390 (Stages 5 and 6), ordered for the phone rather than
+  inherited from the wide one. Content kept for search (long text, comparisons, reference blocks) is
+  not removed from the phone: search engines index the phone page (mobile-first indexing), so text
+  missing there is missing for search. It moves lower and collapses (a disclosure or accordion), and
+  the phone block list says so. Two compositions, not one layout fought over two screens (owner,
+  2026-12-16; one product's design guide, T23).
 - **Shell types.** Pick the shell the product needs: an application shell (a
   rail or sidebar, workspaces) or a site shell (header, full-width bands, a
   closing band, no rail). Wireframe frames follow the chosen shell at the
