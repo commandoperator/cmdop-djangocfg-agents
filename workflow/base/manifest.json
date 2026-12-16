@@ -1,5 +1,5 @@
 {
-  "version": "3.6.136",
+  "version": "3.6.137",
   "django_cfg": "2.4.221",
   "framework_releases": [
     "npm-v0.1.70",
@@ -207,7 +207,7 @@
     "base/custom-template/release-checklist.md": "7803da62a9629962b4278ce390fda85247467f9e563a4bca8a7201dbdf4e7baa",
     "base/custom-template/seo.check.example.json": "687e668ab1fdb8fa91a49d09265c13f94a11f8ae0d9a24be21b6c2a712b19078",
     "base/custom-template/stages.md": "f93368c6bbf8d8b7f897be56dd8935e87fffba12e714801b839b744b07fa71c8",
-    "base/design/README.md": "0d351f8154f5ca3274c5321bde9808d77d6cefaa33da631219a872e2ea430972",
+    "base/design/README.md": "17b476155d5d6aab569b6cc6b768d645e1a4ffa361647942a1f557e12200c67a",
     "base/design/brand.md": "d3e6d7ec936f8ac948bbea61fd21c53824d906953663bdb37156b5ee70464e50",
     "base/design/characters.md": "f70ee8dad4ffc14b4d805169de33b0fd1b9602a4dfd0597ef5b39d12b4b0fe25",
     "base/design/discover.md": "97b42d5e2d30f3dc33516b959a60629c6bd4862f71d0ea4766e946cc3bbd9987",
