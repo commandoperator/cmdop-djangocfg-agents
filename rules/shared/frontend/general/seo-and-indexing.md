@@ -31,6 +31,10 @@ never a blanket redirect to the home page (that is a soft 404).
 Check: view source on one page of each type: canonical, robots meta, title, description, `og:image`; the URL is in
 the sitemap and answers 200 to a Googlebot user agent.
 
+Search indexes the phone page (mobile-first indexing): text missing from the phone render is missing for search. A
+phone composition may move long or reference content lower and collapse it (a disclosure), never drop it; the design
+flow's rule "The phone is its own composition" (practice `design/README.md`) says how.
+
 ## Status codes tell the truth
 
 - A missing record answers **404** (gone for good: 410), never 200 with an empty page and never 500.

@@ -1,5 +1,5 @@
 {
-  "version": "3.6.135",
+  "version": "3.6.136",
   "django_cfg": "2.4.221",
   "framework_releases": [
     "npm-v0.1.70",
@@ -207,7 +207,7 @@
     "base/custom-template/release-checklist.md": "7803da62a9629962b4278ce390fda85247467f9e563a4bca8a7201dbdf4e7baa",
     "base/custom-template/seo.check.example.json": "687e668ab1fdb8fa91a49d09265c13f94a11f8ae0d9a24be21b6c2a712b19078",
     "base/custom-template/stages.md": "f93368c6bbf8d8b7f897be56dd8935e87fffba12e714801b839b744b07fa71c8",
-    "base/design/README.md": "559adc309753b759a4df31936e982ba6f908aaa221b97c436eb7c878db22fdaa",
+    "base/design/README.md": "0d351f8154f5ca3274c5321bde9808d77d6cefaa33da631219a872e2ea430972",
     "base/design/brand.md": "d3e6d7ec936f8ac948bbea61fd21c53824d906953663bdb37156b5ee70464e50",
     "base/design/characters.md": "f70ee8dad4ffc14b4d805169de33b0fd1b9602a4dfd0597ef5b39d12b4b0fe25",
     "base/design/discover.md": "97b42d5e2d30f3dc33516b959a60629c6bd4862f71d0ea4766e946cc3bbd9987",
@@ -365,7 +365,7 @@
     "rules/frontend/general/localisation.md": "a8d8dc08ad24660f14151369f9a0c186a234116557b17c7f4bea6a0f57970c73",
     "rules/frontend/general/navigation-layout-and-responsive.md": "208fbd388af748ec4f4018ede78dbf97c89987c0102be6fa7fa00d443a4aaa3b",
     "rules/frontend/general/product-ux.md": "e94d99689d21fa102662f667b1f61829c9f4de28cc4c4c33b4fe976486d8c3f3",
-    "rules/frontend/general/seo-and-indexing.md": "bdddb0add4e917ccd303b41f5ea5250befe98736ac34996d0155ca5ae2bfa650",
+    "rules/frontend/general/seo-and-indexing.md": "2852853d4d723034fc9c0e57517b30ac18c397e1062b8b2075fbe108008d6ad8",
     "rules/frontend/general/state-and-data.md": "c041b26c29d33a7610ebf3bbe4aef26b7644c26446eb091b84a381825d85f6a4",
     "rules/frontend/general/stylesheets-and-class-lists.md": "9c138e3ee603c66c671d1578683c7433286e2357e60d14f18ff29d6e99a997ab",
     "rules/frontend/general/tokens-themes-and-styles.md": "ca2ef3d471bb0d8c73e123dd013f82f1b797b5db141d99c3d8bc6dc296379072",

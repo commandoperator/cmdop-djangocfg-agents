@@ -61,8 +61,9 @@ later picture starts from that image, never from a text description again ([mast
   inherited from the wide one. Content kept for search (long text, comparisons, reference blocks) is
   not removed from the phone: search engines index the phone page (mobile-first indexing), so text
   missing there is missing for search. It moves lower and collapses (a disclosure or accordion), and
-  the phone block list says so. Two compositions, not one layout fought over two screens (owner,
-  2026-12-16; one product's design guide, T23).
+  the phone block list says so. Share components between the two where reuse is easier, but not as a
+  rule: sometimes the phone needs its own part. Two compositions, not one layout fought over two
+  screens (owner, 2026-12-16; one product's design guide, T23).
 - **Shell types.** Pick the shell the product needs: an application shell (a
   rail or sidebar, workspaces) or a site shell (header, full-width bands, a
   closing band, no rail). Wireframe frames follow the chosen shell at the
