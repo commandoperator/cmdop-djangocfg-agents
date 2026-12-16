@@ -69,7 +69,7 @@ Prefer these roles:
 | Forms | `input`, `ring` |
 | Status | `success`, `warning`, `destructive`, `info` and their background/border/foreground pairs |
 | Navigation | `sidebar-background`, `sidebar-foreground`, `sidebar-accent`, `sidebar-border` |
-| Data visualization | `chart-1` through `chart-5` |
+| Data visualization | `chart-1` through `chart-5`, and `chart-N-foreground` for text drawn on that colour |
 
 ### What each token paints
 
@@ -83,6 +83,17 @@ paints with them, not by what the name suggests. In ui-core:
 | `--accent`, `--accent-foreground` | The hover surface of ghost and outline controls and the highlighted menu row | No: a quiet neutral |
 | `--input` | A field's background | No: the field surface |
 | `--border` | A field's and a container's edge | No: a neutral line |
+
+Text drawn **on** a coloured fill takes that fill's pair, never `background`,
+`foreground` or `white`: a label inside a bar on `--chart-2` is
+`fill-chart-2-foreground`, like a button label on `--primary` is
+`--primary-foreground`. `background` is dark in dark mode and gives grey text on
+a bright series colour (chart gallery, 2026-12-16). In a chart, pass a label's
+colour as `fill="var(--…)"`: Recharts 3.11 writes it inline, so a `fill-*`
+class on a Recharts label does nothing. A theme or preset that sets
+`--chart-N` sets `--chart-N-foreground` in the same block (white or ink,
+whichever has the higher APCA contrast); `chart-foreground.test.ts` checks both.
+Our colour tokens are full colours: `var(--x)`, never `hsl(var(--x))`.
 
 Mapping the brand to `--accent` fills every ghost button with it on hover;
 mapping a border grey to `--input` gives grey, heavy fields (one product,
