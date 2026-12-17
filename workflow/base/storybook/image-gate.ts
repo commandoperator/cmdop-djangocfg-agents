@@ -30,6 +30,29 @@ export async function assertStoryImages(storyId: string, root: ParentNode = docu
   if (broken.length) throw Error('Story "' + storyId + '" has ' + broken.length + ' broken or unresolved image(s):\n' + broken.map(label).join('\n'));
 }
 
-export async function checkStoryImages(context: { id: string }): Promise<void> {
-  if ('__vitest_browser__' in globalThis) await assertStoryImages(context.id);
+/**
+ * Images from another site make a story depend on that site being up: one pravatar.cc hiccup turned a Stage 2 run red
+ * (2026-12-16). Opt-in: a Storybook turns it on with the global parameter `forbidExternalImages: true` once its stories
+ * have local placeholders (the framework's own keeps them in `public/workbench/img/`). A story whose component must
+ * load remote images (map tiles) then opts out with `parameters: { externalImagesAllowed: true }`.
+ */
+export function assertNoExternalImages(storyId: string, root: ParentNode = document): void {
+  const external = Array.from(root.querySelectorAll<HTMLImageElement>('img')).filter((image) => {
+    const source = image.currentSrc || image.getAttribute('src') || '';
+    try {
+      const url = new URL(source, document.baseURI);
+      return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin !== location.origin;
+    } catch { return false; }
+  });
+  if (external.length) {
+    throw Error('Story "' + storyId + '" loads ' + external.length + ' image(s) from another site; use local placeholders or parameters.externalImagesAllowed:\n'
+      + external.map(label).join('\n'));
+  }
+}
+
+export async function checkStoryImages(context: { id: string; parameters?: Record<string, unknown> }): Promise<void> {
+  if (!('__vitest_browser__' in globalThis)) return;
+  const parameters = context.parameters ?? {};
+  if (parameters.forbidExternalImages === true && !parameters.externalImagesAllowed) assertNoExternalImages(context.id);
+  await assertStoryImages(context.id);
 }
