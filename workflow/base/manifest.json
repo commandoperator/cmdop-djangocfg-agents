@@ -1,5 +1,5 @@
 {
-  "version": "3.6.154",
+  "version": "3.6.155",
   "django_cfg": "2.4.223",
   "framework_releases": [
     "npm-v0.1.70",
@@ -277,7 +277,7 @@
     "base/storybook/live-first.md": "7a98b259a835586c91944d02c5c27c2a4043e90e340f11a5712189af7d8bd1d6",
     "base/storybook/pair.mjs": "4e92302fc50a614163e77956fccda583a3dee60da4b4a84c82c665d9667e348e",
     "base/storybook/storybook-dev.mjs": "5db8717baa632fd9c31743476dc6f8e2eeba2326406f12e02b2d1446eaa5c053",
-    "base/storybook/structure.md": "1025c18f28f6918dbf8c078db5d1b271b8992fa05b0ddc7e081f71f454bbdae6",
+    "base/storybook/structure.md": "51047a7428db62a18e9a487e12f9544bd555a49a369f1085d97ef6f2bb84cd1a",
     "base/teamwork/concurrency.md": "3133b535857ba66dd47ab637ef0583579f51746208004495600a97b53e6ed230",
     "base/teamwork/hooks-and-permissions.md": "3a068d52f3ceb384fd8427f1871f166ca0812eb32ad5766b3d4d590f6840a5ad",
     "base/teamwork/lane-audit.md": "0c24b5abce8f5d38aeb4eefe8a0ce36ff90f9898cfe9dca71128c404a219c2c8",

@@ -18,7 +18,14 @@ framework's own) is ordered by package, then component, and is not covered here.
 | `Reference` | What the build is compared with: approved HTML/visual references per platform and job, `Compare`, `Shared patterns`, `Research`, `Exploration`, the backward-design picks | live components |
 | `Components` | `UI primitives` (button, card, select, ...) then `Shared` product views by job, used by the pages | whole pages, fixtures bound to one host |
 | `Integration` | Adapters that bind components to a host (per platform, then job) and shared integration fixtures | design work |
-| `Legacy` | Old layouts and flows kept for history, `Previous layouts` and per platform | anything to be promoted again |
+
+There is no `Legacy` root (owner, 2026-12-17). When a page in `Current design`
+is replaced, its old stories are deleted together with the old renderer, in the
+same change or the next one; the story IDs leave the baseline in that change.
+History and rollback are git, not a second renderer kept alive in Storybook: a
+kept old layout is still built, type-checked and played, keeps imports to code
+nobody ships, and is mistaken for a reference. An old layout worth comparing
+against is a picture or a link to the commit in the plan, not a story.
 
 Set the order once in `.storybook/preview` (`storySort.order` with the roots
 above; a `Welcome` or docs page may come first). No custom manager tree.
@@ -38,8 +45,8 @@ above; a `Welcome` or docs page may come first). No custom manager tree.
   where they differ (system chrome, navigation); otherwise one story with both
   frames.
 - **Status is a place, not a word in the title**: an unaccepted render lives
-  under `Render candidates/Unaccepted`, an accepted one moves; an old layout
-  moves to `Legacy`. Titles never say "new", "v2", "final" or "old".
+  under `Render candidates/Unaccepted`, an accepted one moves; a replaced page
+  is deleted (see above). Titles never say "new", "v2", "final" or "old".
 - **Wireframes are grouped by flow** (entry and account, core and inspection,
   activity, notifications), each story one flow with its screens in order.
 - **One story, one place.** A component lives in `Components`; a page imports it.
