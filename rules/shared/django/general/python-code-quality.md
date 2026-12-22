@@ -3,7 +3,7 @@ title: Python Code Quality
 status: current
 version: "2.0"
 audience: backend, agents
-last_reviewed: 2026-11-18
+last_reviewed: 2026-12-22
 ---
 
 # Python Code Quality
@@ -102,7 +102,10 @@ question drift, and the drift is silent until they disagree in production.
   request or job.
 - Delete dead code rather than parking it. "Kept for symmetry" and "a future
   caller will need it" are not reasons — and a dead helper whose behaviour is
-  the defect you just fixed will be found by name and reused.
+  the defect you just fixed will be found by name and reused. This is about a
+  project's internals. A published package, module or public setting is not dead
+  because no import was found: removing it needs its own reason, a search of
+  every consuming project and the owner's yes.
 - A parameter no production path sets is dead even when a test keeps it valid.
 
 ## Comments

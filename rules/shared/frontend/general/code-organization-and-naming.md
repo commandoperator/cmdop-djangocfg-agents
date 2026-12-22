@@ -3,7 +3,7 @@ title: Code Organization and Naming
 status: current
 version: "3.0"
 audience: frontend, agents
-last_reviewed: 2026-09-01
+last_reviewed: 2026-12-22
 ---
 
 # Code Organization and Naming
@@ -666,9 +666,28 @@ output, and the wrong reading is the one that looks like a finding.
 
 ## 7. Where dead code hides
 
+### Published surface is not dead code
+
+This section is about an application's or package's INTERNALS. A published
+package, its subpath exports, a reusable module and a public option are building
+blocks: projects outside the repository use them, and the next project may.
+
+- **MUST NOT remove one, or propose it, because no consumer was found.** Zero
+  imports tells you what a removal would break today, not whether the block is
+  needed.
+- **"No consumer in this repo" is not "no consumer".** One plan said so of two
+  subpaths of a published widget; the removal was proposed on that line, and a
+  search of the other projects found one of them on a live page.
+- A removal needs its own reason (broken, insecure, replaced by a named
+  successor), a search of every consuming project, and the owner's yes. Put the
+  search result into the question.
+- To shed a heavy dependency, first change what is inside and keep the entry.
+
+### Internals
+
 Every one of these was found in the state described:
 
-- **A barrel export with no consumer.** Delete the export first; the file's
+- **An internal barrel export with no consumer.** Delete the export first; the file's
   real reachability becomes visible immediately. One barrel published 14 symbols
   of which **12 had no importer anywhere** — four panel sections, a tone chip
   and an entire formatting surface, all public API that nothing reached for. It

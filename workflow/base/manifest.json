@@ -1,6 +1,6 @@
 {
-  "version": "3.6.160",
-  "django_cfg": "2.4.224",
+  "version": "3.6.161",
+  "django_cfg": "2.4.225",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -175,7 +175,8 @@
     "pypi-v2.4.221",
     "pypi-v2.4.222",
     "pypi-v2.4.223",
-    "pypi-v2.4.224"
+    "pypi-v2.4.224",
+    "pypi-v2.4.225"
   ],
   "files": {
     "base/README.md": "2e8c85940fde29ad49fe91e6aafe00f14b40d8b1c767564d10ffb5152b66bdf5",
@@ -350,7 +351,7 @@
     "rules/django/general/models-migrations-and-transactions.md": "599b0de164707f6fd94b4aabeae9c3442e3ca066e7160ed6acc0fdf8fefb2ce0",
     "rules/django/general/nested-apps-and-super-apps.md": "a45d817509d12fd3af01d7cb142273330afd9d031b2076c4d911d637585ddd46",
     "rules/django/general/observability-and-incidents.md": "953eac2d5b37c7600e62db368f5e178d51641e07249dfb685c9e19e42c37648d",
-    "rules/django/general/python-code-quality.md": "8553b040870ae99d77a3fe8bf7cff03eba6b3a9a6a13a8456a3e8e9e25bad804",
+    "rules/django/general/python-code-quality.md": "9403ed1f48d353caa2def573005890539c9f8f4f44b5d55d55381858da561d82",
     "rules/django/general/security-and-tenancy.md": "46f476ee4705a9e4e6e5cce0b23e76cbc66491c35909ff5db942ee8c389bd4b0",
     "rules/django/general/services-errors-and-integrations.md": "493a02a7eac9406a2b375a4b927913410e89eab601b646121b6857cc112bb41a",
     "rules/django/general/testing-and-verification.md": "9b31fdb74f429966b1b03e42c13e673345d19d6aabc1495802b8f2bec899f422",
@@ -373,7 +374,7 @@
     "rules/frontend/general/accessibility-content-and-i18n.md": "daa7e03c19dfecef2ceb204064979e52d9daa9e1466ad655da9b908057b318fa",
     "rules/frontend/general/agent-ready-development.md": "b5e4f7a9ecd95e5c2abc019f7ff1ce1bacf600119ca4e2593c87bf79912df654",
     "rules/frontend/general/architecture-and-ownership.md": "b060d4cbb17df7f5a61a10f9f13cb5dc1abd92df8c2d8dc860a485bb108ba8c8",
-    "rules/frontend/general/code-organization-and-naming.md": "a6c3afa274a7ae817655b7ec25949886c7a19dc25c1ce3f068a7a17fa313553b",
+    "rules/frontend/general/code-organization-and-naming.md": "81daa4c2672653a37109b835ff849ce729c673ea66c41db101c394fb4b3f81ef",
     "rules/frontend/general/comments-and-code-narration.md": "0096743c4ffe4be6611f628d4342d36493f6e796c2874591d1fcfc74ba0599f6",
     "rules/frontend/general/components-and-interactions.md": "2358bec1642dfa647ae437024f6a1b27c68982ad7dbc591717ea6c5dde3dae6d",
     "rules/frontend/general/declarative-routes.md": "055980dfcbb3e6a6cf82fde62f05cbd9ca56bbc94081ba7568439f444c23d5b9",
