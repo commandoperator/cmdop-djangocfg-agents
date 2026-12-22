@@ -1,6 +1,6 @@
 {
-  "version": "3.6.165",
-  "django_cfg": "2.4.228",
+  "version": "3.6.166",
+  "django_cfg": "2.4.229",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -180,7 +180,8 @@
     "pypi-v2.4.225",
     "pypi-v2.4.226",
     "pypi-v2.4.227",
-    "pypi-v2.4.228"
+    "pypi-v2.4.228",
+    "pypi-v2.4.229"
   ],
   "files": {
     "base/README.md": "2e8c85940fde29ad49fe91e6aafe00f14b40d8b1c767564d10ffb5152b66bdf5",
@@ -362,7 +363,7 @@
     "rules/frontend/djangocfg/README.md": "ccd16a393e707eebe3ebea0f2a177a3ea2a690b2ad0614aff47c23f16bd1a07b",
     "rules/frontend/djangocfg/api-and-others.md": "fd00236f0196c94b4430d1f037b405cd4b41a2da556e7cc358bf0527b13d5b6a",
     "rules/frontend/djangocfg/app-icons.md": "a65d0bcf156e9509d3b490f235895e06294865b372180c4ee3caa6372934dfd2",
-    "rules/frontend/djangocfg/assistant.md": "0f143133e7a97960481f3f7a0105464acb1a6b6f4afc71589546a2706bcc390a",
+    "rules/frontend/djangocfg/assistant.md": "430e1d72042df7693efe7abb19351da3a9542817a9f29e0040f93280059977df",
     "rules/frontend/djangocfg/choosing.md": "300ee78796ea7de21bd6ec2f91f838be30b1ca2f8c42ce52006a849b82bf6352",
     "rules/frontend/djangocfg/editing-and-publishing.md": "ef9ae5fa19f84f82a1d3c99749ae914286357865eda268e394f6bc961f42fcb8",
     "rules/frontend/djangocfg/layouts.md": "3543d85f6c5d77353238d6572f47b5483563753e60cac4f81f83b8a0ab8ddb64",

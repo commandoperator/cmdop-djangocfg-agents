@@ -216,7 +216,7 @@ own `ChatMenu` and the frame contract `docked={open}`, `onOpenChange`, no
 *   `make gen` fails with "Unsupported Node version" -> the shell is on Node 16; `nvm use 24`.
 *   Editing the widget in a consumer's `node_modules` or a vendored copy -> edit upstream.
 *   ⌘J does nothing in a host -> the frame binds it only when it gets `onOpenChange` (and the installed widget is any `widget-chat`, which holds the assistant since 8 Nov 2026); `hotkey={false}` turns it off. A host whose assistant is sometimes absent passes `onOpenChange` only then.
-*   Chat opens full-screen after a reload on a narrow window -> the host restored "open" without a width check, or draws `tablet="sheet"`: pass `restoreFrom: 1280` to `createAssistantUi` (default 768: the floating window comes back, a phone's sheet does not).
+*   Chat opens full-screen after a reload on a narrow window -> the host restored "open" without a width check; use `createAssistantUi`, which leaves a full-screen sheet closed (with `tablet="sheet"` before `widget-chat` 0.1.88: pass `restoreFrom: 1280`).
 *   The panel is closed after every reload -> the host keeps `docked` in its own `useState`; use `createAssistantUi()` and `ui.useRestore()`, which remember by default (`widget-chat` 0.1.87).
 *   The chat competes with the page on a narrow window -> the host kept its own `WIDE` media query; delete it; the frame docks from 1280 by default.
 *   Every visitor sees "Sign in" although signed in -> no `AuthProvider` of `@djangocfg/api/auth` above the assistant (outside it everyone is a guest); or `@djangocfg/api` is missing (a peer dependency of the widget).
