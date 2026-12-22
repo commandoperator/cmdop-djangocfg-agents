@@ -1,5 +1,5 @@
 {
-  "version": "3.6.159",
+  "version": "3.6.160",
   "django_cfg": "2.4.224",
   "framework_releases": [
     "npm-v0.1.70",
@@ -91,6 +91,7 @@
     "npm-v2.1.758",
     "npm-v2.1.759",
     "npm-v2.1.760",
+    "npm-v2.1.761",
     "pypi-v2.4.141",
     "pypi-v2.4.142",
     "pypi-v2.4.143",
@@ -361,7 +362,7 @@
     "rules/frontend/djangocfg/editing-and-publishing.md": "ef9ae5fa19f84f82a1d3c99749ae914286357865eda268e394f6bc961f42fcb8",
     "rules/frontend/djangocfg/layouts.md": "3543d85f6c5d77353238d6572f47b5483563753e60cac4f81f83b8a0ab8ddb64",
     "rules/frontend/djangocfg/localisation.md": "4bc9898b7bfdf7229ffdf2de20950b3eedc84c122c6abcabea2b6a6d5b474b14",
-    "rules/frontend/djangocfg/nextjs.md": "2e74db0472172e98d698f9360c2ccd73c27875da8e413804b2b1c782f3abc2be",
+    "rules/frontend/djangocfg/nextjs.md": "213168e43ecb787c8167553167582174fa0518911239f6b60f5d0215375fcbcd",
     "rules/frontend/djangocfg/overview.md": "6a29eab12deb40bffc24eaac416b093de48eb910fb724a4d12eb4d5451ab3c30",
     "rules/frontend/djangocfg/realtime.md": "24d55717fdc84bb1185011d18ffbdf8e95c6263a332809694b634e614925a56e",
     "rules/frontend/djangocfg/ui-core-components.md": "32f32235ce53d56bafd950d723dc26b0d1d3df0f6cd5a43d1057e1bb96fdd38c",

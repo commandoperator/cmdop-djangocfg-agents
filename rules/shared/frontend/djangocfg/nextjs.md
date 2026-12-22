@@ -3,7 +3,7 @@ title: "@djangocfg/nextjs"
 status: current
 version: "2.1"
 audience: frontend, agents
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-22
 ---
 
 # `@djangocfg/nextjs`
@@ -71,6 +71,17 @@ Distinguish the caches:
 - Explicit server data/fetch: force-no-store read bypass may still
   write through unstable_cache in these versions. Keep useful bounded
   fixed-family reads and review redundant retention against Django.
+- A cached `fetch` (`next.revalidate`) is keyed by its URL, body and all request
+  headers except `traceparent`/`tracestate`. One header that changes per call
+  (request id, timestamp, signature) means no hit ever: each answer is a new
+  file and Django gets every request. Check both sources: headers your code or
+  service identity adds, and the generated client's own (`@djangocfg/api`
+  up to 2.1.760 sends `X-Client-Time` from the server too; there pass
+  `headerPolicy: 'explicit'` on public calls and set `Accept-Language` yourself).
+  Where a header must change, cache the result by name and parameters
+  (`unstable_cache`), never drop a required signature. `Authorization` is in the
+  key as well: signed-in answers are stored per token, so keep private reads
+  `no-store`. Prove it with two identical requests and one hit on Django.
 - Route/tag metadata and process RSS require their own measured
   bounds. A payload LRU or custom handler is not a universal cap.
 - The image optimizer has a separate disk budget. In these tested
