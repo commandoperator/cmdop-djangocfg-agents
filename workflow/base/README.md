@@ -124,6 +124,7 @@ links and commands to them.
 | [stages.md](release/stages.md) | Hub: one environment per stage per project, owners, roadmap, release checklist, promotion by commit, labs and kept builds |
 | [data-safety.md](release/data-safety.md) | Backups versus the release dump, MANIFEST, restore drills, large data, retention |
 | [site-replacement.md](release/site-replacement.md) | Replacing a live site: the candidate at `new.<domain>`, cutover, search steps |
+| [switch-without-a-gap.md](release/switch-without-a-gap.md) | Replacing a web container behind Traefik so that no visitor gets a 404 |
 | [performance.md](release/performance.md) | Fast pages: cache and cheaper queries before hardware, and the speed gate |
 | [seo.md](release/seo.md) | SEO gate before and after a public release, and its upkeep |
 | [ai-agent-policy.md](release/ai-agent-policy.md) | Telling AI agents a site is off-limits, and what each signal does and does not do |

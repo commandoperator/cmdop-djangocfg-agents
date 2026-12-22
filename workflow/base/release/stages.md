@@ -16,6 +16,7 @@ work inside a stage; this page is the order between them.
 | this page | The stages, their environments, exits, owners, labs and kept builds |
 | [custom-template/release-checklist.md](../custom-template/release-checklist.md) | The release checklist, copied into the roadmap plan before stage 4 |
 | [site-replacement.md](site-replacement.md) | A new site or redesign: `new.<domain>` first, cutover and search steps |
+| [switch-without-a-gap.md](switch-without-a-gap.md) | Replacing a web container: the twin, the drain, the measurement |
 | [data-safety.md](data-safety.md) | Data before a release: host backup versus the release dump, restore proof, the way back for data |
 | [ai-agent-policy.md](ai-agent-policy.md) | Telling AI agents a site is off-limits, checked at stage 3 |
 | [multi-agent-lanes.md](../teamwork/lanes.md) | Capacity, claims, retirement and coordination |

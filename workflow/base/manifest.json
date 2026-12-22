@@ -1,6 +1,6 @@
 {
-  "version": "3.6.169",
-  "django_cfg": "2.4.230",
+  "version": "3.6.170",
+  "django_cfg": "2.4.231",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -184,10 +184,11 @@
     "pypi-v2.4.227",
     "pypi-v2.4.228",
     "pypi-v2.4.229",
-    "pypi-v2.4.230"
+    "pypi-v2.4.230",
+    "pypi-v2.4.231"
   ],
   "files": {
-    "base/README.md": "2e8c85940fde29ad49fe91e6aafe00f14b40d8b1c767564d10ffb5152b66bdf5",
+    "base/README.md": "58cce84ca2dac4e6dedeb242de754ea0a7cc9a8a6e3b5228c56f6da24da960ce",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
     "base/custom-template/Makefile.practice": "9042c032ab85f58abe8d89ca52645fd6518844f90c5adbd866ecb12731c16aa3",
     "base/custom-template/README.md": "01f196daa65f9838ee728ebd5645124be4f09f6733e1c6ab09b6d99975bbcbda",
@@ -272,7 +273,8 @@
     "base/release/performance.md": "631f17ac04b3a5b7401fe1bbcfa82fbe341d0cd65b68e01702141da7b1630087",
     "base/release/seo.md": "4177b7818849ef2a69b8a618a8aac5e9d11b2b72d06acb16ec2adfdc6d7d309b",
     "base/release/site-replacement.md": "61b5f2b1bdea6385871dc708c9fb2a0f8908a725adc782503a01fb1dcbc181ab",
-    "base/release/stages.md": "3c18ce835f2a79f38e3e575ccefff9d691209e0de87c4a065c63ba91849d3304",
+    "base/release/stages.md": "de6ca3bf73c59f7d84a7f9f35daa702c00ab2bd34bc25f867ba19781a4111b24",
+    "base/release/switch-without-a-gap.md": "9bbd63abd3f4154b8d82fc69911e94ef5ebdf416f24807958ca1e786eb7a7d6f",
     "base/session-start.sh": "947b32d0cc55cd9db6ebcd14ed9d55039b0c4dcf553014a3e271568c456e439b",
     "base/skills/README.md": "3de145295daaad71bb374517a4840929e988b0284b4198265e8570d153b1ae18",
     "base/skills/design-directions/SKILL.md": "b793f47d05fd2f84f5dd000fb619455ee383d8d7c01160b64ad51cb3d37fdfbf",
