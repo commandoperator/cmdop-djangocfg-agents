@@ -1,6 +1,6 @@
 {
-  "version": "3.6.187",
-  "django_cfg": "2.4.239",
+  "version": "3.6.188",
+  "django_cfg": "2.4.240",
   "framework_releases": [
     "npm-v0.1.70",
     "npm-v0.1.71",
@@ -202,7 +202,8 @@
     "pypi-v2.4.236",
     "pypi-v2.4.237",
     "pypi-v2.4.238",
-    "pypi-v2.4.239"
+    "pypi-v2.4.239",
+    "pypi-v2.4.240"
   ],
   "files": {
     "base/README.md": "58cce84ca2dac4e6dedeb242de754ea0a7cc9a8a6e3b5228c56f6da24da960ce",
@@ -317,7 +318,7 @@
     "base/teamwork/lane-lifecycle.md": "89645bd0eddf6bf828a87c06212374b5e227a6e47b15d41fd21ad067fffed0ec",
     "base/teamwork/lanes.md": "700b2f2de86687cdc867435f8a4a219dad47565652d6fdea4302d25fedcdc6b5",
     "base/teamwork/plans-and-journal.md": "4e68e3195567442854ad4003125e9781ea7db8fa1a3925c13ef1feffef7c30e0",
-    "base/teamwork/working-rules.md": "85931be81446c5a93d8fc575062dd3c3904b1dbc438a3acde0cf28959bc88c70",
+    "base/teamwork/working-rules.md": "957dfbb0c2a929de8cdb12a5c055f56de32b1722febfd965c2806b01c614e0a3",
     "base/teamwork/working-together.md": "91278bc98585f12a5e340c5050cf2e7be1acabeecaf772bc9ad5216357c2e23f",
     "base/tools/credential-gate.py": "fd8039bfe1f22920f24189d7f0be336d53d019f14b322f9ba61a7592b22c885f",
     "base/tools/credential-gate.test.py": "af0262097e59f929d78cc2e2c456153751e6103305b6666a191e317cb8992b0a",

@@ -3,7 +3,7 @@ title: Working rules
 status: current
 version: "1.0"
 audience: agents, developers, maintainers
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-23
 ---
 
 # Working rules
@@ -23,6 +23,13 @@ Rule strength: **MUST** is a gate and the work stops if it fails. **SHOULD**
 is the default; a departure is written down with the reason. **MAY** is
 optional. A conflict nobody has decided goes to the owner as one question with
 a recommendation. It is never settled by improvising.
+
+## What the owner has closed
+
+- **GDPR, cookie banners and consent** are the owner's to raise (2026-12-23). Start no work, question, proposal or
+  hold because of them; when the owner asks, do it. Unchanged: private data stays private (access rights, secrets, no
+  customer data to outsiders), a page never says something untrue about what the site does, and whoever unsubscribed or
+  asked not to be contacted is left alone.
 
 ## Mindset
 
