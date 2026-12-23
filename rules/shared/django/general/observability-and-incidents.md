@@ -3,7 +3,7 @@ title: Observability and Incident Response
 status: current
 version: "2.1"
 audience: backend, platform, support, agents
-last_reviewed: 2026-11-18
+last_reviewed: 2026-12-22
 ---
 
 # Observability and Incident Response
@@ -107,6 +107,26 @@ incident ownership**. Two constraints:
   `Payment 12000` and `Payment 5000` are two facts. A message that must always
   go out (a one-time code) opts out per call. In django-cfg this is
   `TelegramConfig.dedupe`; see [the capability map](../djangocfg/capability-map.md).
+
+## A process that runs and answers nobody
+
+An ASGI worker can hang with its event loop blocked: it is alive, uses no CPU, logs nothing and answers no request.
+
+- **MUST** have `asgiref` 3.12.1 or later, **PREFER** 3.14.0, in the lock of every ASGI project (`grep -A1 'name = "asgiref"' uv.lock`). With an
+  older one a visitor who leaves at an unlucky moment hangs the worker for good; anybody can provoke it from outside.
+  Raise it alone: `uv lock --upgrade-package asgiref`.
+- With asgiref before 3.14.0 a broken-off request may leave an ERROR line "CurrentThreadExecutor already quit or is
+  broken" from Django's `request_finished`. It is noise: with the django-cfg middleware no database connection is lost.
+  Raise asgiref to 3.14.0 instead of filtering it: no such line in 162,000 aborted requests.
+- **MUST** let the health check make a real HTTP request to the application, with a timeout of a few seconds. A check that
+  the port is open or the process exists says nothing here.
+- Docker's `healthcheck` only marks the container `unhealthy`. It restarts nothing, and `restart: unless-stopped` acts only
+  when the process ends. **MUST** name what does the restart.
+- **PREFER** a timer on the host that restarts containers marked `unhealthy`, logs each restart and sends an alert.
+  **MUST NOT** mount the Docker socket into a container for this: that is root on the host.
+- With several workers a check may reach a healthy one while another hangs. Do not take one good answer for all of them.
+- uvicorn's own worker check does not see it: the worker answers the ping from another thread.
+- Before the restart, save the stacks if you can (`kill -ABRT` with `PYTHONFAULTHANDLER=1`): a restart erases the cause.
 
 ## Health is a column on the row it describes
 

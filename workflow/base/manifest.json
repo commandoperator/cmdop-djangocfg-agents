@@ -1,5 +1,5 @@
 {
-  "version": "3.6.173",
+  "version": "3.6.174",
   "django_cfg": "2.4.232",
   "framework_releases": [
     "npm-v0.1.70",
@@ -97,6 +97,7 @@
     "npm-v2.1.764",
     "npm-v2.1.765",
     "npm-v2.1.766",
+    "npm-v2.1.767",
     "pypi-v2.4.141",
     "pypi-v2.4.142",
     "pypi-v2.4.143",
@@ -363,7 +364,7 @@
     "rules/django/general/logging-call-sites.md": "24343cec1e0f41f70e90907fe7a0580ef7d8eddbbabbfec282ef2511f7fd93a6",
     "rules/django/general/models-migrations-and-transactions.md": "599b0de164707f6fd94b4aabeae9c3442e3ca066e7160ed6acc0fdf8fefb2ce0",
     "rules/django/general/nested-apps-and-super-apps.md": "a45d817509d12fd3af01d7cb142273330afd9d031b2076c4d911d637585ddd46",
-    "rules/django/general/observability-and-incidents.md": "953eac2d5b37c7600e62db368f5e178d51641e07249dfb685c9e19e42c37648d",
+    "rules/django/general/observability-and-incidents.md": "790cd7dcc031aaf7a5db19e324bc519e0792af31b149d793ed810ea39d069e2b",
     "rules/django/general/python-code-quality.md": "9403ed1f48d353caa2def573005890539c9f8f4f44b5d55d55381858da561d82",
     "rules/django/general/security-and-tenancy.md": "46f476ee4705a9e4e6e5cce0b23e76cbc66491c35909ff5db942ee8c389bd4b0",
     "rules/django/general/services-errors-and-integrations.md": "493a02a7eac9406a2b375a4b927913410e89eab601b646121b6857cc112bb41a",
