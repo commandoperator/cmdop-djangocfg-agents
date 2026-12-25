@@ -1,17 +1,29 @@
 ---
 title: Working with the django-cfg Framework
 status: current
-version: "2.0"
+version: "2.1"
 audience: backend, platform, agents
-last_reviewed: 2026-11-18
+last_reviewed: 2026-12-25
 ---
 
 # Working with the django-cfg Framework
 
 This service is a django-cfg project, not a Django project with a third-party
 dependency. Use the framework deliberately where it owns configuration, app
-registration, OpenAPI generation, RQ, admin, LLM, Telegram or MCP; keep this
-product's domain behaviour here unless it is genuinely reusable.
+registration, OpenAPI generation, RQ, admin, LLM, Telegram or MCP.
+
+## In the framework or in this project
+
+**In this project, by default.** The framework is not a dump for everything that could be shared: each addition
+brings its dependencies, migrations and faults to every project that uses it. Ask for a change there only when
+
+- something the framework already does is broken or lacks a small piece, or
+- two projects need the same thing now, with the same meaning. Name both.
+
+"It looks general", "somebody may need it one day" and "it would be off by default" are not reasons. Build it here as
+one app that imports nothing else of the product; when a second project needs it, it
+returns upstream with what you learned (`@workflow/base/upstream/work-returns-upstream.md`). What to do,
+when, for whom and in which words stays in the project always.
 
 ## Local source paths
 

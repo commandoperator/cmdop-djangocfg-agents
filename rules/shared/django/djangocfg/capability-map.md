@@ -94,7 +94,8 @@ project does not yet use.
    [`working-with-the-framework.md`](./working-with-the-framework.md).
 3. **Decide whether the behaviour is reusable framework policy or this
    product's domain policy.** This is the upstream-vs-here question and it is
-   answered before code is written, not after.
+   answered before code is written, not after. The default is this project:
+   [the test](./working-with-the-framework.md#in-the-framework-or-in-this-project).
 4. **Prefer composition through a small adapter** over deep or internal
    imports. An adapter is one file to change when the framework moves; a
    scattered internal import is a search.

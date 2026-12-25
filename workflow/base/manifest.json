@@ -1,6 +1,6 @@
 {
-  "version": "3.6.218",
-  "django_cfg": "2.4.257",
+  "version": "3.6.219",
+  "django_cfg": "2.4.258",
   "framework_releases": [
     "npm-v0.1.100",
     "npm-v0.1.70",
@@ -233,7 +233,8 @@
     "pypi-v2.4.254",
     "pypi-v2.4.255",
     "pypi-v2.4.256",
-    "pypi-v2.4.257"
+    "pypi-v2.4.257",
+    "pypi-v2.4.258"
   ],
   "files": {
     "base/README.md": "58cce84ca2dac4e6dedeb242de754ea0a7cc9a8a6e3b5228c56f6da24da960ce",
@@ -395,9 +396,9 @@
     "rules/django/djangocfg/admin/patterns-and-safety.md": "e6c7a3ae49519cfc924a711fa0aa99616c55878570ea1cf40c9186f2338cbe69",
     "rules/django/djangocfg/admin/reference.md": "b6241bc8abe3789191b4a6f2788ec7c73daad3a08fe3d5288336d48b68e2353a",
     "rules/django/djangocfg/assistant.md": "2dca154e3a58350f6ef501089001e31241a419d045cb7ea294a36e62f9d0014c",
-    "rules/django/djangocfg/capability-map.md": "50d7788fe4eaf0b62938e328406d70e4cb7a499c1f69e2d04c1460274f05dd3f",
+    "rules/django/djangocfg/capability-map.md": "8f004c207949aab5c8d11d607556ec1ad805e6cd417bc98d919447dc701f4a9c",
     "rules/django/djangocfg/realtime.md": "95c5723a24837966bb8ee45412c1df8a8a874f843656a75ad728b7b70d9f9c71",
-    "rules/django/djangocfg/working-with-the-framework.md": "41998ac9101717a021c57b4342e082f296d0f361902fb3a71498e009182ea46d",
+    "rules/django/djangocfg/working-with-the-framework.md": "9254f0865b4bb33871c0bd40846d8a70b4c3168d4b544768374ed28ce3d73165",
     "rules/django/general/README.md": "3bb8e9fc08297f2cc129a2b643f72632be3ab6a6e3c454d24ff68d10a7e1d77f",
     "rules/django/general/agent-ready-development.md": "6867e11bd9b83fb1f55d2d7fe6c2df1fd6411d1bfa2e3c2dc466a98ac0be1ff1",
     "rules/django/general/api-contracts-and-codegen.md": "c7527853990dd3e647d4221c61124b6b9c41c7dc8c06b2336f60a7e55a5b2917",
@@ -445,7 +446,7 @@
     "rules/frontend/general/localisation.md": "a8d8dc08ad24660f14151369f9a0c186a234116557b17c7f4bea6a0f57970c73",
     "rules/frontend/general/navigation-layout-and-responsive.md": "208fbd388af748ec4f4018ede78dbf97c89987c0102be6fa7fa00d443a4aaa3b",
     "rules/frontend/general/product-ux.md": "e94d99689d21fa102662f667b1f61829c9f4de28cc4c4c33b4fe976486d8c3f3",
-    "rules/frontend/general/seo-and-indexing.md": "2852853d4d723034fc9c0e57517b30ac18c397e1062b8b2075fbe108008d6ad8",
+    "rules/frontend/general/seo-and-indexing.md": "6248be5940732cb20be4338d201b6439533c659ec7a6418274bf40387bace1a1",
     "rules/frontend/general/state-and-data.md": "c041b26c29d33a7610ebf3bbe4aef26b7644c26446eb091b84a381825d85f6a4",
     "rules/frontend/general/stylesheets-and-class-lists.md": "9c138e3ee603c66c671d1578683c7433286e2357e60d14f18ff29d6e99a997ab",
     "rules/frontend/general/tokens-themes-and-styles.md": "ca2ef3d471bb0d8c73e123dd013f82f1b797b5db141d99c3d8bc6dc296379072",

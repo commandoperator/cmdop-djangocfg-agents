@@ -1,9 +1,9 @@
 ---
 title: SEO and indexing
 status: current
-version: "1.0"
+version: "1.1"
 audience: product, frontend, backend, qa, agents
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-25
 ---
 
 # SEO and indexing
@@ -158,8 +158,25 @@ hour, read with the project's read-only analytics token.
   proven crawler countries; funnels on engaged sessions only.
 - Search Console linked to GA.
 
+Set it up in this order:
+
+1. **The list**, in the project's `@seo/analytics.md`: event name, where it is sent from (browser or server), whether
+   it is a conversion. One name for both layers: lower-case letters, digits and underscores, a letter first, 40
+   characters at most. Google does not collect longer names and does not allow a dot.
+2. **First-party:** goals and the funnel in Django Admin (`AnalyticsGoal`, `AnalyticsFunnel`) by the same names. The
+   steps of a funnel are browser events and the framework's own sign-in event. An event of `record_server_event()` has
+   another visitor than the browser: give it a goal of its own, as a funnel step it stays at zero. The same fact from both sides needs two names, or each person counts twice.
+3. **Google:** every event of the list arrives there one way, through the site's analytics package or a tag manager
+   container, never both. A container gets only what the site puts into its data layer and what a published trigger
+   there matches: compare the list with the triggers. An event sent only from the server does not get there by itself. Then mark each conversion
+   as a key event in the property. The mark counts from that day on, never backwards: set it before the release or on
+   its day. A name can be marked before its first event.
+4. **Proof before "done":** one test event seen in both places, and the list of key events read in the account.
+
 Check after a release: the live page loads the tag with the right id, GA Realtime shows a test visit, DebugView one
-test conversion, the server event appears in the first-party analytics.
+test conversion, the server event appears in the first-party analytics. An event that arrives while its key event
+stays at zero means a missing mark, not a missing visitor; Google's standard reports can lag by a day, so look in
+Realtime first.
 
 ## Protection without leaving search
 
