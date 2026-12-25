@@ -1,6 +1,6 @@
 {
-  "version": "3.6.217",
-  "django_cfg": "2.4.256",
+  "version": "3.6.218",
+  "django_cfg": "2.4.257",
   "framework_releases": [
     "npm-v0.1.100",
     "npm-v0.1.70",
@@ -232,7 +232,8 @@
     "pypi-v2.4.253",
     "pypi-v2.4.254",
     "pypi-v2.4.255",
-    "pypi-v2.4.256"
+    "pypi-v2.4.256",
+    "pypi-v2.4.257"
   ],
   "files": {
     "base/README.md": "58cce84ca2dac4e6dedeb242de754ea0a7cc9a8a6e3b5228c56f6da24da960ce",
@@ -357,8 +358,8 @@
     "base/tools/framework-finish.test.py": "8223b9868b0494e09ba20ac086781da5d0613da8abba1987607bf96b203a748b",
     "base/tools/framework-images.py": "5551a8dfc4ecb253b1982ab24dd0d79b587d1a799d2c54c90106dab8913a3a67",
     "base/tools/framework-images.test.py": "8a2081c8254e7fd28af1ea1256d196a556efa09b3a334f3ac4262b06795ca8c8",
-    "base/tools/framework.mjs": "cbf8d325e4dfe81172315b2e972b7a346c55a495c955502957b90eb1bf4b43e0",
-    "base/tools/framework.test.mjs": "518d4cec93eefc6713820f4553b9c95b9966e8d6aae11d8a0083499635e7460b",
+    "base/tools/framework.mjs": "4c042efa675c49c084c7e97d9b91d5c6802729b8ce22d4caa2d1a05a64e12b3e",
+    "base/tools/framework.test.mjs": "da1370709567319759c3d9a9f5ea70922525ff97a9749dc671a2b513c6d992bf",
     "base/tools/generator-pins.json": "588f3b0198f3ec6e7ae7a5e59a7f731896f7295f31d727dc9ca9fadcfa58aee6",
     "base/tools/host-footprint.py": "394c5a51dcdb7279362758002a3a73f7ac9ba115d1cbe7e8d425c81eac0badc3",
     "base/tools/host-footprint.test.py": "98012c2def3b794631c910a9f958defb2d09eaae3cdce15476255d351b629213",
@@ -382,7 +383,7 @@
     "base/tools/wait-routed.test.py": "34c95215961a1b8fd8751d70c1ad9c41db0a8a2308d502d2458d1055121b6d3b",
     "base/upstream/contributing.md": "78bcfed7f214043c7cb8f65e7c28dac70c5cf703229423b10fd82364021f7039",
     "base/upstream/development-runtime.md": "6d33f394518981b0b7cc4d8eb34e324ee773438b881f3b6ca7e2d98e138881c6",
-    "base/upstream/framework-updates.md": "d28a8711af117d26d3e45c966dc1213a6394adc2824003edd660154a45b8e7be",
+    "base/upstream/framework-updates.md": "0f07d7afe8ff4223f67bb10e75d1bde96940a2055303bfaa1b2c7bf4f4eddf52",
     "base/upstream/practice-repository.md": "400e78e19c436c930e3622885c9dcf376e01013d85aa9ee40ae6b8db63946ca2",
     "base/upstream/public-repositories.md": "35c544015b06f8ab3da3c7d4194b8c3dc415d12a79608ce1a9acc1c3c5c960a0",
     "base/upstream/publishing-packages.md": "f10d54ca67fc671c4da58f3b62c50dcad0ba289a7efe46301c488724106e2253",

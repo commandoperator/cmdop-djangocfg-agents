@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { admitPublication, artifactReachable, FIRST_PARTY_PUBLICATION_AGE_MS, alignNpm, checkPnpmVersion, compare, pythonPin, readPins, releaseFreshness, statusLine, targets, validatePlan, verifyLocks } from './framework.mjs';
+import { admitPublication, artifactReachable, practiceFloor, FIRST_PARTY_PUBLICATION_AGE_MS, alignNpm, checkPnpmVersion, compare, pythonPin, readPins, releaseFreshness, statusLine, targets, validatePlan, verifyLocks } from './framework.mjs';
 
 const core='@djangocfg/ui-core', api='@djangocfg/api', widget='@djangocfg/widget-data';
 function fixture(t, python='2.4.138', frontend='2.1.671') {
@@ -32,6 +32,21 @@ test('status compares actual uv package record and every workspace declaration',
   assert.equal(statusLine(pins,await targets(pins,{read:registry})),`framework: BEHIND django-cfg 2.4.138→2.4.140, @djangocfg 2.1.671→2.1.678, ${widget} 0.1.30→0.1.39: run make update`);
 });
 
+test('a stale PyPI list never wins over the release that the practice names',async t=>{
+  const f=fixture(t,'2.4.139');const page=(version,yanked=false)=>({info:{name:'django-cfg',version},urls:[{yanked}]});
+  const ask=(named,floor)=>targets(f.pins(),{keepNpm:true,floor,read:async url=>{
+    if(!url.endsWith('/django-cfg/json')) { if(named instanceof Error) throw named; return named; }
+    return page('2.4.140');
+  }});
+  const explode=Error('must not be asked');
+  assert.equal((await ask(explode,''))['django-cfg'],'2.4.140');
+  assert.equal((await ask(explode,'2.4.139'))['django-cfg'],'2.4.140','an older practice is no cap');
+  assert.equal((await ask(page('2.4.141'),'2.4.141'))['django-cfg'],'2.4.141');
+  assert.equal((await ask(page('2.4.141',true),'2.4.141'))['django-cfg'],'2.4.140','withdrawn');
+  await assert.rejects(ask(Error('HTTP 404'),'2.4.141'),/practice names django-cfg 2\.4\.141, PyPI's list still shows 2\.4\.140/);
+  await assert.rejects(ask(page('2.4.140'),'2.4.141'),/does not serve it yet/);
+});
+
 test('frontend-only and Python-only projects do not query the absent family',async t=>{
   const f=fixture(t,'2.4.113','2.1.579');
   const fe=readPins(f.root,'','frontend');const seen=[];
@@ -39,6 +54,12 @@ test('frontend-only and Python-only projects do not query the absent family',asy
   assert.ok(seen.every(u=>u.includes('registry.npmjs.org')));
   const py=readPins(f.root,'django','');
   assert.equal(statusLine(py,await targets(py,{read:registry})),'framework: BEHIND django-cfg 2.4.113→2.4.140: run make update');
+});
+
+test('the named release is read from the manifest beside the tool',t=>{
+  const f=fixture(t);const path=join(f.root,'manifest.json');
+  assert.equal(practiceFloor(path),'');writeFileSync(path,'{"version":"3.6.217"}');assert.equal(practiceFloor(path),'');
+  writeFileSync(path,'{"django_cfg":"2.4.256"}');assert.equal(practiceFloor(path),'2.4.256');
 });
 
 test('registry failures, yanked releases and partially visible synchronized core refuse a plan',async t=>{

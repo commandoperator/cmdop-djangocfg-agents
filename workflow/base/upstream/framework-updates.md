@@ -65,6 +65,10 @@ In [Security and dependency maintenance](security-and-dependencies.md#continuous
    from the public registries, and updates the framework pins and locks only.
    PyPI is authoritative when an older practice manifest names an older Python
    release. The manifest is a release receipt, not a cap on future upgrades.
+   It is a floor: PyPI's list comes from caches for up to 15 minutes after an upload.
+   When the list is older than the release the installed practice names, that
+   release is asked for by its number, and the update fails if PyPI does not
+   serve it yet. Run it again in a few minutes; never go on with the older one.
    `uv lock --refresh-package django-cfg --upgrade-package django-cfg==<version>`
    must resolve exactly that version. An incompatible direct requirement stops
    the update for review; do not silently relax unrelated constraints.

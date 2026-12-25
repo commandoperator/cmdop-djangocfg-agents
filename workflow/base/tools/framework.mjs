@@ -129,7 +129,28 @@ export async function readRegistry(url) {
   return r.json();
 }
 
-export async function targets(pins, {read=readRegistry, keepNpm=false, keepPython=false}={}) {
+// The django-cfg release this practice was published with; '' in the framework's own source, which has no manifest.
+export function practiceFloor(path=join(fileURLToPath(new URL('..',import.meta.url)),'manifest.json')) {
+  if (!existsSync(path)) return '';
+  const version=JSON.parse(readFileSync(path,'utf8')).django_cfg;
+  return version===undefined ? '' : stable(version);
+}
+
+// PyPI's list is served from caches for up to 15 minutes, whatever the request asks for. The practice comes from git at
+// once, so a list older than the release it names is a stale copy: ask for that release itself, never settle for less.
+async function pythonTarget(read, floor) {
+  const d=await read('https://pypi.org/pypi/django-cfg/json');
+  if (d.info?.name?.toLowerCase().replaceAll('_','-')!=='django-cfg' || !d.urls?.some(f=>!f.yanked)) throw new Error('invalid or yanked Python release');
+  const listed=stable(d.info.version);
+  if (!floor || compare(listed,floor)>=0) return listed;
+  let named;
+  try { named=await read('https://pypi.org/pypi/django-cfg/'+floor+'/json'); }
+  catch (error) { throw new Error(`the practice names django-cfg ${floor}, PyPI's list still shows ${listed} and ${floor} cannot be read (${error.message}): run it again in a few minutes`); }
+  if (named.info?.version!==floor || !named.urls?.length) throw new Error(`the practice names django-cfg ${floor}, and PyPI does not serve it yet: run it again in a few minutes`);
+  return named.urls.some(f=>!f.yanked) ? floor : listed; // a withdrawn release: what the list shows is right
+}
+
+export async function targets(pins, {read=readRegistry, keepNpm=false, keepPython=false, floor=practiceFloor()}={}) {
   const names=[...new Set(pins.declarations.map(d=>d.name))].sort();
   const tasks=[];
   if (keepPython) {
@@ -137,11 +158,7 @@ export async function targets(pins, {read=readRegistry, keepNpm=false, keepPytho
       throw new Error('keep-python requires an exact existing django-cfg registry lock');
     }
     tasks.push(Promise.resolve(['django-cfg',stable(pins.python)]));
-  } else if (pins.python) tasks.push((async()=>{
-    const d=await read('https://pypi.org/pypi/django-cfg/json');
-    if (d.info?.name?.toLowerCase().replaceAll('_','-')!=='django-cfg' || !d.urls?.some(f=>!f.yanked)) throw new Error('invalid or yanked Python release');
-    return ['django-cfg',stable(d.info.version)];
-  })());
+  } else if (pins.python) tasks.push(pythonTarget(read,floor).then(version=>['django-cfg',version]));
   const registryNames=names.some(n=>CORE.has(n)) ? [...new Set([...names,...CORE])] : names;
   if (!keepNpm) for (const name of registryNames) tasks.push((async()=>{
     const d=await read('https://registry.npmjs.org/'+encodeURIComponent(name)+'/latest');
