@@ -712,6 +712,8 @@ def public_web_rc_command(review):
 PRODUCTION_WEB_ENROLLMENT = {"source", "commit", "runner", "runner_sha256", "plan", "plan_sha256", "publish",
                              "host", "port", "images", "networks", "volume", "volume_created_at", "secret_dir"}
 PRODUCTION_WEB_IMAGES = {"web", "django", "postgres", "cache"}
+# What may stand beside them, never on the backend network: the guest page of a project's calls.
+PRODUCTION_WEB_OPTIONAL_IMAGES = {"meet"}
 PRODUCTION_WEB_NETWORKS = {"backend", "egress", "preview"}
 
 
@@ -730,9 +732,13 @@ def production_web_trust(review):
     freshness_require(isinstance(trust, dict) and set(trust) == PRODUCTION_WEB_ENROLLMENT,
                       "production Web is not enrolled")
     freshness_require(type(trust["port"]) is int and 1024 <= trust["port"] <= 65535
-                      and isinstance(trust["images"], dict) and set(trust["images"]) == PRODUCTION_WEB_IMAGES
+                      and isinstance(trust["images"], dict)
+                      and PRODUCTION_WEB_IMAGES <= set(trust["images"]) <= PRODUCTION_WEB_IMAGES | PRODUCTION_WEB_OPTIONAL_IMAGES
                       and all(isinstance(v, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", v)
                               for v in trust["images"].values())
+                      # An optional image is told from the others by its ID alone, so it may share none.
+                      and all(list(trust["images"].values()).count(trust["images"][r]) == 1
+                              for r in PRODUCTION_WEB_OPTIONAL_IMAGES & set(trust["images"]))
                       and isinstance(trust["networks"], dict) and set(trust["networks"]) == PRODUCTION_WEB_NETWORKS
                       and all(isinstance(n, dict) and set(n) == {"name", "id"}
                               and isinstance(n["name"], str) and re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,127}", n["name"])
@@ -796,7 +802,9 @@ def _docker_json(*args):
 
 
 def production_web_backend(trust):
-    """{container id: image} of every container on the enrolled backend network, the Web excluded."""
+    """{container id: image} of every container on the enrolled backend network, the Web excluded.
+    Refuses when an optional image stands there: it is open to guests and has no business next to the database."""
+    outside = {trust["images"][r]: r for r in PRODUCTION_WEB_OPTIONAL_IMAGES & set(trust["images"])}
     name = trust["networks"]["backend"]["name"]
     rows = _docker_json("network", "inspect", name)
     freshness_require(len(rows) == 1 and rows[0]["Id"] == trust["networks"]["backend"]["id"],
@@ -805,6 +813,8 @@ def production_web_backend(trust):
     for cid in sorted((rows[0].get("Containers") or {})):
         c = _docker_json("container", "inspect", cid)
         freshness_require(len(c) == 1, "incomplete production Web container inventory")
+        freshness_require(c[0]["Image"] not in outside,
+                          f"production Web {outside.get(c[0]['Image'])} image is on the backend network")
         if c[0]["Image"] != trust["images"]["web"]:
             found[c[0]["Id"]] = c[0]["Image"]
     return found

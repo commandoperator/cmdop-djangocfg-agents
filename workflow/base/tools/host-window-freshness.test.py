@@ -524,7 +524,7 @@ class FreshnessTests(unittest.TestCase):
 
     # --- schema 7: a project's production Web on its exact deployment plan ---------------------------------
 
-    def prepare_production_web(self):
+    def prepare_production_web(self, extra=()):
         """Enrolled production Web with a stateful fake Docker (state.json) and a fixture controller.
         Callable again inside one test: it resets plan, enrollment, secrets, recovery record and Docker state."""
         if not getattr(self, "_pw_ready", False):
@@ -532,7 +532,7 @@ class FreshnessTests(unittest.TestCase):
             self._pw_ready = True
         (self.d / "effect.json").unlink(missing_ok=True)
         self.output.unlink(missing_ok=True)
-        ids = {r: "sha256:" + c * 64 for r, c in (("web", "b"), ("django", "c"), ("postgres", "d"), ("cache", "e"))}
+        ids = {r: "sha256:" + c * 64 for r, c in (("web", "b"), ("django", "c"), ("postgres", "d"), ("cache", "e"), *extra)}
         nets = {r: {"name": f"pw-{r}-v1", "id": c * 64} for r, c in (("backend", "1"), ("egress", "2"), ("preview", "3"))}
         self.secrets = self.d / "secrets"
         self.secrets.mkdir(mode=0o700, exist_ok=True)
@@ -770,6 +770,77 @@ sys.exit(2)
         rec = self.run_window(name="backend-changed", expected=78)
         self.assertEqual(rec["result"], "PRODUCTION_WEB_BACKEND_CHANGED in production_web")
         self.assertFalse(rec["phases"][0]["backend_unchanged"])
+        self.assertEqual(rec["freshness"]["promotion"], "HOLD")
+
+    def test_production_web_optional_guest_image(self):
+        meet = (("meet", "f"),)
+        for action in ("provision-private", "publish-web"):
+            with self.subTest(action=action):
+                self.prepare_production_web(meet)
+                if action == "publish-web":
+                    self.bind_publish_plan()
+                self.web_phase(action)
+                rec = self.run_window(name="meet-" + action)
+                self.assertEqual(rec["freshness"]["promotion"], "REVIEWED", rec["result"])
+        # A fifth name nobody knows, a required one missing, or an ID shared with another image: not enrolled.
+        for name, extra, drop in (("unknown", (("proxy", "f"),), None), ("missing", meet, "cache"),
+                                  ("shared", (("meet", "b"),), None)):
+            with self.subTest(case=name):
+                self.prepare_production_web(extra)
+                self.enrollment["images"] = {r: i for r, i in self.enrollment["images"].items() if r != drop}
+                self.enroll()
+                self.web_phase("provision-private")
+                rec = self.run_window(name="images-" + name, expected=78)
+                self.assertIn("invalid production Web enrollment", rec["result"])
+                self.assertFalse(rec["phases"])
+        # Enrolled with it, and the plan, the signed images or the recovery record does not know it.
+        for name in ("plan", "signed", "recovery"):
+            with self.subTest(without=name):
+                self.prepare_production_web(meet)
+                four = {r: i for r, i in self.base_plan["images"].items() if r != "meet"}
+                if name == "recovery":
+                    self.recovery.write_text(json.dumps({"result": "PASS", "project": "pw", "images": four,
+                                                         "volume_created_at": "2026-12-12T16:58:35+01:00"}))
+                if name == "signed":
+                    del self.review["images"]["current"]["pw-meet:fixture"]
+                self.bind_publish_plan(**({"images": four} if name == "plan" else {}))
+                self.web_phase("publish-web")
+                rec = self.run_window(name="without-" + name, expected=78)
+                self.assertIn({"plan": "plan differs", "signed": "not all in the signed",
+                               "recovery": "recovery record does not pass"}[name], rec["result"])
+                self.assertFalse(rec["phases"])
+
+    def test_production_web_guest_image_never_on_the_backend(self):
+        meet = (("meet", "f"),)
+        # On a network of its own it is no part of the backend, also when the publish starts it.
+        self.prepare_production_web(meet)
+        self.bind_publish_plan()
+        self.web_phase("publish-web")
+        guest = self.container("m" * 64, "meet", [])
+        guest["NetworkSettings"]["Networks"]["guests"] = {"NetworkID": "8" * 64}
+        (self.d / "effect.json").write_text(json.dumps({"containers": {"m" * 64: guest}}))
+        rec = self.run_window(name="guest-apart")
+        self.assertEqual(rec["freshness"]["promotion"], "REVIEWED", rec["result"])
+        self.output.unlink()
+        # There before the writer: refused, nothing runs.
+        self.prepare_production_web(meet)
+        self.bind_publish_plan()
+        self.web_phase("publish-web")
+        self.state["containers"]["m" * 64] = self.container("m" * 64, "meet", ["backend"])
+        self.write_state()
+        rec = self.run_window(name="guest-before", expected=78)
+        self.assertIn("meet image is on the backend network", rec["result"])
+        self.assertFalse(rec["phases"])
+        self.assertFalse(self.output.exists())
+        # Put there by the writer: held.
+        self.prepare_production_web(meet)
+        self.bind_publish_plan()
+        self.web_phase("publish-web")
+        (self.d / "effect.json").write_text(json.dumps(
+            {"containers": {"m" * 64: self.container("m" * 64, "meet", ["backend"])}}))
+        rec = self.run_window(name="guest-after", expected=78)
+        self.assertEqual(rec["result"], "PRODUCTION_WEB_BACKEND_CHANGED in production_web")
+        self.assertIn("meet image is on the backend network", rec["phases"][0]["readback_error"])
         self.assertEqual(rec["freshness"]["promotion"], "HOLD")
 
     def test_production_web_failed_publish_requires_private_restore(self):

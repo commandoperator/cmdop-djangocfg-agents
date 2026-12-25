@@ -408,8 +408,8 @@ production_web=/usr/bin/python3 -I -B ./RUNNER unpublish-web --plan ./PLAN --hos
 The host operator enrolls the project in `release_freshness.production_webs[project]` with exactly:
 absolute `source`; full `commit`; relative `runner` and `plan` with `runner_sha256` and `plan_sha256`;
 `publish` (`null` until the recovery check, then `{"commit", "plan_sha256"}` of the recovery-bound plan);
-lowercase `host`; loopback `port` of the private listener; `images` `{web, django, postgres, cache}` as
-`sha256:` IDs, all in the signed current images; `networks` `{backend, egress, preview}`, each
+lowercase `host`; loopback `port` of the private listener; `images` `{web, django, postgres, cache}` and
+optionally `meet` (the guest page of the project's calls, an ID of its own) as `sha256:` IDs, all in the signed current images; `networks` `{backend, egress, preview}`, each
 `{"name", "id"}` with the full Docker ID; `volume` and its exact `volume_created_at`; absolute `secret_dir`.
 
 Before the writer the host checks, for every action:
@@ -427,7 +427,8 @@ Before the writer the host checks, for every action:
 the record must say `result: PASS` with the enrolled volume creation time and images. A recovery-bound plan
 is refused for the other two actions. The host records the backend containers (the backend network without
 the Web image) before the switch and holds the run as `PRODUCTION_WEB_BACKEND_CHANGED` if any differ after
-it. When the controller fails, the host checks that it restored the private Web (the Web container only on
+it. A container of the enrolled `meet` image on the backend network is refused before the switch and held after it; the
+network that image does use is checked by the product controller. When the controller fails, the host checks that it restored the private Web (the Web container only on
 the backend and preview networks); otherwise it holds as `PRODUCTION_WEB_NOT_RESTORED`.
 
 The product controller owns migrations, the resume of its own partial provision, the Web-only switch, its

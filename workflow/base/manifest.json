@@ -1,5 +1,5 @@
 {
-  "version": "3.6.222",
+  "version": "3.6.223",
   "django_cfg": "2.4.259",
   "framework_releases": [
     "npm-v0.1.100",
@@ -312,7 +312,7 @@
     "base/host/build-host.md": "7eefc6d1c65364e4a4e0209e99cc9886b4fc02bba1593909e744b72eae845939",
     "base/host/disk-and-docker.md": "a1b81804f8f735986d975747592b1c8b4db2f24b12d003b5fbe6708035d5b733",
     "base/host/docker-builds.md": "340180215987307937a1ec21c5320b78d27c4c3b3e22cc5b4972fe267d41a601",
-    "base/host/heavy-write-window.md": "be525cb8ff7e5ebfa02b08fb7876ecb5f93b70045ba8c208f6b9a6e4e4e737c4",
+    "base/host/heavy-write-window.md": "c24af72dd91ef11965f31633c3a2c0e2b19042d4bbca632c8ca772c1d11ee1a8",
     "base/host/local-origins.md": "1356dd0d584ac9b95fbed22972d9d977b8306c3877a1ab56c9e324d1ed4ec53a",
     "base/host/monitoring.md": "667d6689a38282bdf9bc75a3a7631d6596cb845b978994278fcbc123f60f4f8c",
     "base/host/previews.md": "8e25eea68485f2ea280b7ea54e3d885df6c98bab12eba58e5a68ecac179d4c2b",
@@ -367,8 +367,8 @@
     "base/tools/generator-pins.json": "588f3b0198f3ec6e7ae7a5e59a7f731896f7295f31d727dc9ca9fadcfa58aee6",
     "base/tools/host-footprint.py": "394c5a51dcdb7279362758002a3a73f7ac9ba115d1cbe7e8d425c81eac0badc3",
     "base/tools/host-footprint.test.py": "98012c2def3b794631c910a9f958defb2d09eaae3cdce15476255d351b629213",
-    "base/tools/host-window-freshness.test.py": "9786031b790d6cc40a084a1d4d5bdf2838e6c6fc5fae29af30f7e1e8031aa617",
-    "base/tools/host-window.py": "b7dad4da1a95233885b056d1fd42d5f1765cbfe8d54cb09a082701f44faf8d2c",
+    "base/tools/host-window-freshness.test.py": "ab284b5aa54c6498ef34c577fee4be7ca751cec00a35db1f18c606f51a53242e",
+    "base/tools/host-window.py": "278b5f8a616d6f64bfb7b0e9cde34dcc36c9fe7de9d7ee361b2854e9ca2e31ca",
     "base/tools/host-window.test.py": "5df266f9814b0deb9adcf354ee737b4a1e279b6372d29b3a710f2a9de003ba7f",
     "base/tools/keep-pull.py": "2f30ac6f89107d40b35b03fe3ef0ed19b4e0f09c2c3222ace5c2413ba65974b0",
     "base/tools/keep-pull.test.py": "d96b197eb9a92b35c9cc7f16dfbb8dc611746ce6d04a8ba79f812dd3626bb09d",
