@@ -1,6 +1,6 @@
 {
-  "version": "3.6.230",
-  "django_cfg": "2.4.263",
+  "version": "3.6.231",
+  "django_cfg": "2.4.264",
   "framework_releases": [
     "npm-v0.1.100",
     "npm-v0.1.70",
@@ -244,7 +244,8 @@
     "pypi-v2.4.260",
     "pypi-v2.4.261",
     "pypi-v2.4.262",
-    "pypi-v2.4.263"
+    "pypi-v2.4.263",
+    "pypi-v2.4.264"
   ],
   "files": {
     "base/README.md": "58cce84ca2dac4e6dedeb242de754ea0a7cc9a8a6e3b5228c56f6da24da960ce",
@@ -394,7 +395,7 @@
     "base/tools/wait-routed.test.py": "34c95215961a1b8fd8751d70c1ad9c41db0a8a2308d502d2458d1055121b6d3b",
     "base/upstream/contributing.md": "78bcfed7f214043c7cb8f65e7c28dac70c5cf703229423b10fd82364021f7039",
     "base/upstream/development-runtime.md": "6d33f394518981b0b7cc4d8eb34e324ee773438b881f3b6ca7e2d98e138881c6",
-    "base/upstream/framework-updates.md": "0f07d7afe8ff4223f67bb10e75d1bde96940a2055303bfaa1b2c7bf4f4eddf52",
+    "base/upstream/framework-updates.md": "59678e30555bee5f80382404424e273befe87c721ab3d490182bf5b3def7ed48",
     "base/upstream/practice-repository.md": "400e78e19c436c930e3622885c9dcf376e01013d85aa9ee40ae6b8db63946ca2",
     "base/upstream/public-repositories.md": "f9b6228978634b8983134284e5791f2508fd0f5af973e65560f858d3f7675f38",
     "base/upstream/publishing-packages.md": "f10d54ca67fc671c4da58f3b62c50dcad0ba289a7efe46301c488724106e2253",

@@ -136,6 +136,21 @@ an implicit install, clears `node_modules` and hangs. Give the inner generator a
 time limit. Keep the generator's type-check and the frozen dependency and
 integrity checks; the flags only stop the implicit install.
 
+
+## Updating an installed extension
+
+An extension named in `DjangoConfig.extensions` is a normal Python package
+([guide](https://djangocfg.cmdop.ai/extensions/installed-extensions/)). It moves only by a commit of the project, never by a running site.
+
+1. Read its release notes, and `python manage.py extensions` for the version and commit you have.
+2. Move the pin: `uv lock --upgrade-package <package>`; for one from git, change the tag in `[tool.uv.sources]`, then `uv lock`. The lock's
+   commit is what counts, a tag can be moved: when the lock changes under the same tag, find out why before you go on.
+3. Run `python manage.py check`, `python manage.py extensions` (which migrations would run) and the project's tests. Read each new migration.
+4. Commit the pin and the lock, then release as usual, with the backup your project makes before migrations.
+
+Switching one off (out of the list) keeps its tables. Dropping its data is a separate decision of the owner: backup, then
+`migrate <label> zero` for each of its apps while it is still listed.
+
 ## Independent package-family updates
 
 In [Security and dependency maintenance](security-and-dependencies.md#independent-package-family-updates).
