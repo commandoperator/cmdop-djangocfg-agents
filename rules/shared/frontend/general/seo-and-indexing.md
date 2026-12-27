@@ -151,11 +151,16 @@ hour, read with the project's read-only analytics token.
   server-side conversion events that blockers and bots cannot fake. Claims about people use human or engaged
   numbers.
 - The measurement id comes from config, never hard-coded; it is in the production build of the live host.
-- Consent follows the site's policy; accepting consent really starts collection.
+- **Consent is the owner's decision.** It stands in the project's guide with its date: read it, do not raise it again. Where a site asks, accepting really starts collection.
 - Key events listed in the project's `@seo/analytics.md` (lead, sign-up, sign-in, order or payment, API key created
   for API products), server-side where a record is created; marked as key events in GA.
 - Bots: refused at the edge first; internal traffic and unwanted referrals defined in GA; a saved comparison without
   proven crawler countries; funnels on engaged sessions only.
+- **A sign-in is one event with the way as its parameter** (`method`: `email`, `google`, `google_one_tap`, …), so that a new way in can be judged. The framework sends it so from
+  the npm core after 2.1.794.
+- **A page whose address holds a person's token or e-mail is not told to Google**: a reply link, an unsubscribe, a shared list. `analytics.googlePage` answers `null` for it, with a
+  test over the project's list of such routes. A new route of that kind goes into the list first.
+- **Our own scripts are not visitors.** A measuring script or health check with a browser answers `/g/collect` itself, or carries a user agent that the first-party analytics drops.
 - Search Console linked to GA.
 
 Set it up in this order:
