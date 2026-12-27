@@ -202,8 +202,10 @@ existing canonical Trusted Publishing gates.
    `EGRESS__PROXY_URL=http://egress:8888` (`DjangoConfig.egress`), and every outbound client of the framework
    (chat and LLM features, MCP, OAuth, payments, Telegram, S3, IndexNow, the e-mail gateway) uses it explicitly
    and ignores ambient proxy variables; compose service names, private addresses and `direct_hosts` go direct.
-   Keep the ambient `HTTP(S)_PROXY`/`NO_PROXY` block for third-party tools (pip, Node). SMTP is not HTTP: give the
-   mail host its own route or use the HTTP e-mail gateway. Port 443 (TLS passthrough by SNI, reached through
+   Keep the ambient `HTTP(S)_PROXY`/`NO_PROXY` block for third-party tools (pip, Node). SMTP is not HTTP: use the
+   HTTP e-mail gateway, or, for a mail host with TLS from the first byte (port 465), set `EGRESS_TLS_EXTRA_PORTS=465`
+   on the proxy, list `host:465` in `EGRESS_ALLOW` and map the host's name to the proxy with `extra_hosts`. Port 587
+   (STARTTLS) cannot go this way. Port 443 (TLS passthrough by SNI, reached through
    `extra_hosts` mapping a provider's name to the proxy's static IP) is only for a client that can be given no
    proxy at all; a project that maps provider names this way and runs Django-CFG 2.4.188 or later moves to the
    configuration instead. The client still verifies the real

@@ -35,6 +35,22 @@ class DecideTests(unittest.TestCase):
                     proxy.parse_allow(raw)
 
 
+class ExtraPortsTests(unittest.TestCase):
+    MAIL = proxy.parse_allow("openrouter.ai:443,mail.example.com:465")
+
+    def test_none_by_default(self):
+        self.assertEqual(proxy.parse_extra_ports("", {8888, 443}, self.MAIL), ())
+
+    def test_a_port_that_an_allowed_host_uses(self):
+        self.assertEqual(proxy.parse_extra_ports(" 465 ", {8888, 443}, self.MAIL), (465,))
+
+    def test_a_wrong_setting_does_not_start(self):
+        for raw in ("smtp", "0", "70000", "-465", "443", "8888", "465,465", "993"):
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValueError):
+                    proxy.parse_extra_ports(raw, {8888, 443}, self.MAIL)
+
+
 def client_hello(server_name):
     import ssl
     ctx = ssl.create_default_context()
@@ -118,6 +134,46 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
             tls.close()
             await tls.wait_closed()
         self.assertEqual(dialed, [])
+
+    async def test_an_extra_port_goes_out_on_the_same_port_only(self):
+        allow = proxy.parse_allow("mail.example.com:465,openrouter.ai:443")
+        seen, dialed = [], []
+        real = asyncio.open_connection
+
+        async def mail_host(reader, writer):
+            seen.append(await reader.read(4096))
+            writer.write(b"from the mail host")
+            await writer.drain()
+            writer.close()
+
+        upstream = await asyncio.start_server(mail_host, "127.0.0.1", 0)
+        listener = await asyncio.start_server(lambda r, w: proxy.handle_tls(r, w, allow, 465), "127.0.0.1", 0)
+
+        async def dial(host, port, *a, **k):
+            dialed.append((host, port))
+            return await real("127.0.0.1", upstream.sockets[0].getsockname()[1])
+
+        async def say(payload):
+            reader, writer = await real("127.0.0.1", listener.sockets[0].getsockname()[1])
+            writer.write(payload)
+            await writer.drain()
+            answer = await asyncio.wait_for(reader.read(100), 5)
+            writer.close()
+            return answer
+
+        proxy.asyncio.open_connection = dial
+        try:
+            hello = client_hello("mail.example.com")
+            self.assertEqual(await say(hello), b"from the mail host")
+            self.assertEqual(seen, [hello])
+            # Allowed for 443, not for 465; unknown; and a client that speaks in the clear.
+            for payload in (client_hello("openrouter.ai"), client_hello("evil.mail.example.com"), b"EHLO client\r\n"):
+                self.assertEqual(await say(payload), b"")
+        finally:
+            proxy.asyncio.open_connection = real
+            listener.close()
+            upstream.close()
+        self.assertEqual(dialed, [("mail.example.com", 465)])
 
     async def test_plain_get_gets_405(self):
         data = await self.ask(b"GET http://openrouter.ai/ HTTP/1.1\r\nHost: openrouter.ai\r\n\r\n")

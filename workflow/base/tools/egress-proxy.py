@@ -1,7 +1,7 @@
 """Stage 2+ egress (Practice companion; origin GitPromo 51e3fed): reaches only allow-listed host:port pairs, never sees plaintext.
 
 The Stage 2 API sits on an internal Docker network. This proxy is the one
-container on both that network and an egress network. Two listeners:
+container on both that network and an egress network. Its listeners:
 
 - EGRESS_PORT (8888): HTTP CONNECT, for clients that honour a proxy.
 - EGRESS_TLS_PORT (443): TLS passthrough for clients that ignore proxies
@@ -9,6 +9,10 @@ container on both that network and an egress network. Two listeners:
   caller resolves openrouter.ai to this container; the proxy reads the SNI
   from the ClientHello, refuses any name not allow-listed for 443, and
   forwards the untouched bytes. The client still verifies the real certificate.
+- EGRESS_TLS_EXTRA_PORTS (none by default, for example "465"): the same passthrough
+  on more ports, for a protocol that starts with TLS and knows no HTTP proxy, such
+  as mail over 465. A connection to such a port goes out on the same port, and
+  EGRESS_ALLOW must name the host with it. Not for STARTTLS (587): it starts in the clear.
 """
 
 from __future__ import annotations
@@ -34,6 +38,21 @@ def parse_allow(raw: str) -> frozenset[tuple[str, int]]:
     if not pairs:
         raise ValueError("EGRESS_ALLOW is empty")
     return frozenset(pairs)
+
+
+def parse_extra_ports(raw: str, taken: set[int], allow: frozenset[tuple[str, int]]) -> tuple[int, ...]:
+    """The ports of EGRESS_TLS_EXTRA_PORTS. Each must be free, and named by at least one EGRESS_ALLOW entry."""
+    ports: list[int] = []
+    for item in filter(None, (part.strip() for part in raw.split(","))):
+        port = int(item) if item.isascii() and item.isdigit() else 0
+        if not 0 < port < 65536:
+            raise ValueError(f"EGRESS_TLS_EXTRA_PORTS entry must be a port, got {item!r}")
+        if port in taken or port in ports:
+            raise ValueError(f"EGRESS_TLS_EXTRA_PORTS: port {port} is already in use by this proxy")
+        if all(allowed != port for _, allowed in allow):
+            raise ValueError(f"EGRESS_TLS_EXTRA_PORTS: no EGRESS_ALLOW entry names port {port}")
+        ports.append(port)
+    return tuple(ports)
 
 
 def decide(request_line: str, allow: frozenset[tuple[str, int]]) -> tuple[int, str | None, int | None]:
@@ -168,11 +187,13 @@ async def main() -> None:
     allow = parse_allow(os.environ.get("EGRESS_ALLOW", ""))  # required; empty refuses to start
     port = int(os.environ.get("EGRESS_PORT", "8888"))
     tls_port = int(os.environ.get("EGRESS_TLS_PORT", "443"))
+    extra = parse_extra_ports(os.environ.get("EGRESS_TLS_EXTRA_PORTS", ""), {port, tls_port, 443}, allow)
     server = await asyncio.start_server(lambda r, w: handle(r, w, allow), "0.0.0.0", port, limit=MAX_HEADER)
     tls = await asyncio.start_server(lambda r, w: handle_tls(r, w, allow, 443), "0.0.0.0", tls_port)
-    print(f"egress proxy on :{port} (CONNECT) and :{tls_port} (TLS SNI) allow={sorted(allow)}", flush=True)
-    async with server, tls:
-        await asyncio.gather(server.serve_forever(), tls.serve_forever())
+    more = [await asyncio.start_server(lambda r, w, to=p: handle_tls(r, w, allow, to), "0.0.0.0", p) for p in extra]
+    names = ", ".join(f":{p}" for p in (tls_port, *extra))
+    print(f"egress proxy on :{port} (CONNECT) and {names} (TLS SNI) allow={sorted(allow)}", flush=True)
+    await asyncio.gather(*(s.serve_forever() for s in (server, tls, *more)))
 
 
 if __name__ == "__main__":
