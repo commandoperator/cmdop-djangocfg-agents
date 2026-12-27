@@ -77,6 +77,9 @@ In [Security and dependency maintenance](security-and-dependencies.md#continuous
    peers and optional dependencies, then regenerate the pinned pnpm lock.
    When every framework lock already matches the verified target, leave the
    locks untouched instead of invoking solvers again.
+   Move every pin of the line in one step, then look for a second copy: `grep -oE "@djangocfg/(ui-core|i18n|api)@[0-9.]+" pnpm-lock.yaml | sort -u` names each package once.
+   *Observed 2026-12-27:* a plain `pnpm install` after moving some of the pins kept 2.1.793 beside 2.1.795, held by the peers of two widgets; two copies are two React contexts, and a
+   provider of one is not there for the other.
    A mixed, missing or unverified resolution fails; no automatic downgrade on a
    registry rollback. `DJANGOCFG_NPM=keep` is a deliberate project decision.
 4. Rebuild and refresh the owned development runtime as described below.

@@ -1,5 +1,5 @@
 {
-  "version": "3.6.245",
+  "version": "3.6.246",
   "django_cfg": "2.4.272",
   "framework_releases": [
     "npm-v0.1.100",
@@ -128,6 +128,7 @@
     "npm-v2.1.793",
     "npm-v2.1.794",
     "npm-v2.1.795",
+    "npm-v2.1.796",
     "pypi-v2.4.141",
     "pypi-v2.4.142",
     "pypi-v2.4.143",
@@ -262,7 +263,7 @@
     "pypi-v2.4.272"
   ],
   "files": {
-    "base/README.md": "375e96eb7af31f1e6a043c67136d09708d6d639492fbf92865d53ffefaaa471b",
+    "base/README.md": "70d58d54d8a142e544ed5e2af6691291d165dc0dba374fbe112b05ae79e72aaf",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
     "base/custom-template/Makefile.practice": "9042c032ab85f58abe8d89ca52645fd6518844f90c5adbd866ecb12731c16aa3",
     "base/custom-template/README.md": "01f196daa65f9838ee728ebd5645124be4f09f6733e1c6ab09b6d99975bbcbda",
@@ -339,6 +340,7 @@
     "base/host/monitoring.md": "667d6689a38282bdf9bc75a3a7631d6596cb845b978994278fcbc123f60f4f8c",
     "base/host/previews.md": "8e25eea68485f2ea280b7ea54e3d885df6c98bab12eba58e5a68ecac179d4c2b",
     "base/integrations/google-sign-in.md": "be73e63fb59bac0bc65d86e5e1e24332c7aa97725aa43cd264f20a2d9fd9bfda",
+    "base/integrations/lead-with-its-visit.md": "fcb2c1802b01091ca4f93768f92d9fa70c7e7d8bc7d9dd2b0ce42c5e4b07960c",
     "base/integrations/notion-crm.md": "9abb829dd2cf638310697a7c012b88d3e292c051caceb2a81660794de793bfaa",
     "base/integrations/service-usage-alerts.md": "4a0e20e3601d6919cece545f99a884729b512885fa1fda73894eb39836893883",
     "base/moves.tsv": "4c6f8beed6b366e26815310854f57b33b5f23d45674fdeb845f503c8e7b016c1",
@@ -414,7 +416,7 @@
     "base/tools/wait-routed.test.py": "34c95215961a1b8fd8751d70c1ad9c41db0a8a2308d502d2458d1055121b6d3b",
     "base/upstream/contributing.md": "78bcfed7f214043c7cb8f65e7c28dac70c5cf703229423b10fd82364021f7039",
     "base/upstream/development-runtime.md": "6d33f394518981b0b7cc4d8eb34e324ee773438b881f3b6ca7e2d98e138881c6",
-    "base/upstream/framework-updates.md": "59678e30555bee5f80382404424e273befe87c721ab3d490182bf5b3def7ed48",
+    "base/upstream/framework-updates.md": "f9a6be21a30aff616992141eaac04280b44206ddd98f2c180bdbed66c66e9f89",
     "base/upstream/practice-repository.md": "400e78e19c436c930e3622885c9dcf376e01013d85aa9ee40ae6b8db63946ca2",
     "base/upstream/public-repositories.md": "f9b6228978634b8983134284e5791f2508fd0f5af973e65560f858d3f7675f38",
     "base/upstream/publishing-packages.md": "f10d54ca67fc671c4da58f3b62c50dcad0ba289a7efe46301c488724106e2253",

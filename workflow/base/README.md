@@ -158,6 +158,7 @@ links and commands to them.
 |---|---|
 | [notion-crm.md](integrations/notion-crm.md) | Leads into a Notion CRM database, from credentials to monitoring |
 | [service-usage-alerts.md](integrations/service-usage-alerts.md) | Provider quota and cost evidence, owner acknowledgement, safe actions |
+| [lead-with-its-visit.md](integrations/lead-with-its-visit.md) | A lead brings where the person is, how they came and what they saw: the order, the proof |
 | [google-sign-in.md](integrations/google-sign-in.md) | Google sign-in and One Tap: the order, the proof, and why no prompt comes |
 
 <a id="tools"></a>**tools/: companions run by the Makefile or the host** (read-only unless named otherwise)
