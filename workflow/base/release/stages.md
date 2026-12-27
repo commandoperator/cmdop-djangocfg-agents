@@ -171,6 +171,8 @@ existing canonical Trusted Publishing gates.
    signature, a 502/503/504 or a connection error, fails fast on any answer from the application
    itself, and needs several consecutive passes. A single probe seconds after `healthy` is not a gate,
    and an automatic rollback on such a probe is a false failure. Record the samples in the receipt.
+   Does the site's form still bring its lead to a person? [`tools/form-check-browser.mjs`](../tools/form-check-browser.mjs) fills it in with a real browser, signed as a check
+   (django-cfg `django_form_check`, from 2.4.270).
    Use [`tools/wait-routed.py`](../tools/wait-routed.py) `URL... --deadline 90 --passes 3` instead of a script
    of your own (three projects wrote one before it existed). Every probe after the swap goes through it or the
    same converge loop, page and content checks included, not only the health URL: a page check fired once right
