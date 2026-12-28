@@ -28,6 +28,9 @@ open(log, "a").write("task " + ",".join(sorted(task)) + "\\n")
 def sign(body):
     print(json.dumps({"sign": base64.b64encode(body).decode()}), flush=True)
     return json.loads(sys.stdin.readline())
+if task.get("look"):
+    if mode == "old": sign(b"{}")
+    print(json.dumps({"problem": "no such button" if mode == "button" else ""}), flush=True); sys.exit()
 if mode == "dies": sys.exit("Executable doesn't exist")
 if mode == "greedy": problem = "; ".join(sorted({str(sign(b"x")) for _ in range(9)}))
 elif mode == "button": problem = "the button is not there"
@@ -37,15 +40,15 @@ print(json.dumps({"problem": problem}), flush=True)
 
 
 class Daily(unittest.TestCase):
-    def run_tool(self, *sites, browser="fine"):
+    def run_tool(self, *sites, browser="fine", more=(), page=None):
         """Each site is a name and how its server behaves."""
         folder = Path(tempfile.mkdtemp())
         (folder / "server.py").write_text(SERVER), (folder / "browser.py").write_text(BROWSER)
         log = folder / "log"
         (folder / "sites.json").write_text(json.dumps({
             "browser": [sys.executable, str(folder / "browser.py"), browser, str(log)],
-            "sites": [{"name": name, "server": [sys.executable, str(folder / "server.py"), str(log), state], "form": "contact", "steps": [{"click": "Send"}]} for name, state in sites]}))
-        done = subprocess.run([sys.executable, str(TOOL), str(folder / "sites.json")], capture_output=True, text=True, timeout=60)
+            "sites": [{"name": name, "server": [sys.executable, str(folder / "server.py"), str(log), state], "form": "contact", "steps": [{"click": "Send"}], **({"page": page} if page else {})} for name, state in sites]}))
+        done = subprocess.run([sys.executable, str(TOOL), str(folder / "sites.json"), *more], capture_output=True, text=True, timeout=60)
         return done.returncode, done.stdout, log.read_text()
 
     def test_green_and_the_browser_learns_nothing_but_its_task(self):
@@ -81,6 +84,17 @@ class Daily(unittest.TestCase):
         code, out, log = self.run_tool(("one", "slow"), ("two", "fine"))
         self.assertEqual((code, out.splitlines()), (0, ["one contact (page): GREEN", "two contact (page): GREEN"]))
         self.assertLess(log.rindex("begin contact"), log.index("ended r1"))
+
+    def test_a_look_asks_no_server(self):
+        code, out, log = self.run_tool(("one", "fine"), ("two", "fine"), more=["--look"], page="https://example.com/contact")
+        self.assertEqual((code, log), (0, "task look,page,seconds,steps\n" * 2))
+        self.assertEqual(out.splitlines()[0], "one contact (page): every step is there; nothing was sent")
+        code, out, log = self.run_tool(("one", "fine"), more=["--look"], page="https://example.com/contact", browser="button")
+        self.assertEqual(code, 1), self.assertIn("A STEP IS MISSING | no such button", out), self.assertNotIn("begin", log)
+
+    def test_a_browser_that_does_not_know_a_look_gets_no_signature(self):
+        code, out, log = self.run_tool(("one", "fine"), more=["--look"], page="https://example.com/contact", browser="old")
+        self.assertEqual(code, 1), self.assertIn("older than this script", out), self.assertNotIn("sign", log)
 
     def test_a_list_that_does_not_fit_is_refused(self):
         with self.assertRaises(FileNotFoundError):  # nobody was asked

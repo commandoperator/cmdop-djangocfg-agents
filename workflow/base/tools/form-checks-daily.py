@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""The browser half of the form checks of many sites, once a day on one host: form-checks-daily.py sites.json [--only NAME]
+"""The browser half of the form checks of many sites, once a day on one host: form-checks-daily.py sites.json [--only NAME] [--look]
 
     {"browser": ["docker", "run", "--rm", "-i", ...,  "form-check-browser"],
-     "sites": [{"name": "example", "server": ["docker", "exec", "-i", "example-django", "python", "manage.py"], "form": "contact",
+     "sites": [{"name": "example", "server": ["docker", "exec", "-i", "example-django", "python", "manage.py"], "form": "contact", "page": "https://example.com/contact",
                 "steps": [{"fill": "Name", "value": "Form check"}, {"click": "Send"}], "says": "Thank you", "only": ["cdn.example.com"]}]}
 
 `browser` runs `form-check-browser.mjs --pipe`. It starts and says so before a run is opened on the site. It has no secret, no Docker socket and no way to a site's server: it gets one page, says which bytes the page
 wants to send, and gets a signature for exactly these. This script, on the host, does the `docker exec`, only for the names in the file. `{name}` in a word of
 `browser` becomes a name of our own, so that a browser that hangs can be removed.
+
+`--look` sends nothing and opens no run on any site: the browser walks the steps on the `page` of the entry up to the last button. After a change of the list,
+and for a site that is about to change its form. Exit code 1 when a step is not there.
 
 The browser is one at a time; the waiting for the ways of a lead goes on beside the next site.
 
@@ -31,6 +34,7 @@ from pathlib import Path
 BROWSER_SECONDS = 150
 END_SECONDS = 45 * 60  # `end` waits for the ways of the lead, `FormCheck.wait_minutes`
 SITES = 20  # at worst 20 browsers of four minutes and then one `end`: about two hours, the time that the unit has
+LOOK_SECONDS = 10  # a person waits less
 SIGNATURES = 3  # a page may try again; more is no visitor
 BODY_LIMIT = 256 * 1024
 TASK = ("steps", "says", "block", "only", "seconds")
@@ -134,6 +138,22 @@ def check(site: dict, browser: list[str], pool: ThreadPoolExecutor) -> Future:
     return pool.submit(finish, site, run["run"], problem, worked)
 
 
+def rehearse(site: dict, browser: list[str]) -> tuple[str, bool]:
+    """Is every step of this entry on the page? The site's server is not asked, so nothing there turns red."""
+    if not site.get("page"):
+        return "NOT LOOKED AT | the entry names no `page`", False
+    task = {"page": site["page"], "look": True, **{key: site[key] for key in TASK if key in site}, "seconds": min(site.get("seconds", LOOK_SECONDS), LOOK_SECONDS)}
+    with browser_started(browser) as (child, last_word):
+        child.stdin.write(json.dumps(task).encode() + b"\n")
+        child.stdin.flush()
+        line = child.stdout.readline(2 * BODY_LIMIT)
+        word = json.loads(line) if line else {}
+        if "problem" not in word:  # a signature is asked for: an older browser that does not know a look, and it gets none
+            child.kill()
+            return f"NOT LOOKED AT | {last_word() if not line else 'the browser in the image is older than this script'}", False
+    return (f"A STEP IS MISSING | {word['problem']}", False) if word["problem"] else ("every step is there; nothing was sent", True)
+
+
 def finish(site: dict, run: str, problem: str, worked: bool) -> tuple[str, bool]:
     end = ask(site, "end", run, *([f"--problem={problem}"] if problem else []), timeout=END_SECONDS)
     return f"{end['state'].upper().replace('_', ' ')}{' | ' + end['reason'] if end['reason'] else ''}", worked
@@ -162,6 +182,15 @@ def main(argv: list[str]) -> int:
     if only and not sites:
         print(f"no site {only!r}", file=sys.stderr)
         return 1
+    if "--look" in argv:
+        for site in sites:
+            try:
+                said, there = rehearse(site, task["browser"])
+            except Exception as exc:  # noqa: BLE001 - one site must not stop the next
+                said, there = f"NOT LOOKED AT | {type(exc).__name__}: {exc}", False
+            print(f"{site['name']} {site['form']} (page): {said}", flush=True)
+            code |= not there
+        return code
     under_way: list[tuple[dict, Future | Exception]] = []
     with ThreadPoolExecutor(SITES) as pool:
         for site in sites:

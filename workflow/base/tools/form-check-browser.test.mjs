@@ -25,7 +25,7 @@ const send = async () => {
 const one = (it) => ({ first: () => it });
 const page = {
   setDefaultTimeout() {}, on() {}, route: async (matches, handler) => { routes.push([matches, handler]); }, goto: async () => ({ ok: () => true, status: () => 200 }),
-  getByLabel: () => one({ fill: async () => {} }), getByRole: () => one({ click: async () => { if (!process.env.SILENT) send(); } }), getByText: () => one({ waitFor: async () => {} }),
+  getByLabel: () => one({ fill: async () => {} }), getByRole: () => one({ click: async () => { if (!process.env.SILENT) send(); }, waitFor: async () => {}, isEnabled: async () => !process.env.SILENT }), getByText: () => one({ waitFor: async () => {} }),
 };
 exports.chromium = { launch: async () => ({ newPage: async () => page, close: async () => {} }) };
 `;
@@ -94,6 +94,20 @@ test('in a container it asks for a signature and reaches nothing itself', () => 
   writeFileSync(log, '');
   assert.match(pipe({ error: 'no' }).stdout, /the page's lead was not sent: no/);
   assert.doesNotMatch(readFileSync(log, 'utf8'), /SENT/);
+});
+
+test('a look presses no last button, and says when it cannot be pressed', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'form-check-'));
+  const log = join(dir, 'log');
+  mkdirSync(join(dir, 'node_modules/playwright'), { recursive: true });
+  writeFileSync(join(dir, 'node_modules/playwright/index.js'), PLAYWRIGHT);
+  writeFileSync(join(dir, 'package.json'), '{}');
+  writeFileSync(join(dir, 'form.json'), '{"steps":[{"fill":"Name","value":"x"},{"click":"Send"}],"says":"Thank you"}');
+  const look = (off) => spawnSync(process.execPath, [TOOL, '--look', '--page', 'https://example.com/contact', '--steps', 'form.json'], { cwd: dir, encoding: 'utf8', env: { ...process.env, LOG: log, SILENT: off } });
+  assert.deepEqual([look('').status, existsSync(log)], [0, false], 'the last button was pressed');
+  const shut = look('1');
+  assert.equal(shut.status, 1);
+  assert.match(shut.stdout, /RED \| \{"click":"Send"\}: it is there and cannot be pressed/);
 });
 
 test('the browser in a container reaches public addresses only', async () => {

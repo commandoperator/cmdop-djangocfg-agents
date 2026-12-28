@@ -173,6 +173,11 @@ existing canonical Trusted Publishing gates.
    and an automatic rollback on such a probe is a false failure. Record the samples in the receipt.
    Does the site's form still bring its lead to a person? [`tools/form-check-browser.mjs`](../tools/form-check-browser.mjs) fills it in with a real browser, signed as a check
    (django-cfg `django_form_check`, from 2.4.270). For many sites once a day: [`tools/form-checks-daily.py`](../tools/form-checks-daily.py), with the browser in a closed container.
+   Does a release touch a form that is checked in a browser? [`tools/form-check-browser.mjs`](../tools/form-check-browser.mjs) `--look --page URL --steps form.json` walks its steps up to the last button and sends nothing,
+   on localhost too: a renamed button or label is named before the release and not by the next day's red run.
+   Do the languages hold? [`tools/languages-check.mjs`](../tools/languages-check.mjs) `https://site/` asks a live site from outside: whether the edge keeps `/` while it looks at the reader, whether any other
+   address answers by browser or cookie, and whether canonical, hreflang and the sitemap name addresses that answer themselves. After each change of routing, proxy or edge rules.
+   Which budget of rows or pages for a visitor? [`tools/budget-from-log.py`](../tools/budget-from-log.py) `access.log --host SITE --path REGEX` reads it out of the site's own log.
    Does a page send more data than it shows? [`tools/page-payload.py`](../tools/page-payload.py) `URL...` names the fields that a Next.js page carries for the browser and nobody
    sees; a copier reads them without any API. Once for each kind of page, and after a page got new data. Give a client component the fields that it shows, not the API's answer.
    Do its pages live on when a reader's browser translates them? [`tools/translated-page-check.mjs`](../tools/translated-page-check.mjs) wraps the texts as Chrome does and presses

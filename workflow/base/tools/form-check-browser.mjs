@@ -4,6 +4,9 @@
 //   node form-check-browser.mjs contact --steps form.json --server "docker exec -i site-django python manage.py"
 //   node form-check-browser.mjs --pipe        inside a container, for form-checks-daily.py: it cannot reach manage.py and only asks for a signature.
 //                                             The browser then reaches public addresses only; --any-address lifts that for a site on this machine
+//   node form-check-browser.mjs --look --page https://example.com/contact --steps form.json
+//                                             sends nothing: walks the steps up to the last button and looks whether it can be pressed. Before a
+//                                             release that touches the form, also on localhost
 //
 // `--server` is how `manage.py` of the site is reached; the key never leaves it. Run it where `playwright` is installed (a frontend workspace).
 // form.json, in the words that a visitor sees:
@@ -27,7 +30,7 @@ const args = process.argv.slice(2);
 const option = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };
 
 /** Opens the page and does the steps. Returns what went wrong, or ''. `sign` gets the exact body and returns the header. */
-async function browse({ page: address, url, steps, says, block = [], only, seconds = 30 }, sign, launch = () => chromium().launch()) {
+async function browse({ page: address, url, steps, says, block = [], only, seconds = 30, look = false }, sign, launch = () => chromium().launch()) {
   const seen = []; // what the browser complained about: a blocked script explains more than "the button is not there"
   const under = (host, hosts) => hosts.some((one) => host === one || host.endsWith(`.${one}`));
   let problem = '';
@@ -40,10 +43,12 @@ async function browse({ page: address, url, steps, says, block = [], only, secon
     page.on('console', (message) => { if (message.type() === 'error') seen.push(message.text()); });
     const done = new Promise((resolve) => { answered = resolve; });
     // Host and path of the endpoint, whatever its query. Registered last, so it is asked first.
-    const endpoint = new URL(url);
-    const known = only && [new URL(address).hostname, endpoint.hostname, ...only];
+    const endpoint = look ? null : new URL(url);
+    const known = only && [new URL(address).hostname, ...(endpoint ? [endpoint.hostname] : []), ...only];
     await page.route((to) => under(to.hostname, block) || (known && /^http/.test(to.protocol) && !under(to.hostname, known)), (route) => route.abort());
-    await page.route((to) => to.host === endpoint.host && to.pathname === endpoint.pathname, async (route) => {
+    // A look changes nothing anywhere, whatever a step sets off: neither a form nor a count of a visitor.
+    if (look) await page.route(() => true, (route) => (/^(GET|HEAD|OPTIONS)$/.test(route.request().method()) ? route.fallback() : route.abort()));
+    else await page.route((to) => to.host === endpoint.host && to.pathname === endpoint.pathname, async (route) => {
       const request = route.request();
       if (request.method() !== 'POST') return route.continue();
       try {
@@ -59,17 +64,27 @@ async function browse({ page: address, url, steps, says, block = [], only, secon
 
     const response = await page.goto(address, { waitUntil: 'load' });
     if (!response?.ok()) throw new Error(`the page answers ${response?.status()}`);
-    for (const step of steps) {
+    const send = steps.findLastIndex((step) => step.click);
+    for (const [i, step] of steps.entries()) {
       try {
+        if (look && i === send) {
+          const button = page.getByRole('button', { name: step.click }).first();
+          await button.waitFor();
+          if (!(await button.isEnabled())) throw new Error('it is there and cannot be pressed after the steps before it');
+          break;
+        }
         if (step.fill) await page.getByLabel(step.fill).first().fill(String(step.value));
         else if (step.select) await page.getByLabel(step.select).first().selectOption(String(step.value));
         else if (step.check) await page.getByLabel(step.check).first().check();
         else if (step.click) await page.getByRole('button', { name: step.click }).first().click();
         else throw new Error('no such step');
       } catch (error) {
-        throw new Error(`${JSON.stringify(step)}: ${error.name === 'TimeoutError' ? `not on the page within ${seconds} s` : error.message}`);
+        const missing = error.name === 'TimeoutError';
+        const there = look && missing ? await names(page, step.click ? 'button, [role=button], input[type=submit]' : 'label, input, textarea, select') : '';
+        throw new Error(`${JSON.stringify(step)}: ${missing ? `not on the page within ${seconds} s${there && `. There is: ${there}`}` : error.message}`);
       }
     }
+    if (look) return '';
     let timer;
     const late = new Promise((resolve) => { timer = setTimeout(() => resolve('the page sent no form'), seconds * 1000); });
     problem = await Promise.race([done, late]);
@@ -80,7 +95,15 @@ async function browse({ page: address, url, steps, says, block = [], only, secon
   } finally {
     await browser.close();
   }
-  return (problem && seen.length ? `${problem}. The browser says: ${seen[0]}` : problem).slice(0, 280);
+  // A look has cut requests off itself, so what the browser says about them explains nothing.
+  return (problem && seen.length && !look ? `${problem}. The browser says: ${seen[0]}` : problem).slice(0, 280);
+}
+
+/** What a visitor reads on the fields or buttons that can be seen: whoever renamed one finds the new word here. */
+async function names(page, selector) {
+  const found = await page.locator(selector).evaluateAll((all) => all.filter((one) => one.getClientRects().length)
+    .map((one) => (one.innerText || one.getAttribute('aria-label') || one.getAttribute('placeholder') || one.value || '').trim().replace(/\s+/g, ' ').slice(0, 40)).filter(Boolean)).catch(() => []);
+  return [...new Set(found)].slice(0, 6).join(', ');
 }
 
 function chromium() {
@@ -150,6 +173,18 @@ async function pipe() {
   process.exit(0);
 }
 
+/** A person's look at a page of theirs: no server, no run, nothing sent. */
+async function lookOnly() {
+  const [address, stepsFile] = [option('page'), option('steps')];
+  if (!address || !stepsFile) {
+    console.error('usage: form-check-browser.mjs --look --page https://site/contact --steps form.json [--timeout 10]');
+    process.exit(1);
+  }
+  const problem = await browse({ ...JSON.parse(readFileSync(stepsFile, 'utf8')), page: address, seconds: Number(option('timeout', 10)), look: true });
+  console.log(`${address}: ${problem ? `RED | ${problem}` : 'every step is there; nothing was sent'}`);
+  process.exit(problem ? 1 : 0);
+}
+
 async function direct() {
   const [form, server, stepsFile] = [args[0], option('server'), option('steps')];
   if (!form || form.startsWith('--') || !server || !stepsFile) {
@@ -177,4 +212,4 @@ async function direct() {
   process.exit(result.state === 'green' ? 0 : result.state === 'not_proven' ? 2 : 1);
 }
 
-if (realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) await (args.includes('--pipe') ? pipe() : direct());
+if (realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) await (args.includes('--pipe') ? pipe() : args.includes('--look') ? lookOnly() : direct());
