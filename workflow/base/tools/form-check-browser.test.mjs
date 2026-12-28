@@ -79,3 +79,38 @@ test('a page that sends nothing is red, a way without a proof is 2', () => {
   assert.match(silent.log, /the page sent no form/);
   assert.equal(run({ end: 'not_proven' }).code, 2);
 });
+
+test('in a container it asks for a signature and reaches nothing itself', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'form-check-'));
+  const log = join(dir, 'log');
+  mkdirSync(join(dir, 'node_modules/playwright'), { recursive: true });
+  writeFileSync(join(dir, 'node_modules/playwright/index.js'), PLAYWRIGHT);
+  writeFileSync(join(dir, 'package.json'), '{}');
+  const task = { page: 'https://example.com/contact', url: 'https://api.example.com/contact/', steps: [{ click: 'Send' }], seconds: 1 };
+  const pipe = (answer) => spawnSync(process.execPath, [TOOL, '--pipe'], { cwd: dir, encoding: 'utf8', input: [task, answer].map((it) => `${JSON.stringify(it)}\n`).join(''), env: { ...process.env, LOG: log } });
+  const said = pipe({ headers: { 'X-Form-Check': 'good' } }).stdout.trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual(said, [{ sign: Buffer.from('{"name":"x"}').toString('base64') }, { problem: '' }]);
+  assert.match(readFileSync(log, 'utf8'), /SENT good/);
+  writeFileSync(log, '');
+  assert.match(pipe({ error: 'no' }).stdout, /the page's lead was not sent: no/);
+  assert.doesNotMatch(readFileSync(log, 'utf8'), /SENT/);
+});
+
+test('the browser in a container reaches public addresses only', async () => {
+  const { createServer } = await import('node:http');
+  const { publicOnly } = await import('./form-check-browser.mjs');
+  const inside = createServer((_, answer) => answer.end('secret')).listen(0, '127.0.0.1');
+  await new Promise((resolve) => { inside.on('listening', resolve); });
+  const { port } = inside.address();
+  const proxy = new URL((await publicOnly()).server);
+  const { request } = await import('node:http');
+  const through = (options) => new Promise((resolve) => {
+    const asked = request({ host: proxy.hostname, port: proxy.port, agent: false, ...options });
+    asked.on('response', (got) => { got.resume(); resolve(got.statusCode); }).on('connect', (got, socket) => { socket.destroy(); resolve(got.statusCode); }).on('error', () => resolve('error')).end();
+  });
+  for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `2130706433:${port}`, `[::1]:${port}`, `[::ffff:127.0.0.1]:${port}`, '10.0.0.1:80', '172.17.0.1:80', '192.168.1.1:80', '169.254.169.254:80', '100.64.0.1:80', '0.0.0.0:80', '[fd00::1]:80', '[fe80::1]:80']) {
+    assert.equal(await through({ method: 'CONNECT', path: host }), 403, `CONNECT ${host}`);
+    assert.equal(await through({ path: `http://${host}/` }), 403, `GET ${host}`);
+  }
+  inside.close();
+});

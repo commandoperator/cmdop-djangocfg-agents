@@ -172,7 +172,7 @@ existing canonical Trusted Publishing gates.
    itself, and needs several consecutive passes. A single probe seconds after `healthy` is not a gate,
    and an automatic rollback on such a probe is a false failure. Record the samples in the receipt.
    Does the site's form still bring its lead to a person? [`tools/form-check-browser.mjs`](../tools/form-check-browser.mjs) fills it in with a real browser, signed as a check
-   (django-cfg `django_form_check`, from 2.4.270).
+   (django-cfg `django_form_check`, from 2.4.270). For many sites once a day: [`tools/form-checks-daily.py`](../tools/form-checks-daily.py), with the browser in a closed container.
    Do its pages live on when a reader's browser translates them? [`tools/translated-page-check.mjs`](../tools/translated-page-check.mjs) wraps the texts as Chrome does and presses
    the buttons; once after a large change of a page (`BaseApp` protects from npm core 2.1.794).
    Use [`tools/wait-routed.py`](../tools/wait-routed.py) `URL... --deadline 90 --passes 3` instead of a script

@@ -74,6 +74,9 @@ async function check(browser, url) {
     await page.waitForTimeout(300);
 
     const start = page.url().split('#')[0];
+    const open = await page.evaluate(() => [...document.querySelectorAll('code,pre,kbd')]
+      .filter((node) => node.textContent.trim() && !node.closest('[translate=no],.notranslate')).map((node) => node.textContent.trim().slice(0, 40)));
+    if (open.length) console.log(`note ${url} | ${open.length} <code>, <pre> or <kbd> without translate="no", a browser translates them: ${[...new Set(open)].slice(0, 5).join(' | ')}`);
     const pressed = new Set();
     let least = Infinity;
     for (let i = 0; i < 60 && pressed.size < presses; i++) {
