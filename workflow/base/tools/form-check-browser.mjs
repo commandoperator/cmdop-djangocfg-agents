@@ -27,12 +27,12 @@ const args = process.argv.slice(2);
 const option = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };
 
 /** Opens the page and does the steps. Returns what went wrong, or ''. `sign` gets the exact body and returns the header. */
-async function browse({ page: address, url, steps, says, block = [], only, seconds = 30 }, sign, launch = {}) {
+async function browse({ page: address, url, steps, says, block = [], only, seconds = 30 }, sign, launch = () => chromium().launch()) {
   const seen = []; // what the browser complained about: a blocked script explains more than "the button is not there"
   const under = (host, hosts) => hosts.some((one) => host === one || host.endsWith(`.${one}`));
   let problem = '';
   let answered;
-  const browser = await chromium().launch(launch);
+  const browser = await launch();
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(seconds * 1000);
@@ -121,10 +121,11 @@ export async function publicOnly() {
     } catch { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); }
   });
   await new Promise((resolve) => { proxy.listen(0, '127.0.0.1', resolve); });
+  proxy.unref(); // it serves the browser and does not keep the program alive
   return { server: `http://127.0.0.1:${proxy.address().port}` };
 }
 
-/** Lines of JSON: the task comes in, {"sign": base64} goes out and its headers come back, {"problem": ""} ends it. */
+/** Lines of JSON: {"ready":true} once the browser runs, the task comes in, {"sign": base64} goes out and its headers come back, {"problem": ""} ends it. */
 async function pipe() {
   const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
   const read = async () => { const { value, done } = await lines.next(); if (done) throw new Error('nobody answers'); return JSON.parse(value); };
@@ -132,12 +133,19 @@ async function pipe() {
   // `<-loopback>`: without it Chromium goes to localhost past the proxy. WebRTC would go past it too.
   const launch = args.includes('--any-address') ? {}
     : { proxy: { ...(await publicOnly()), bypass: '<-loopback>' }, args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'] };
+  let browser;
+  try { browser = await chromium().launch(launch); } catch (error) {
+    // No {"ready":true}: the caller opens no run, and no site is told that its form is red.
+    console.error(error.message.split('\n')[0]);
+    process.exit(1);
+  }
+  say({ ready: true });
   const problem = await browse(await read(), async (body) => {
     say({ sign: body.toString('base64') });
     const { headers, error } = await read();
     if (!headers) throw new Error(error ?? 'no signature');
     return headers;
-  }, launch).catch((error) => error.message.split('\n')[0]);
+  }, () => browser).catch((error) => error.message.split('\n')[0]);
   say({ problem });
   process.exit(0);
 }

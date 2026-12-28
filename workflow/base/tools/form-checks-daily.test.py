@@ -21,6 +21,8 @@ if action == "end": print("a line of a log"); print(json.dumps({"state": "red" i
 '''
 BROWSER = '''import base64, json, sys, time
 mode, log = sys.argv[1:3]
+if mode == "broken": sys.exit("Cannot read package config")
+print('{"ready":true}', flush=True)
 task = json.loads(sys.stdin.readline())
 open(log, "a").write("task " + ",".join(sorted(task)) + "\\n")
 def sign(body):
@@ -66,7 +68,11 @@ class Daily(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("one contact (page): NOT CHECKED | the server did not answer: no such container", out), self.assertIn("two contact (page): GREEN", out)
 
-    def test_a_browser_that_does_not_start_is_a_broken_job_and_closes_the_run(self):
+    def test_a_browser_that_does_not_start_makes_no_form_red(self):
+        with self.assertRaises(FileNotFoundError):  # no site was asked for anything
+            self.run_tool(("one", "fine"), browser="broken")
+
+    def test_a_browser_that_dies_is_a_broken_job_and_closes_the_run(self):
         code, out, log = self.run_tool(("one", "fine"), browser="dies")
         self.assertEqual(code, 1)
         self.assertIn("end r1 --problem=the browser did not finish: Executable doesn't exist", log)

@@ -89,7 +89,7 @@ test('in a container it asks for a signature and reaches nothing itself', () => 
   const task = { page: 'https://example.com/contact', url: 'https://api.example.com/contact/', steps: [{ click: 'Send' }], seconds: 1 };
   const pipe = (answer) => spawnSync(process.execPath, [TOOL, '--pipe'], { cwd: dir, encoding: 'utf8', input: [task, answer].map((it) => `${JSON.stringify(it)}\n`).join(''), env: { ...process.env, LOG: log } });
   const said = pipe({ headers: { 'X-Form-Check': 'good' } }).stdout.trim().split('\n').map((line) => JSON.parse(line));
-  assert.deepEqual(said, [{ sign: Buffer.from('{"name":"x"}').toString('base64') }, { problem: '' }]);
+  assert.deepEqual(said, [{ ready: true }, { sign: Buffer.from('{"name":"x"}').toString('base64') }, { problem: '' }]);
   assert.match(readFileSync(log, 'utf8'), /SENT good/);
   writeFileSync(log, '');
   assert.match(pipe({ error: 'no' }).stdout, /the page's lead was not sent: no/);

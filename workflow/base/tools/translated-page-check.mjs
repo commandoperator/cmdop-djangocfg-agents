@@ -75,7 +75,12 @@ async function check(browser, url) {
 
     const start = page.url().split('#')[0];
     const open = await page.evaluate(() => [...document.querySelectorAll('code,pre,kbd')]
-      .filter((node) => node.textContent.trim() && !node.closest('[translate=no],.notranslate')).map((node) => node.textContent.trim().slice(0, 40)));
+      .filter((node) => {
+        // Only text that is really open counts: a <pre> is fine when the <code> inside it has the mark.
+        const words = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        while (words.nextNode()) if (words.currentNode.data.trim() && !words.currentNode.parentElement.closest('[translate=no],.notranslate')) return true;
+        return false;
+      }).map((node) => node.textContent.trim().slice(0, 40)));
     if (open.length) console.log(`note ${url} | ${open.length} <code>, <pre> or <kbd> without translate="no", a browser translates them: ${[...new Set(open)].slice(0, 5).join(' | ')}`);
     const pressed = new Set();
     let least = Infinity;

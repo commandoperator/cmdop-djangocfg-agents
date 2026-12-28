@@ -5,7 +5,7 @@
      "sites": [{"name": "example", "server": ["docker", "exec", "-i", "example-django", "python", "manage.py"], "form": "contact",
                 "steps": [{"fill": "Name", "value": "Form check"}, {"click": "Send"}], "says": "Thank you", "only": ["cdn.example.com"]}]}
 
-`browser` runs `form-check-browser.mjs --pipe`. It has no secret, no Docker socket and no way to a site's server: it gets one page, says which bytes the page
+`browser` runs `form-check-browser.mjs --pipe`. It starts and says so before a run is opened on the site. It has no secret, no Docker socket and no way to a site's server: it gets one page, says which bytes the page
 wants to send, and gets a signature for exactly these. This script, on the host, does the `docker exec`, only for the names in the file. `{name}` in a word of
 `browser` becomes a name of our own, so that a browser that hangs can be removed.
 
@@ -23,7 +23,9 @@ import re
 import subprocess
 import sys
 import threading
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 BROWSER_SECONDS = 150
@@ -50,30 +52,51 @@ def ask(site: dict, *words: str, body: bytes = b"", timeout: int = 60) -> dict:
     raise NoAnswer("the server did not answer: " + (done.stderr.decode(errors="replace").strip().splitlines() or ["no output"])[-1][:200])
 
 
-def look(site: dict, run: dict, browser: list[str]) -> tuple[str, bool]:
-    """What the browser saw go wrong, and whether it worked at all."""
+@contextmanager
+def browser_started(browser: list[str]) -> Iterator[tuple[subprocess.Popen, Callable[[], str]]]:
+    """A browser that runs and has said so. Before a run is opened on any site: what is broken here must not make a form red there."""
     name = f"form-check-{os.getpid()}"
+    errors: list[bytes] = []
     try:
-        with subprocess.Popen([word.replace("{name}", name) for word in browser], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
-            errors: list[bytes] = []
-            reader = threading.Thread(target=lambda: errors.append(child.stderr.read()[-2000:]), daemon=True)
-            reader.start()
-            late = threading.Timer(BROWSER_SECONDS, child.kill)
-            late.start()
-            try:
-                problem = _talk(child, site, run)
-            finally:
-                late.cancel()
-                child.kill()
-    except (OSError, ValueError) as exc:
-        return f"the browser did not run: {type(exc).__name__}", False
+        child = subprocess.Popen([word.replace("{name}", name) for word in browser], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError as exc:
+        raise NoAnswer(f"the browser did not start: {type(exc).__name__}") from exc
+    reader = threading.Thread(target=lambda: errors.append(child.stderr.read()[-2000:]), daemon=True)
+    late = threading.Timer(BROWSER_SECONDS, child.kill)
+
+    def last_word() -> str:
+        reader.join(5)
+        return (b"".join(errors).decode(errors="replace").strip().splitlines() or ["no word"])[-1][:200]
+
+    try:
+        reader.start(), late.start()
+        if child.stdout.readline(1024).strip() != b'{"ready":true}':
+            child.kill()
+            raise NoAnswer(f"the browser did not start: {last_word()}")
+        yield child, last_word
     finally:
+        late.cancel()
+        child.kill()
+        child.wait()
+        reader.join(5)
+        for stream in (child.stdin, child.stdout, child.stderr):
+            try:
+                stream.close()
+            except OSError:
+                pass  # the browser is gone with a word still under way
         if browser[0] == "docker":  # killing the client leaves the container
             subprocess.run(["docker", "rm", "-f", name], capture_output=True, check=False)
+
+
+def look(child: subprocess.Popen, last_word: Callable[[], str], site: dict, run: dict) -> tuple[str, bool]:
+    """What the browser saw go wrong, and whether it worked to the end."""
+    try:
+        problem = _talk(child, site, run)
+    except (OSError, ValueError) as exc:
+        return f"the browser did not finish: {type(exc).__name__}", False
     if problem is None:
-        reader.join(5)
-        last = (b"".join(errors).decode(errors="replace").strip().splitlines() or ["no word"])[-1]
-        return f"the browser did not finish: {last[:200]}", False
+        child.kill()
+        return f"the browser did not finish: {last_word()}", False
     return problem, True
 
 
@@ -102,10 +125,11 @@ def _talk(child: subprocess.Popen, site: dict, run: dict) -> str | None:
 
 def check(site: dict, browser: list[str], pool: ThreadPoolExecutor) -> Future:
     """Begins and looks now; the result of `end` comes when the ways of the lead have spoken."""
-    run = ask(site, "begin", site["form"])
-    if run["state"] != "open":
-        return pool.submit(lambda: (f"RED | {run['reason']}", True))
-    problem, worked = look(site, run, browser)
+    with browser_started(browser) as (child, last_word):
+        run = ask(site, "begin", site["form"])
+        if run["state"] != "open":
+            return pool.submit(lambda: (f"RED | {run['reason']}", True))
+        problem, worked = look(child, last_word, site, run)
     # At once and not after the other sites: a run whose page is not finished in time counts as cut off.
     return pool.submit(finish, site, run["run"], problem, worked)
 
