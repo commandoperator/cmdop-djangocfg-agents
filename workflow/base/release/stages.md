@@ -180,6 +180,8 @@ existing canonical Trusted Publishing gates.
    Which budget of rows or pages for a visitor? [`tools/budget-from-log.py`](../tools/budget-from-log.py) `access.log --host SITE --path REGEX` reads it out of the site's own log.
    Does a page send more data than it shows? [`tools/page-payload.py`](../tools/page-payload.py) `URL...` names the fields that a Next.js page carries for the browser and nobody
    sees; a copier reads them without any API. Once for each kind of page, and after a page got new data. Give a client component the fields that it shows, not the API's answer.
+   Does the live page send its protective headers? [`tools/page-headers.py`](../tools/page-headers.py) `https://site/` reads the answer and names what is missing. After each release that
+   touches the config, the proxy or the edge: a config can look right and send nothing.
    Do its pages live on when a reader's browser translates them? [`tools/translated-page-check.mjs`](../tools/translated-page-check.mjs) wraps the texts as Chrome does and presses
    the buttons; once after a large change of a page (`BaseApp` protects from npm core 2.1.794).
    Use [`tools/wait-routed.py`](../tools/wait-routed.py) `URL... --deadline 90 --passes 3` instead of a script

@@ -29,7 +29,7 @@ _17 publishable widgets. Generated from their `package.json` manifests — do no
 |---|---|---|
 | `widget-avatar` | Seeded avatars: one seed picks one style and draws one face, forever, with nothing persisted | `./server` |
 | `widget-charts` | Small data visualisations: activity and commit graphs, sparkline, smooth line, gauge, FPS, rating and status indicators | `./activity-graph` `./commit-graph` `./gauge` `./smooth-line` `./sparkline` `./fps` `./rating` `./status-indicator` |
-| `widget-chat` | A transport-agnostic chat surface: a pure core, a store, primitives, a composer and the assembled components a host mounts, plus the site assistant over SSE (wire, session, shell, dictation, 17 locales) | `./styles` `./core` `./store` `./primitives` `./media` `./content` `./composer` `./ui` `./utils` `./i18n` `./testing` `./page-snapshot` `./browser-bridge` `./copilot` `./wire` `./session` `./shell` `./assistant` |
+| `widget-chat` | A transport-agnostic chat surface: a pure core, a store, primitives, a composer and the assembled components a host mounts, plus the site assistant over SSE (wire, session, shell, dictation, 16 locales) | `./styles` `./core` `./store` `./primitives` `./media` `./content` `./composer` `./ui` `./utils` `./i18n` `./testing` `./page-snapshot` `./browser-bridge` `./copilot` `./wire` `./session` `./shell` `./assistant` |
 | `widget-chat-dev` | Developer data on screen: viewers for an OpenAPI schema, a request, a log, an environment and an API reference table | `./openapi` `./request-viewer` `./api-ref-table` `./log-viewer` `./log-viewer/full` `./env-table` |
 | `widget-code` | Code surfaces: a Monaco editor, a diff viewer, a JSON editor and the markdown renderer that embeds them | `./editor` `./json-editor` `./diff-viewer` `./diff-viewer/full` `./markdown-message` `./role-tokens` |
 | `widget-data` | Data surfaces: file tree, JSON viewer, data grid and table, kanban, listbox, masonry and timeline | `./tree` `./file-icon` `./file-icon/get-file-icon` `./json-tree` `./data-grid` `./data-table` `./kanban` `./listbox` `./masonry` `./timeline` `./styles` |
@@ -38,7 +38,7 @@ _17 publishable widgets. Generated from their `package.json` manifests — do no
 | `widget-forms` | Input surfaces: a JSON-Schema form, an uploader, a cron builder, a combobox, a sortable list, a scroller and speech dictation | `./json-form` `./json-form/full` `./upload` `./file-upload` `./cron-scheduler` `./combobox` `./sortable` `./scroller` `./speech-recognition` `./composer-registry` `./sounds` |
 | `widget-kit` | Shared ground for the djangocfg widgets: formatters, lazy-loading placeholders and the one code block (Prism) every surface must agree on | `./format` `./lazy` `./pretty-code` `./pretty-code/lazy` |
 | `widget-map` | Interactive maps on MapLibre GL: markers, clustered GeoJSON, layer factories, key-free basemaps, terrain, geocoding and measuring behind one provider | `./eager` |
-| `widget-mcp` | Connect an AI assistant to a django-cfg MCP server in one press, with the user's own key; plus the OAuth consent page. 17 locales. | `./install` `./marks` |
+| `widget-mcp` | Connect an AI assistant to a django-cfg MCP server in one press, with the user's own key; plus the OAuth consent page. 16 locales. | `./install` `./marks` |
 | `widget-media` | Media viewers for a conversation or a file preview: zoom/pan image lightbox, mermaid diagrams, markdown and code listings | `./image-viewer` `./diagram` `./markdown` `./code` `./i18n` |
 | `widget-ogimage` | Open Graph cards for Next.js apps: one satori renderer, vendored Plus Jakarta Sans, and the brand/content card fabrics every opengraph-image route calls | — |
 | `widget-overlay` | Surfaces that sit over the page: a responsive dialog, a scroll spy, a selection toolbar and a product tour | `./responsive-dialog` `./scroll-spy` `./selection-toolbar` `./tour` |
@@ -96,7 +96,7 @@ file per locale, and a registry built with `createCopy` from
 `@djangocfg/i18n/copy`. The locale comes from the `@djangocfg/i18n` provider
 (English without one), or from the `locale` argument of the hook.
 
-- All 17 locales ship; `Dictionaries<T>` makes a missing one a `tsc` error.
+- All 16 locales ship; `Dictionaries<T>` makes a missing one a `tsc` error.
 - Never copy the locale list, a resolver, `fill` or `plural` into a widget; import them.
 - Never add a widget namespace to the central `I18nTranslations`.
 - Test with `checkDictionaries` from `@djangocfg/i18n/copy/testing`.

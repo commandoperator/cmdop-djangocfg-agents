@@ -14,7 +14,7 @@ phone. It is **three pieces we own**, and a project writes only the part that is
 
 | Piece | Where | Who writes it |
 |---|---|---|
-| Browser: `@djangocfg/widget-chat` (transcript, composer, store; and, as the subpaths `./wire` `./session` `./shell` `./assistant`, the session layer, stream, panel, dictation, sounds and 17 locales) | npm, source in `djangocfg/projects/solution/frontend/widgets/chat` (the package `@djangocfg/widget-assistant` was folded into it on 2026-11-10) | **us, once.** A project never forks it or copies it. |
+| Browser: `@djangocfg/widget-chat` (transcript, composer, store; and, as the subpaths `./wire` `./session` `./shell` `./assistant`, the session layer, stream, panel, dictation, sounds and 16 locales) | npm, source in `djangocfg/projects/solution/frontend/widgets/chat` (the package `@djangocfg/widget-assistant` was folded into it on 2026-11-10) | **us, once.** A project never forks it or copies it. |
 | Server plumbing: the agent plane `django_cfg.modules.django_llm.agent` (`RunDriver`, `stream_agent_run(wire="widget")`, `price_run`, `convert_history`, limits) and the chat kit `agent.chat` (tables, kind, service, HTTP routes) | PyPI `django-cfg` | **us, once.** |
 | The product's server: a Django app with threads, messages, tools, payloads and policy | the project | **the project.** Domain only. |
 
@@ -139,7 +139,7 @@ pnpm add @djangocfg/widget-chat @djangocfg/widget-kit @djangocfg/widget-media
 | Column from `dockFrom` (1280), floating window or sheet below it, never a column that squeezes the page | on | `dockFrom={0}` turns self-docking off (the host renders its own dock) |
 | Signed-out view (icon, reason, Sign in, centred) | on with `requireAuth` | `lock={{...}}` |
 | Time and copy row: hover only, except under the newest message, and not while it streams | on | |
-| Words in 17 languages | the page locale | `useAssistantLocale` |
+| Words in 16 languages | the page locale | `useAssistantLocale` |
 
 A browser plays sound only after one user gesture; a first-visit silence is not a bug.
 
@@ -221,7 +221,7 @@ own `ChatMenu` and the frame contract `docked={open}`, `onOpenChange`, no
 *   The chat competes with the page on a narrow window -> the host kept its own `WIDE` media query; delete it; the frame docks from 1280 by default.
 *   Every visitor sees "Sign in" although signed in -> no `AuthProvider` of `@djangocfg/api/auth` above the assistant (outside it everyone is a guest); or `@djangocfg/api` is missing (a peer dependency of the widget).
 *   A host's own hover names on the assistant's buttons -> `Button`/`ButtonLink` take `tooltip` (`TooltipHint` for a non-button), drawn only where the device can hover; the chat header's controls are `PanelIconButton` (round, label + hotkey), so Help, "...", sessions and Close look and explain themselves alike. Never wrap them in `Tooltip`/`TooltipTrigger`, never use the native `title`.
-*   The floating button's icon is `AssistantMark` (theme-aware, spark loops); `icon` replaces it and is drawn at 28px. Its name and tooltip are the bundled `fabLabel` in 17 languages, so a host passes `label` only to override.
+*   The floating button's icon is `AssistantMark` (theme-aware, spark loops); `icon` replaces it and is drawn at 28px. Its name and tooltip are the bundled `fabLabel` in 16 languages, so a host passes `label` only to override.
 *   A host `AssistantLockedView` or a copied "locked" block -> `requireAuth` + `lock`; one signed-out view for every project.
 *   The kit mounted without `permission_classes` let anonymous callers in when the project's DRF default is open -> the kit now defaults to `IsAuthenticated`; pass your own only for a visitor chat.
 *   `kb_check` says "front matter is not valid YAML" -> a value with `: ` inside; quote it (the checker now names the line).
