@@ -18,10 +18,13 @@ another. A crawler reads that as a removed page, and a check that starts right a
 
 ## What each part needs
 
-- **The container's health check asks whether the process answers, not the database** (django-cfg: `/healthz/live`). The proxy leaves out a container that
+- **The container's health check asks whether the process answers, not the database** (django-cfg: `/healthz/live`; up to 2.4.300 it fails with the
+  database all the same where `ATOMIC_REQUESTS` is on, the default: try yours with the database stopped, not only paused). The proxy leaves out a container that
   Docker calls unhealthy, so a check that needs the database takes every container away when the database restarts, and people get a 404 on all pages.
-  The switch itself asks for the database before it lets traffic over (`/healthz/ready`, and there `checks.databases.status`: up to django-cfg 2.4.299 the
-  code is 200 also without a database). **Moving an existing check there:** first see where the drain mark below is read. In the check's own command:
+  The switch itself asks for the database before it lets traffic over (`/healthz/ready`, and there `checks.databases.status`: up to django-cfg 2.4.300 the
+  code is 200 also without a database, later versions answer 503). **It asks twice:** the twin before the old container leaves, the new container before
+  the twin goes, for Docker's check no longer proves that either reaches its database. On the way back it asks, prints a warning and goes on: the
+  release that is left may be what keeps the database away. **Moving an existing check there:** first see where the drain mark below is read. In the check's own command:
   move it at once. In a middleware that answers `/healthz/ready` alone: first let it answer on both addresses, and move the check only when the image
   you would go back to does so too. Otherwise the mark has no effect and the old container is stopped with people on it.
 - **A health check that can fail on purpose:** `test ! -e /tmp/draining && <the usual check>`. The first switch to such a
