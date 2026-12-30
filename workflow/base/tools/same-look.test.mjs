@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-import { compare, STYLES } from './same-look.mjs';
+import { compare, parse, STYLES } from './same-look.mjs';
 
 const element = (changed = {}, box = [100, 20]) => ({ style: STYLES.map((name) => changed[name] ?? 'as before'), box });
 
@@ -23,4 +28,23 @@ test('a box alone is told apart from a style, and one pixel is nothing', () => {
 
 test('an element that is gone is named', () => {
   assert.deepEqual(compare({ 'P.lead': [element()] }, {}).gone, ['P.lead']);
+});
+
+test('foreign parts are left out, and more of them on request', () => {
+  const { rest, skip } = parse(['root', 'http://new', '--skip', '.their-widget *', 'http://live', '/']);
+  assert.deepEqual(rest, ['root', 'http://new', 'http://live', '/']);
+  assert.match(skip, /\.mk-map-view \*/);
+  assert.match(skip, /, \.their-widget \*$/);
+});
+
+test('called through a link it still runs', () => {
+  const root = mkdtempSync(join(tmpdir(), 'same-look-'));
+  try {
+    symlinkSync(dirname(fileURLToPath(import.meta.url)), join(root, 'tools'));
+    const { status, stderr } = spawnSync(process.execPath, [join(root, 'tools', 'same-look.mjs')], { encoding: 'utf8' });
+    assert.equal(status, 2);
+    assert.match(stderr, /<new build> <live site>/);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
 });

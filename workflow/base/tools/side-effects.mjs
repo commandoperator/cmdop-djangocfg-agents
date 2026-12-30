@@ -4,9 +4,10 @@
  *
  * Without `sideEffects` in its package.json a bundler has to keep all that a package's index.ts names, on every page that imports one thing from it.
  * Checked are the packages that others import (`exports`, `main` or `module`), not apps. Exit code 1 names those that say nothing, and those that say
- * `false` or give a list without their stylesheets although they have some: a sheet that is not named disappears from the page, silently.
+ * `false` or give a list without their stylesheets although they have some: a sheet that is not named disappears from the page, silently. Exit code 2 when
+ * there was no package to look at: a check that saw nothing is not green.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,23 +29,29 @@ function hasStylesheet(folder) {
   });
 }
 
-export function problems(root) {
+/** What was looked at, and what is wrong with it. */
+export function look(root) {
   const found = [];
+  let checked = 0;
   for (const folder of packages(root)) {
     const said = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
     if (!said.exports && !said.main && !said.module) continue;
+    checked += 1;
     const name = `${said.name ?? 'a package without a name'} (${relative(root, folder)})`;
     if (said.sideEffects === undefined) found.push(`${name}: no "sideEffects"`);
     else if (said.sideEffects !== true && hasStylesheet(folder) && !(Array.isArray(said.sideEffects) && said.sideEffects.some((file) => /css/.test(file)))) {
       found.push(`${name}: has stylesheets that "sideEffects" does not name`);
     }
   }
-  return found;
+  return { checked, found };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const found = problems(resolve(process.argv[2] ?? '.'));
+// By the real path: this folder is a link in most projects, and node names the module by where the link leads.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const root = resolve(process.argv[2] ?? '.');
+  const { checked, found } = look(root);
   found.forEach((line) => console.log(line));
-  console.log(found.length ? `side-effects: ${found.length} to mend, usually with "sideEffects": ["**/*.css"]` : 'side-effects: every package says it');
-  process.exitCode = found.length ? 1 : 0;
+  if (!checked) console.error(`side-effects: no package that others import under ${root}`);
+  else console.log(`side-effects: ${checked} packages, ` + (found.length ? `${found.length} to mend, usually with "sideEffects": ["**/*.css"]` : 'every one says it'));
+  process.exitCode = checked ? Number(found.length > 0) : 2;
 }

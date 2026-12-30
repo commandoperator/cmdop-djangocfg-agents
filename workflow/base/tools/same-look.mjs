@@ -6,9 +6,11 @@
  *
  * It reads both pages as any visitor does: it presses nothing and sends no form. Elements are paired by tag, classes and order. `differ` counts kinds of
  * elements whose styles differ, `size` those whose box alone does (more than 1 px: often other data, not another look), `gone` those the new page has not.
- * What only shows after a press (menus, dialogs, a second step) is not seen: open it by hand. Give the local build the settings of production (hosts of
- * pictures, the API), or every picture is a difference. Exit code 1 when a style differs, an element is gone or the new page throws.
+ * What only shows after a press (menus, dialogs, a second step) is not seen: open it by hand. Give the local build the settings of production: hosts of
+ * pictures, the API, and whatever switches a part on, such as the key of a map; or pictures differ, and a part that is missing makes the page look light.
+ * The inside of maps and other foreign parts is left out, for reading thousands of their styles can kill the page: more of them with --skip '.selector'. Exit code 1 when a style differs, an element is gone or the new page throws.
  */
+import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +21,18 @@ export const STYLES = [
   'align-items', 'z-index', 'letter-spacing',
 ];
 const WIDTHS = [1280, 390];
+const FOREIGN = ['svg svg, svg svg *', '.mk-map-view *', '.gm-style *', '.leaflet-container *', '.maplibregl-map *', '.mapboxgl-map *'];
+
+/** The arguments, with every `--skip selector` taken out. */
+export function parse(argv) {
+  const rest = [];
+  const skip = [...FOREIGN];
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--skip') skip.push(argv[(i += 1)]);
+    else rest.push(argv[i]);
+  }
+  return { rest, skip: skip.filter(Boolean).join(', ') };
+}
 
 /** `live` and `fresh`: kind of element -> its elements in order, each `{ style: [...], box: [width, height] }`. */
 export function compare(live, fresh) {
@@ -48,7 +62,7 @@ export function compare(live, fresh) {
   return { differ, size, gone, same };
 }
 
-async function look(browser, address, width) {
+async function look(browser, address, width, skip) {
   const context = await browser.newContext({ viewport: { width, height: 900 } });
   const page = await context.newPage();
   const errors = [];
@@ -62,26 +76,27 @@ async function look(browser, address, width) {
   try {
     await page.goto(address, { waitUntil: 'load', timeout: 45_000 });
     await page.waitForTimeout(3000);
-    const elements = await page.evaluate((names) => {
+    const elements = await page.evaluate(([names, foreign]) => {
       const kinds = {};
       for (const element of document.querySelectorAll('body *')) {
         const classes = [...element.classList].filter((name) => !/^(motion|animate|data)/.test(name)).join('.');
-        if (!classes || element.closest('svg svg')) continue;
+        if (!classes || element.matches(foreign)) continue;
         const style = getComputedStyle(element);
         const box = element.getBoundingClientRect();
         (kinds[`${element.tagName}.${classes}`] ??= []).push({ style: names.map((name) => style.getPropertyValue(name)), box: [box.width, box.height] });
       }
       return kinds;
-    }, STYLES);
+    }, [STYLES, skip]);
     return { elements, errors, kb: Math.round(bytes / 1024) };
   } finally {
     await context.close();
   }
 }
 
-async function main([root, fresh, live, ...paths]) {
+async function main(argv) {
+  const { rest: [root, fresh, live, ...paths], skip } = parse(argv);
   if (!root || !fresh || !live || !paths.length) {
-    console.error('same-look.mjs <folder with playwright> <new build> <live site> <path> ...');
+    console.error('same-look.mjs <folder with playwright> <new build> <live site> <path> ... [--skip selector]');
     return 2;
   }
   const { chromium } = createRequire(join(resolve(root), 'package.json'))('playwright');
@@ -90,7 +105,7 @@ async function main([root, fresh, live, ...paths]) {
   try {
     for (const width of WIDTHS) {
       for (const path of paths) {
-        const [now, was] = await Promise.all([look(browser, fresh + path, width), look(browser, live + path, width)]);
+        const [now, was] = await Promise.all([look(browser, fresh + path, width, skip), look(browser, live + path, width, skip)]);
         const result = compare(was.elements, now.elements);
         const kinds = Object.keys(result.differ);
         if (!Object.keys(was.elements).length) throw new Error(`nothing to compare on ${live + path}`);
@@ -107,4 +122,5 @@ async function main([root, fresh, live, ...paths]) {
   return bad ? 1 : 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2));
+// By the real path: this folder is a link in most projects, and node names the module by where the link leads.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2));
