@@ -37,6 +37,9 @@ own scripts in both. The look stayed, the map on the live site included. Nobody 
   wake it up: 120 KB on a page. Draw it in a server component and hand it to a client page as a ready node. Compare the HTML of both ways, hostile texts included.
 - **A part is loaded later, and on every page all the same.** A dialog behind `import()` that is mounted at once: the first load looks light and the page is
   not. Mount a small half that knows what the menu needs, and import the rest when it opens. Measure what the page loads by itself in its first seconds too.
+- **One schema or one list of choices read in a shared file.** `Status.enum` or `Order.shape` beside a schema keeps the whole validation library for everybody:
+  reading a property counts as something that may do work. Write the few values out with the type as their guard. Turbopack decides once for the whole app
+  and not page by page: a schema that a single form takes from a package's `index.ts` brought the library to every page. Give schemas an entry of their own.
 - **A library through a detour.** Often one icon, one type or one helper; the printed way shows it.
 
 ## Styles move with it

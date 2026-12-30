@@ -1,5 +1,5 @@
 {
-  "version": "3.6.301",
+  "version": "3.6.302",
   "django_cfg": "2.4.301",
   "framework_releases": [
     "npm-v0.1.100",
@@ -153,6 +153,7 @@
     "npm-v2.1.818",
     "npm-v2.1.819",
     "npm-v2.1.820",
+    "npm-v2.1.821",
     "pypi-v2.4.141",
     "pypi-v2.4.142",
     "pypi-v2.4.143",
@@ -400,7 +401,7 @@
     "base/practice.mjs": "b5aa8cd3bd3f2d3651db66d57b7a077214a351e0f3544618c2282dfce4652a45",
     "base/release/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/release/data-safety.md": "7e8b76207da60f402bf972e0643ca35f0c840c5ed10748499f327f16bdede50f",
-    "base/release/page-weight.md": "e42accc3c0bfcdc6a6a209c08892bda53ff2675de4db30cdfc67cb15c069c053",
+    "base/release/page-weight.md": "8497ff3f1da2e4661c43e5c9a950289a8f6952183f3de9d74154c8446c81cbc6",
     "base/release/performance.md": "db35451be8b8fac5a792e27f7ee7f4a0fa32ed3b415d5e74ae16e81f05f9572c",
     "base/release/seo.md": "4177b7818849ef2a69b8a618a8aac5e9d11b2b72d06acb16ec2adfdc6d7d309b",
     "base/release/site-replacement.md": "61b5f2b1bdea6385871dc708c9fb2a0f8908a725adc782503a01fb1dcbc181ab",
