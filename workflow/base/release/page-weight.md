@@ -33,6 +33,10 @@ own scripts in both. The look stayed, the map on the live site included. Nobody 
   in the shell: who may use it, the button, the context in a file of its own. The rest comes with `import()` when it can be used. A press made before it
   came is remembered. Nothing in the shell may import the context from the heavy file.
 - **Data for all brands or languages in one file.** Split what every page draws from what few draw, and send the browser only the words its components ask for.
+- **A finished text is parsed again in the browser.** An article or a description comes drawn from the server, and the parser of its Markdown comes too, only to
+  wake it up: 120 KB on a page. Draw it in a server component and hand it to a client page as a ready node. Compare the HTML of both ways, hostile texts included.
+- **A part is loaded later, and on every page all the same.** A dialog behind `import()` that is mounted at once: the first load looks light and the page is
+  not. Mount a small half that knows what the menu needs, and import the rest when it opens. Measure what the page loads by itself in its first seconds too.
 - **A library through a detour.** Often one icon, one type or one helper; the printed way shows it.
 
 ## Styles move with it
