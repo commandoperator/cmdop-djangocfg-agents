@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rehearse a schema update on a copy of a standing database before release (rollback-safe schema rule).
 
-Lifted from GitPromo's update rehearsal (2026-12-08) and made generic over the project and the image pair.
+Lifted from one project's update rehearsal (2026-12-08) and made generic over the project and the image pair.
 
 A throwaway PostgreSQL with no network, on tmpfs. Phases:
 1. base: restore the dump (a file, or pg_dump of a standing DB container, read-only) and fingerprint it;

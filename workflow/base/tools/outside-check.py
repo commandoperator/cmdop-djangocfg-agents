@@ -8,7 +8,7 @@ a login page is a finding), except a same-origin redirect that only adds or drop
 answer counts. Pass: 404 (or 401 with --allow-basic-auth, while the private path is not verified yet); anything
 else fails, and so does a host that cannot be reached (nothing was verified).
 
-Server part (run on the host; read-only, Docker and HTTP only, lifted from GitPromo's operator gate):
+Server part (run on the host; read-only, Docker and HTTP only, lifted from one project's operator gate):
 - `--container NAME`: published ports bind loopback only, not privileged, no Traefik router rule that routes an
   operator path, CMDOP preview label reported (required with --require-preview);
 - `--django NAME`: the running Django settings, as booleans only: production mode, admin enabled, private admin

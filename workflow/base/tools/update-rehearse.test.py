@@ -82,7 +82,7 @@ class VerdictTests(unittest.TestCase):
     def test_default_probe_names_a_missing_chat(self):
         self.assertIn("chat-not-installed", ur.DEFAULT_WRITE)
 
-    def test_summary_matches_the_gitpromo_hashing(self):
+    def test_summary_matches_the_hashing_of_the_first_project(self):
         s = state({"t": ["r1"]}, ["a/1"])
         self.assertEqual(ur.summary(s)["row_multisets_sha256"], ur.simple(s["rows"]))
 

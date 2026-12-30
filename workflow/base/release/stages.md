@@ -188,7 +188,7 @@ existing canonical Trusted Publishing gates.
    of your own (three projects wrote one before it existed). Every probe after the swap goes through it or the
    same converge loop, page and content checks included, not only the health URL: a page check fired once right
    after a green health wait still meets the edge gap (2026-12-08: a good candidate rolled back on one page 404).
-   (GitPromo Stage 3, 2026-12-06: a one-shot probe ~3 s after healthy saw the edge 404 and rolled back
+   (One project, Stage 3, 2026-12-06: a one-shot probe ~3 s after healthy saw the edge 404 and rolled back
    a good candidate.)
    **An automatic rollback saves the evidence first**: before it removes the failed containers it writes
    their `docker logs` and health history into the receipt directory, so the next attempt starts from a cause,
@@ -201,7 +201,7 @@ existing canonical Trusted Publishing gates.
 9. **A browser gate waits for the page to hydrate before it acts.** After navigation, a release or
    acceptance journey presses no key and clicks nothing until the page's `load` event (or the app's own
    hydration marker) has fired; `DOMContentLoaded` is not enough. Over the real edge, script chunks arrive
-   later than on loopback, and an input sent before hydration is lost. (GitPromo Stage 3 attempt 03,
+   later than on loopback, and an input sent before hydration is lost. (One project, Stage 3 attempt 03,
    2026-12-07: a 390 px menu Enter right after `DOMContentLoaded` opened the menu 0/3 times; after `load`
    it opened 3/3.)
    Assert an observable result from a real interaction. A 200 response can

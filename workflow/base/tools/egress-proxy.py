@@ -1,4 +1,4 @@
-"""Stage 2+ egress (Practice companion; origin GitPromo 51e3fed): reaches only allow-listed host:port pairs, never sees plaintext.
+"""Stage 2+ egress (Practice companion; from one project): reaches only allow-listed host:port pairs, never sees plaintext.
 
 The Stage 2 API sits on an internal Docker network. This proxy is the one
 container on both that network and an egress network. Its listeners:

@@ -99,7 +99,7 @@ through every stage it needs, production included, without asking again between 
 decisions listed below and anything the project's custom layer adds; if the custom layer needs the owner's go for
 production, ask for it once, at the start, for the whole path. When a step waits on something outside the session (the
 build window, a quota, another team's answer), tell the owner in one line what it waits for and until when, and go on
-with other items. (GitPromo, 2026-12-08: an approved rollout asked "RC and production?" twice, and five framework
+with other items. (One project, 2026-12-08: an approved rollout asked "RC and production?" twice, and five framework
 releases sat as "next regular release".)
 
 ## What is never done without the owner

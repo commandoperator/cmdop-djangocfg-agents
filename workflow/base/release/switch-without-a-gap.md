@@ -18,6 +18,10 @@ another. A crawler reads that as a removed page, and a check that starts right a
 
 ## What each part needs
 
+- **The container's health check asks whether the process answers, not the database** (django-cfg: `/healthz/live`). The proxy leaves out a container that
+  Docker calls unhealthy, so a check that needs the database takes every container away when the database restarts, and people get a 404 on all pages.
+  The switch itself asks for the database before it lets traffic over (`/healthz/ready`, and there `checks.databases.status`: up to django-cfg 2.4.299 the
+  code is 200 also without a database).
 - **A health check that can fail on purpose:** `test ! -e /tmp/draining && <the usual check>`. The first switch to such a
   check replaces a container that does not know it yet. An app may answer 503 itself instead; then only the container's own
   check may see it (no `X-Forwarded-For`), never a request through the proxy, or a monitor reports an outage.
