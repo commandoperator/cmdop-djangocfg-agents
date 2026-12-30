@@ -3,7 +3,7 @@ title: Stylesheets and Class Lists
 status: current
 version: "3.0"
 audience: frontend, agents
-last_reviewed: 2026-12-15
+last_reviewed: 2026-12-30
 ---
 
 # Stylesheets and Class Lists
@@ -82,6 +82,10 @@ the others.
 Apply the same shape to any grouped set the package owns — a `locales/` folder
 of dictionaries beside its `index.ts` reads the same way, and lets a directory
 scan mean "every file here" with no exception list a new helper could join.
+
+The APP imports the entry, in a fixed order; no `index.ts` of code does. A component
+imports a sheet only when it styles that component alone. A bundler that leaves out a
+component's file leaves out the sheet it imported with it, and nothing says so.
 
 ## A stylesheet a test reads
 

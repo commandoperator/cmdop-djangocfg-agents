@@ -450,6 +450,11 @@ files outside it import from it. Below that the barrel is indirection with a
 maintenance cost — it goes stale silently, because an export naming a deleted
 file only fails when something imports it.
 
+**MUST**: a package with a barrel says in its `package.json` which files do something
+merely by being imported (`sideEffects`, usually its stylesheets alone). Without it a
+bundler keeps everything the barrel names, and one import puts the whole package on
+every page. How to measure and mend: `@workflow/base/release/page-weight.md`.
+
 **MUST**: when you delete a file, grep the barrel. A barrel is the one place a
 dead reference survives a delete, and the error surfaces in whichever unrelated
 package next imports the barrel.

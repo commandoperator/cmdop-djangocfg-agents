@@ -1,5 +1,5 @@
 {
-  "version": "3.6.294",
+  "version": "3.6.295",
   "django_cfg": "2.4.299",
   "framework_releases": [
     "npm-v0.1.100",
@@ -311,7 +311,7 @@
     "pypi-v2.4.299"
   ],
   "files": {
-    "base/README.md": "70d58d54d8a142e544ed5e2af6691291d165dc0dba374fbe112b05ae79e72aaf",
+    "base/README.md": "ab55bcc8032a80df2ae4ad121cde0186f4c099fa77408019c0ea8a4daa63a29c",
     "base/custom-template/CODING-HANDOFF.md": "56080aba9565b82f2e0ad65be650f94ed9f7405805b987baee07e7129942bb28",
     "base/custom-template/Makefile.practice": "9042c032ab85f58abe8d89ca52645fd6518844f90c5adbd866ecb12731c16aa3",
     "base/custom-template/README.md": "01f196daa65f9838ee728ebd5645124be4f09f6733e1c6ab09b6d99975bbcbda",
@@ -395,7 +395,8 @@
     "base/practice.mjs": "b5aa8cd3bd3f2d3651db66d57b7a077214a351e0f3544618c2282dfce4652a45",
     "base/release/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/release/data-safety.md": "7e8b76207da60f402bf972e0643ca35f0c840c5ed10748499f327f16bdede50f",
-    "base/release/performance.md": "631f17ac04b3a5b7401fe1bbcfa82fbe341d0cd65b68e01702141da7b1630087",
+    "base/release/page-weight.md": "e66302aecc417fbfb544575af6580c2e023b6bd5afb79eb3bf409675a785d394",
+    "base/release/performance.md": "db35451be8b8fac5a792e27f7ee7f4a0fa32ed3b415d5e74ae16e81f05f9572c",
     "base/release/seo.md": "4177b7818849ef2a69b8a618a8aac5e9d11b2b72d06acb16ec2adfdc6d7d309b",
     "base/release/site-replacement.md": "61b5f2b1bdea6385871dc708c9fb2a0f8908a725adc782503a01fb1dcbc181ab",
     "base/release/stages.md": "eaa3685761fece01d7122ce8590c4b680836d276ca7b9fb46db0918af627da7c",
@@ -461,7 +462,13 @@
     "base/tools/page-headers.test.py": "b8ecac12ddce14980432bd1c1244ddecb0bbe647a43b2ac7167f59c858a50918",
     "base/tools/page-payload.py": "978579097f25833fd410d3b9085289db3f01575a2e4559918480df70fb2f1307",
     "base/tools/page-payload.test.py": "4ed1bf29a5bb65e3a6151603c7f9dc011b4eeec4cc8e202cfb6bbd82529e2c02",
+    "base/tools/page-weight.py": "375468a79d9efa8db24cb951c70e7818b19ab57e3febcee6b7f4fab709914f66",
+    "base/tools/page-weight.test.py": "2bed24526a7ea7341122ed0841ba31675e58d75eab8fe3fd2966c68286b4fdf3",
+    "base/tools/same-look.mjs": "4f1628058105acd713404950a16c9583d402386cb9b8c0d10d090dd5bd568e9e",
+    "base/tools/same-look.test.mjs": "b3ca0b722974558ee3e893b3b9e58e3afac3ee088175c0e775aefd7b030680ca",
     "base/tools/seo-check.py": "d7a773ea104810de0741ba000f3a2e7171d0a4a63860f32ae154928047c07fbd",
+    "base/tools/side-effects.mjs": "bcc889db3a71905c6538c31d49741e5c205dd697e2318448ae084650d347e472",
+    "base/tools/side-effects.test.mjs": "4f2082c16e1e6a0948d42129ee442b7f808d1f38da301d437e2c652945397863",
     "base/tools/stack-versions.py": "eb0b11c8bcc9715790aa8a9450d448ff1eaae8c5980fd401944f9760119841e7",
     "base/tools/stack-versions.test.py": "342af46d17ebdad3510cdda4fc2f4990ea9dde6b25bbd0125a8c891292b560c1",
     "base/tools/tls-version-floor.py": "a0279d1f693a8720e46f62ea016425140702e8adc5703c620d67c95dd8627f8a",
@@ -524,7 +531,7 @@
     "rules/frontend/general/accessibility-content-and-i18n.md": "daa7e03c19dfecef2ceb204064979e52d9daa9e1466ad655da9b908057b318fa",
     "rules/frontend/general/agent-ready-development.md": "b5e4f7a9ecd95e5c2abc019f7ff1ce1bacf600119ca4e2593c87bf79912df654",
     "rules/frontend/general/architecture-and-ownership.md": "b060d4cbb17df7f5a61a10f9f13cb5dc1abd92df8c2d8dc860a485bb108ba8c8",
-    "rules/frontend/general/code-organization-and-naming.md": "81daa4c2672653a37109b835ff849ce729c673ea66c41db101c394fb4b3f81ef",
+    "rules/frontend/general/code-organization-and-naming.md": "f62913a2123159ded8e520fe0150d06f55699af2da3b461405b8c864cc6f9087",
     "rules/frontend/general/comments-and-code-narration.md": "0096743c4ffe4be6611f628d4342d36493f6e796c2874591d1fcfc74ba0599f6",
     "rules/frontend/general/components-and-interactions.md": "2358bec1642dfa647ae437024f6a1b27c68982ad7dbc591717ea6c5dde3dae6d",
     "rules/frontend/general/declarative-routes.md": "055980dfcbb3e6a6cf82fde62f05cbd9ca56bbc94081ba7568439f444c23d5b9",
@@ -539,7 +546,7 @@
     "rules/frontend/general/product-ux.md": "e94d99689d21fa102662f667b1f61829c9f4de28cc4c4c33b4fe976486d8c3f3",
     "rules/frontend/general/seo-and-indexing.md": "586162f5553f7911905a681e85400028abffafb587e5ab195b0271880a24e5f3",
     "rules/frontend/general/state-and-data.md": "c041b26c29d33a7610ebf3bbe4aef26b7644c26446eb091b84a381825d85f6a4",
-    "rules/frontend/general/stylesheets-and-class-lists.md": "9c138e3ee603c66c671d1578683c7433286e2357e60d14f18ff29d6e99a997ab",
+    "rules/frontend/general/stylesheets-and-class-lists.md": "7ac321f0422a77388c944ac684fe2f1b060d351248d03417c5a179cd0e4e94fd",
     "rules/frontend/general/tokens-themes-and-styles.md": "ca2ef3d471bb0d8c73e123dd013f82f1b797b5db141d99c3d8bc6dc296379072",
     "rules/frontend/general/typing-and-type-safety.md": "85501658e2296683ec911332c5a5f12280b112ccf9d66feac96dfb9fd9075252",
     "rules/frontend/general/working-agreement.md": "9b892730b316965d555586817134e19559630a3bf95331930d733f4203c13125"

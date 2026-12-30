@@ -7,6 +7,8 @@ last_reviewed: 2026-12-08
 
 # Fast pages come from caches and cheaper queries, not hardware
 
+This page is about the server's answer. What the browser then has to load and run: [page weight](page-weight.md).
+
 A slow public page is fixed in this order: remove calls (cache), make the remaining calls cheap (queries and
 indexes), and only then add workers or an edge cache, each on a measurement. More hardware first hides the
 cause and comes back under the next crawl.

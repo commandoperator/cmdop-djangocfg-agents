@@ -126,6 +126,7 @@ links and commands to them.
 | [site-replacement.md](release/site-replacement.md) | Replacing a live site: the candidate at `new.<domain>`, cutover, search steps |
 | [switch-without-a-gap.md](release/switch-without-a-gap.md) | Replacing a web container behind Traefik so that no visitor gets a 404 |
 | [performance.md](release/performance.md) | Fast pages: cache and cheaper queries before hardware, and the speed gate |
+| [page-weight.md](release/page-weight.md) | Light pages: which scripts a page loads, what brings them in, and the proof that the look stayed |
 | [seo.md](release/seo.md) | SEO gate before and after a public release, and its upkeep |
 | [ai-agent-policy.md](release/ai-agent-policy.md) | Telling AI agents a site is off-limits, and what each signal does and does not do |
 
@@ -174,6 +175,7 @@ links and commands to them.
 | `keep-pull.py` | `git pull` that keeps the host-only files in `checkout.keep` (writes the checkout) | [docker-builds.md](host/docker-builds.md#build-context-and-secrets) |
 | `tls-version-floor.py` | strict stable runtime release comparator and reviewed immutable TLS qualification reuse check | [security-and-dependencies.md](upstream/security-and-dependencies.md#linked-tls-release-floors-before-expensive-receiving) |
 | `stack-versions.py` | read-only fleet report: Python dependency versions each running container uses vs its project lock vs the version baseline; flags below-baseline, lock-mismatch, bad pairs, containers without a project | [working-with-the-framework.md](https://github.com/commandoperator/cmdop-djangocfg-agents/blob/main/rules/shared/django/djangocfg/working-with-the-framework.md) |
+| `page-weight.py`, `same-look.mjs`, `side-effects.mjs` | what a page's scripts weigh and what brings them in; a new build beside the live site; packages that do not say `sideEffects` | [page-weight.md](release/page-weight.md) |
 | `egress-proxy.py` | allow-list egress for Stage 2 and later | [stages.md](release/stages.md#rules) |
 
 **Also here:** [skills/](skills/README.md) (playbooks), [custom-template/](custom-template/README.md) (what a
