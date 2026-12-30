@@ -25,7 +25,10 @@ const send = async () => {
 const one = (it) => ({ first: () => it });
 const page = {
   setDefaultTimeout() {}, on() {}, route: async (matches, handler) => { routes.push([matches, handler]); }, goto: async () => ({ ok: () => true, status: () => 200 }),
-  getByLabel: () => one({ fill: async () => {} }), getByRole: () => one({ click: async () => { if (!process.env.SILENT) send(); }, waitFor: async () => {}, isEnabled: async () => !process.env.SILENT }), getByText: () => one({ waitFor: async () => {} }),
+  getByLabel: () => one({ fill: async () => {} }), getByRole: (role, { name }) => role === 'link' ? name : {
+    or: (link) => one({ click: async () => say('OPENED by a button or a link: ' + link) }),
+    ...one({ click: async () => { if (!process.env.SILENT) send(); }, waitFor: async () => {}, isEnabled: async () => !process.env.SILENT }),
+  }, getByText: () => one({ waitFor: async () => {} }),
 };
 exports.chromium = { launch: async () => ({ newPage: async () => page, close: async () => {} }) };
 `;
@@ -36,7 +39,7 @@ function run({ begin = 'open', sign = true, end = 'green', silent = false } = {}
   mkdirSync(join(dir, 'node_modules/playwright'), { recursive: true });
   writeFileSync(join(dir, 'node_modules/playwright/index.js'), PLAYWRIGHT);
   writeFileSync(join(dir, 'package.json'), '{}');
-  writeFileSync(join(dir, 'form.json'), '{"steps":[{"fill":"Name","value":"x"},{"click":"Send"}],"says":"Thank you"}');
+  writeFileSync(join(dir, 'form.json'), '{"steps":[{"click":"Write to us"},{"fill":"Name","value":"x"},{"click":"Send"}],"says":"Thank you"}');
   const manage = join(dir, 'manage.mjs');
   writeFileSync(manage, `#!${process.execPath}
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -55,6 +58,7 @@ if (action === 'end') { const red = rest.some((word) => word.startsWith('--probl
 test('the page sends its form, signed for its exact body', () => {
   const { code, out, log } = run();
   assert.equal(code, 0, out);
+  assert.match(log, /OPENED by a button or a link: Write to us\n/);
   assert.match(log, /SENT for \{"name":"x"\}/);
   assert.match(out, /contact \(page\): GREEN/);
 });

@@ -1,6 +1,6 @@
 {
-  "version": "3.6.297",
-  "django_cfg": "2.4.299",
+  "version": "3.6.298",
+  "django_cfg": "2.4.300",
   "framework_releases": [
     "npm-v0.1.100",
     "npm-v0.1.70",
@@ -309,7 +309,8 @@
     "pypi-v2.4.296",
     "pypi-v2.4.297",
     "pypi-v2.4.298",
-    "pypi-v2.4.299"
+    "pypi-v2.4.299",
+    "pypi-v2.4.300"
   ],
   "files": {
     "base/README.md": "ab55bcc8032a80df2ae4ad121cde0186f4c099fa77408019c0ea8a4daa63a29c",
@@ -401,7 +402,7 @@
     "base/release/seo.md": "4177b7818849ef2a69b8a618a8aac5e9d11b2b72d06acb16ec2adfdc6d7d309b",
     "base/release/site-replacement.md": "61b5f2b1bdea6385871dc708c9fb2a0f8908a725adc782503a01fb1dcbc181ab",
     "base/release/stages.md": "43f09cb4f39bf0685994bff22bb803bc47f3b8b266ac1151f0706ca5455ca1ad",
-    "base/release/switch-without-a-gap.md": "7a61520de899f17a759a7dcf596dd3793aff51d5e25cc925b1f732a257a31dc4",
+    "base/release/switch-without-a-gap.md": "66fa58d3c56c62a7063c12813752e6eefae670e039deb0800038c9824cab3d5e",
     "base/session-start.sh": "947b32d0cc55cd9db6ebcd14ed9d55039b0c4dcf553014a3e271568c456e439b",
     "base/skills/README.md": "3de145295daaad71bb374517a4840929e988b0284b4198265e8570d153b1ae18",
     "base/skills/design-directions/SKILL.md": "b793f47d05fd2f84f5dd000fb619455ee383d8d7c01160b64ad51cb3d37fdfbf",
@@ -435,8 +436,8 @@
     "base/tools/credential-gate.test.py": "af0262097e59f929d78cc2e2c456153751e6103305b6666a191e317cb8992b0a",
     "base/tools/egress-proxy.py": "d77efa81932c284d728c8045de45bb66fc80c0f5779db384a67d16b3d21054ef",
     "base/tools/egress-proxy.test.py": "7e81a467e2ce6022a5a3e3a2b5b910b6e1305a011e561876136158a68fb67b40",
-    "base/tools/form-check-browser.mjs": "967aaf4bc8f898aee8eb9c06105b64b919e87b9925e1474e732f23d5fa98f0fe",
-    "base/tools/form-check-browser.test.mjs": "6a4041f595cd6723a7dd73501deab0b1a62b77c20f4edf2ed7946eefe6babd33",
+    "base/tools/form-check-browser.mjs": "d96b16063fff9b5b843ba25c758544ae2f169b90e224c307ab72731f99cebca3",
+    "base/tools/form-check-browser.test.mjs": "2104fb6da69323c8e3821182c024b016bff915931ae435c93df7509659ac69bb",
     "base/tools/form-checks-daily.py": "df860387d203fbd7f400f4772fae7f8a0e6a7215dfcc50fa2ac3b4c3c5904305",
     "base/tools/form-checks-daily.test.py": "bc1cb0848157223fbfd67eed528bc038a6306195746a49d02e7d325956908c30",
     "base/tools/framework-finish.py": "697865fadf79c6858ba9d230ea5c615136864c5c99741b1b319ff1a3425eea87",

@@ -76,11 +76,15 @@ async function browse({ page: address, url, steps, says, block = [], only, secon
         if (step.fill) await page.getByLabel(step.fill).first().fill(String(step.value));
         else if (step.select) await page.getByLabel(step.select).first().selectOption(String(step.value));
         else if (step.check) await page.getByLabel(step.check).first().check();
-        else if (step.click) await page.getByRole('button', { name: step.click }).first().click();
+        else if (step.click) {
+          const button = page.getByRole('button', { name: step.click });
+          // What opens the form may be a link: it works before the scripts are there. What sends it is a button.
+          await (i < send ? button.or(page.getByRole('link', { name: step.click })) : button).first().click();
+        }
         else throw new Error('no such step');
       } catch (error) {
         const missing = error.name === 'TimeoutError';
-        const there = look && missing ? await names(page, step.click ? 'button, [role=button], input[type=submit]' : 'label, input, textarea, select') : '';
+        const there = look && missing ? await names(page, step.click ? 'button, [role=button], input[type=submit], a[href]' : 'label, input, textarea, select') : '';
         throw new Error(`${JSON.stringify(step)}: ${missing ? `not on the page within ${seconds} s${there && `. There is: ${there}`}` : error.message}`);
       }
     }
