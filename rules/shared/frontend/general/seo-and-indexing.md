@@ -193,14 +193,16 @@ How to know one:
 
 1. **Screen resolution** (Reports, Tech details, change the dimension). One size with most of the users is a wave; a square one, such as 1366x1366, is hardly ever a device.
 2. **Engagement time**, not engagement rate: a wave has 0 s, and its rate can still be high.
-3. **The first-party analytics for the same days.** They drop robots by themselves. Many times fewer people there means a wave, not a success.
+3. **The first-party analytics for the same days**, and there "human sessions", not "visitors": they record such robots too and mark who touched the page. Many times fewer people than Google
+   says is a wave, not a success.
 4. Country, landing page and first hour of the wave: what the edge needs to refuse it.
 
 What to do, in this order:
 
 1. **The current npm core.** From 2.1.821 a browser that a program drives sends nothing; from the version after it a square screen waits for a touch. Nothing to set.
 2. **`googleSendAfter: 'interaction'`** where waves come back or name an ordinary screen: Google hears of a visit only once a person has shown. It changes the numbers from that day
-   on, so write the day into `@seo/analytics.md`. Google loaded by a Tag Manager container is not covered: there the trigger has to wait.
+   on, so write the day into `@seo/analytics.md`. Google loaded by a Tag Manager container is not covered: there the project mounts the container itself
+   inside `whenPerson(...)` of `@djangocfg/analytics` (the npm core after 2.1.822).
 3. **The edge**, by network and rate, never by a rule that a search bot could meet ([below](#protection-without-leaving-search)). Pages stay the same for everybody: only the counting changes.
 4. **Google's numbers fall from the day of that release.** Those are robots that are no longer counted, not visitors lost: write the day and the reason into `@seo/analytics.md` before
    somebody asks, and judge by the first-party numbers, which do not change. A person is still counted, with the first page too: a tap, a key, a click or the wheel is enough.
