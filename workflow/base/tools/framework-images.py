@@ -719,7 +719,9 @@ def validate(mapping, config, running, python, npm, *, require_coverage=True):
     targets = set(restart) | set(inactive)
     require(targets and not set(restart).intersection(inactive), "runtime checks need distinct active/image-only services")
     require(set(build) <= targets <= services.keys(), "build/restart/image-only names must be configured application services")
-    require(set(restart) <= set(running), "restart includes a stopped service; explicitly map image_only instead")
+    stopped = sorted(set(restart) - set(running))
+    require(not stopped, "restart includes a stopped service (" + ", ".join(stopped) + "): start it, map it as image_only, "
+            "or take the versions alone with `make update FRAMEWORK_RUNTIME=none`")
     require(not set(inactive).intersection(running), "image-only service is running; use its active mapping")
     require(all(services[n].get("image") for n in inactive), "image-only checks require an explicit image name")
     require(all(services[n].get("build") for n in build), "every build service needs a Compose build recipe")

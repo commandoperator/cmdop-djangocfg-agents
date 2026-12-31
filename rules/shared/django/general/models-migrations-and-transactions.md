@@ -140,6 +140,17 @@ for v in videos:
 
 See project-specific docs for multi-database configuration and routing.
 
+**An app that moves to another database** (a new or corrected routing rule) is switched in this order, before anything runs with the new rule:
+
+1. Look what the other database believes: `python manage.py showmigrations <label> --database=<other>`. While no rule sent the app there, `migrate --database=<other>` made no table and
+   still marked its migrations as done.
+2. Take the false record away: `migrate <label> zero --fake --database=<other>`. Only when its tables are really not there.
+3. `migrate <label> --database=<other>`.
+4. **Look at the table itself**, not at the record: a query on the model.
+5. Move the rows, then switch.
+
+*Observed 2026-12-31:* the name in a rule was corrected and the app switched at once. `migrate` had nothing to do, the table was missing, and every write of that app would have failed for some minutes.
+
 ## Migration discipline
 
 - **Generate migrations from the owning app and read the file before running

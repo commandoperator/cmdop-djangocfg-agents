@@ -63,6 +63,8 @@ In [Security and dependency maintenance](security-and-dependencies.md#continuous
    When the Practice changes, [review the old and incoming public repository maps for your installation mode](public-repositories.md#review-the-map-on-every-practice-update) and verify any changed repository paths or pins your project uses.
 2. `make update` takes the current practice, resolves exact stable versions
    from the public registries, and updates the framework pins and locks only.
+   Where the development containers do not run, `make update FRAMEWORK_RUNTIME=none` takes the versions alone and leaves the images; the runtime is
+   then unverified, and the report says so.
    PyPI is authoritative when an older practice manifest names an older Python
    release. The manifest is a release receipt, not a cap on future upgrades.
    It is a floor: PyPI's list comes from caches for up to 15 minutes after an upload.

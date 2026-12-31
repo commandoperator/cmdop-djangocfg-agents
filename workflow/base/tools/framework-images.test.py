@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 import unittest
 
+tempfile.tempdir=str(Path(tempfile.gettempdir()).resolve())  # on a Mac it is a link, and the tool refuses links on purpose
+
 spec=importlib.util.spec_from_file_location('framework_images',Path(__file__).with_name('framework-images.py'))
 f=importlib.util.module_from_spec(spec);spec.loader.exec_module(f)
 
@@ -1045,7 +1047,7 @@ version = "1.1.6"
         with tempfile.TemporaryDirectory() as d:
             root=Path(d); cfg=root/"django_cfg-2.4.150.dist-info"; cfg.mkdir()
             (cfg/"METADATA").write_text("Name: django-cfg\nVersion: 2.4.150\n")
-            args=[sys.executable,"-B","-c",f.PY_CHECK,"2.4.156",json.dumps({"openrouter":"1.3.244"}),"--report"]
+            args=[sys.executable,"-B","-c",f.PY_CHECK,"2.4.156",json.dumps({"openrouter":"0.0.1"}),"--report"]  # a version nobody has: the interpreter may well have the package
             rows=json.loads(subprocess.check_output(args,env={**os.environ,"PYTHONPATH":d},text=True))
             self.assertEqual(rows[0],{"package":"django-cfg","expected":"2.4.156","actual":"2.4.150","status":"DRIFT"})
             self.assertEqual(rows[1]["status"],"DRIFT")
