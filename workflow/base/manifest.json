@@ -1,6 +1,6 @@
 {
-  "version": "3.6.303",
-  "django_cfg": "2.4.302",
+  "version": "3.6.304",
+  "django_cfg": "2.4.303",
   "framework_releases": [
     "npm-v0.1.100",
     "npm-v0.1.70",
@@ -315,7 +315,8 @@
     "pypi-v2.4.299",
     "pypi-v2.4.300",
     "pypi-v2.4.301",
-    "pypi-v2.4.302"
+    "pypi-v2.4.302",
+    "pypi-v2.4.303"
   ],
   "files": {
     "base/README.md": "ab55bcc8032a80df2ae4ad121cde0186f4c099fa77408019c0ea8a4daa63a29c",
@@ -402,7 +403,7 @@
     "base/practice.mjs": "b5aa8cd3bd3f2d3651db66d57b7a077214a351e0f3544618c2282dfce4652a45",
     "base/release/ai-agent-policy.md": "2f7b09db9bbbfa2751ba925650cd5f4b9ff42c0b511552b1ba0ed1ff31d02dc1",
     "base/release/data-safety.md": "7e8b76207da60f402bf972e0643ca35f0c840c5ed10748499f327f16bdede50f",
-    "base/release/page-weight.md": "8497ff3f1da2e4661c43e5c9a950289a8f6952183f3de9d74154c8446c81cbc6",
+    "base/release/page-weight.md": "bc2f2bea2a047ef5fb9464c59b8af7641112faca6aa837e74038cd2afdf9b69f",
     "base/release/performance.md": "db35451be8b8fac5a792e27f7ee7f4a0fa32ed3b415d5e74ae16e81f05f9572c",
     "base/release/seo.md": "4177b7818849ef2a69b8a618a8aac5e9d11b2b72d06acb16ec2adfdc6d7d309b",
     "base/release/site-replacement.md": "61b5f2b1bdea6385871dc708c9fb2a0f8908a725adc782503a01fb1dcbc181ab",
@@ -489,7 +490,7 @@
     "base/tools/wait-routed.test.py": "34c95215961a1b8fd8751d70c1ad9c41db0a8a2308d502d2458d1055121b6d3b",
     "base/upstream/contributing.md": "78bcfed7f214043c7cb8f65e7c28dac70c5cf703229423b10fd82364021f7039",
     "base/upstream/development-runtime.md": "6d33f394518981b0b7cc4d8eb34e324ee773438b881f3b6ca7e2d98e138881c6",
-    "base/upstream/framework-updates.md": "f9a6be21a30aff616992141eaac04280b44206ddd98f2c180bdbed66c66e9f89",
+    "base/upstream/framework-updates.md": "244ad44f42ab1848e5e429238949b99beb7bb43c84f2f235593b9710ca7e6864",
     "base/upstream/practice-repository.md": "400e78e19c436c930e3622885c9dcf376e01013d85aa9ee40ae6b8db63946ca2",
     "base/upstream/public-repositories.md": "f9b6228978634b8983134284e5791f2508fd0f5af973e65560f858d3f7675f38",
     "base/upstream/publishing-packages.md": "f10d54ca67fc671c4da58f3b62c50dcad0ba289a7efe46301c488724106e2253",

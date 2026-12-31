@@ -17,7 +17,9 @@ own scripts in both. The look stayed, the map on the live site included. Nobody 
 ## Measure first
 
 1. **The live site, cold:** the scripts of the front page, one list, one detail page and the main form. More than about 500 KB compressed on a page that
-   only shows text and a form is a finding.
+   only shows text and a form is a finding. **A browser driven by a program gets no analytics** (npm 2.1.821 and later), so Google's script, 185 KB in one
+   product, drops out and every page looks that much lighter: set `window.__cfgCountAutomated = true` in the init script, or say that analytics is left out.
+   Compare live with live, and one change at a time: a local build against last week's gave a third more than visitors got.
 2. **The cause:** in the app `next analyze --output`, then `next analyze export > /tmp/analyze.jsonl`, then
    [`page-weight.py`](../tools/page-weight.py) `/tmp/analyze.jsonl '/[locale]/contact'`. It lists the packages that come with one page. Give it the name
    of one you did not expect, and it prints the way from your own file to it. Look for what the page does not draw: charts, a chat, markdown, a gallery,
@@ -39,7 +41,7 @@ own scripts in both. The look stayed, the map on the live site included. Nobody 
   not. Mount a small half that knows what the menu needs, and import the rest when it opens. Measure what the page loads by itself in its first seconds too.
 - **One schema or one list of choices read in a shared file.** `Status.enum` or `Order.shape` beside a schema keeps the whole validation library for everybody:
   reading a property counts as something that may do work. Write the few values out with the type as their guard. Turbopack decides once for the whole app
-  and not page by page: a schema that a single form takes from a package's `index.ts` brought the library to every page. Give schemas an entry of their own.
+  and not page by page: a schema that a single form takes from a package's `index.ts` brought the library to every page. The `index.ts` gives the types alone (`export type * from './models'`), and schemas have an entry of their own.
 - **A library through a detour.** Often one icon, one type or one helper; the printed way shows it.
 
 ## Styles move with it
