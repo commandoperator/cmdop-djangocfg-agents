@@ -715,6 +715,9 @@ PRODUCTION_WEB_IMAGES = {"web", "django", "postgres", "cache"}
 # What may stand beside them, never on the backend network: the guest page of a project's calls.
 PRODUCTION_WEB_OPTIONAL_IMAGES = {"meet"}
 PRODUCTION_WEB_NETWORKS = {"backend", "egress", "preview"}
+# The internal network of the reply chat, enrolled only when the plan switches the chat on; the private Web stands on it too.
+PRODUCTION_WEB_OPTIONAL_NETWORKS = {"chat"}
+PRODUCTION_WEB_INTERNAL_NETWORKS = {"backend", "chat"}
 
 
 def _public_host(host, what):
@@ -739,12 +742,13 @@ def production_web_trust(review):
                       # An optional image is told from the others by its ID alone, so it may share none.
                       and all(list(trust["images"].values()).count(trust["images"][r]) == 1
                               for r in PRODUCTION_WEB_OPTIONAL_IMAGES & set(trust["images"]))
-                      and isinstance(trust["networks"], dict) and set(trust["networks"]) == PRODUCTION_WEB_NETWORKS
+                      and isinstance(trust["networks"], dict)
+                      and PRODUCTION_WEB_NETWORKS <= set(trust["networks"]) <= PRODUCTION_WEB_NETWORKS | PRODUCTION_WEB_OPTIONAL_NETWORKS
                       and all(isinstance(n, dict) and set(n) == {"name", "id"}
                               and isinstance(n["name"], str) and re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,127}", n["name"])
                               and isinstance(n["id"], str) and _SHA256.fullmatch(n["id"])
                               for n in trust["networks"].values())
-                      and len({n["id"] for n in trust["networks"].values()}) == 3
+                      and len({n["id"] for n in trust["networks"].values()}) == len(trust["networks"])
                       and isinstance(trust["volume"], str) and re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,127}", trust["volume"])
                       and isinstance(trust["volume_created_at"], str) and trust["volume_created_at"]
                       and isinstance(trust["secret_dir"], str) and pathlib.PurePosixPath(trust["secret_dir"]).is_absolute()
@@ -821,8 +825,8 @@ def production_web_backend(trust):
 
 
 def production_web_web_private(trust):
-    """True when every running Web container of the enrolled image sits only on the backend and preview networks."""
-    allowed = {trust["networks"][r]["id"] for r in ("backend", "preview")}
+    """True when every running Web container of the enrolled image sits only on the backend, preview and enrolled chat networks."""
+    allowed = {trust["networks"][r]["id"] for r in ("backend", "preview", "chat") if r in trust["networks"]}
     rows = _docker_json("network", "inspect", trust["networks"]["backend"]["name"])
     freshness_require(len(rows) == 1, "production Web backend network missing")
     seen = False
@@ -845,7 +849,7 @@ def verify_production_web(review):
         rows = _docker_json("network", "inspect", net["name"])
         freshness_require(len(rows) == 1 and rows[0]["Name"] == net["name"] and rows[0]["Id"] == net["id"]
                           and rows[0]["Driver"] == "bridge" and rows[0]["Scope"] == "local"
-                          and rows[0]["Internal"] is (role == "backend"),
+                          and rows[0]["Internal"] is (role in PRODUCTION_WEB_INTERNAL_NETWORKS),
                           f"production Web {role} network differs")
     vols = _docker_json("volume", "inspect", trust["volume"])
     freshness_require(len(vols) == 1 and vols[0]["Name"] == trust["volume"]
@@ -862,10 +866,16 @@ def verify_production_web(review):
     root = pathlib.Path(review["source"])
     plan = strict_json(bounded_bytes(root / scope["plan"], 256 * 1024))
     freshness_require(isinstance(plan, dict) and plan.get("images") == trust["images"]
-                      and plan.get("networks") == {r: n["id"] for r, n in trust["networks"].items()}
+                      and plan.get("networks") == {r: trust["networks"][r]["id"] for r in sorted(PRODUCTION_WEB_NETWORKS)}
                       and plan.get("volume_created_at") == trust["volume_created_at"]
                       and plan.get("secret_dir") == trust["secret_dir"],
                       "production Web plan differs from enrollment")
+    chat = plan.get("chat", {"enabled": False})
+    enrolled_chat = trust["networks"].get("chat")
+    freshness_require(isinstance(chat, dict)
+                      and chat.get("enabled") is (enrolled_chat is not None)
+                      and (chat.get("network_id") == enrolled_chat["id"] if enrolled_chat else "network_id" not in chat),
+                      "production Web chat network differs from enrollment")
     names = plan.get("secret_files")
     freshness_require(isinstance(names, list) and names and len(names) == len(set(names))
                       and all(isinstance(n, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", n) for n in names),

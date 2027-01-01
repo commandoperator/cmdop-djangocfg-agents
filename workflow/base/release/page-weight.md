@@ -50,6 +50,23 @@ With files left out, a sheet imported by an `index.ts`, or by a component that i
 styles, imported by the app in a fixed order. A component imports a sheet only when that sheet styles nothing but the component, so that both come and go
 together. Write the order down from the live site before the change.
 
+## Photographs: a small copy for a small place
+
+A card of 300 px that loads the original of 1600 px is often heavier than all scripts of the page. Look in the browser at the width a picture has and the width of its file. Django-CFG has no module for the copies: three projects built
+their own, each in one small app, and none wanted to change. What they agree on:
+
+- **Two widths for a card: 400 and 800 px, WebP.** *Observed 2026-12-31, 60 covers on average:* original 186 KB, 800 px 59 KB, 400 px 19 KB, 0.05 s of processor for the 800. Never wider than the original, never touch the original.
+- **A budget of bytes for each width:** lower the quality step by step until the file fits. A fixed quality lets the heavy ones through.
+- **A hash of the bytes in the copy's name**, so it is cached for a year as unchangeable.
+- **The outcome in a JSON field of the row**, per width `{name, width, height}`, or "needs none", or "broken", and with it the original's name: when the row gets another file, the old copies are no longer given out, and nobody has to
+  clear anything. The API never asks the storage.
+- **Made in the queue after commit**, and a pass every hour for "worth it and no outcome yet": `update()` and `bulk_create` send no signal. Only rows that a list shows are worth it, such as the first photograph of each record.
+- **Turn by EXIF** before the size is cut, and put transparency on white.
+- **In the page** `ImageWithFallback` takes `srcSet` and `sizes`, and the browser picks; without a copy the original alone. The full file stays for the record's own page and the sharing picture.
+- **When originals are deleted, their copies go too**: by a command where the automatic file cleanup is off.
+
+*Observed 2026-12-31 on a phone with Fast 4G and a processor four times slower, one width, four fifths of the rows done:* the largest picture of a search page after 1526 ms, before 2227; on the front page 672 ms, before 816.
+
 ## Prove that nothing else changed
 
 - [`same-look.mjs`](../tools/same-look.mjs) compares the new build with the live site, element by element, at 1280 and 390 px. Every difference is explained

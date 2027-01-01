@@ -412,10 +412,16 @@ lowercase `host`; loopback `port` of the private listener; `images` `{web, djang
 optionally `meet` (the guest page of the project's calls, an ID of its own) as `sha256:` IDs, all in the signed current images; `networks` `{backend, egress, preview}`, each
 `{"name", "id"}` with the full Docker ID; `volume` and its exact `volume_created_at`; absolute `secret_dir`.
 
+For a deployment with reply chat, enroll a fourth network in `networks.chat` with a distinct name
+and ID. Keep the three base IDs in the plan's `networks`. Set `chat.enabled` to `true` and
+`chat.network_id` to the enrolled chat ID. When chat is off, omit the extra network and its ID. The plan may omit `chat` or set
+`chat.enabled` to `false`. Use JSON booleans for this switch.
+
 Before the writer the host checks, for every action:
 
 - source, commit, controller, plan and host equal the enrollment (`publish-web` uses the `publish` binding);
-- each network has its enrolled ID, is a local bridge, and only `backend` is internal; the volume has its
+- each network has its own enrolled ID and is a local bridge. The backend and optional chat networks
+  are internal. Egress and preview are external. The volume has its
   creation time, local driver and no options; every container using the volume sits on the enrolled backend
   network (otherwise: foreign consumer, refused);
 - the plan names the enrolled images, network IDs, volume creation time and `secret_dir`, and lists the
@@ -429,7 +435,7 @@ is refused for the other two actions. The host records the backend containers (t
 the Web image) before the switch and holds the run as `PRODUCTION_WEB_BACKEND_CHANGED` if any differ after
 it. A container of the enrolled `meet` image on the backend network is refused before the switch and held after it; the
 network that image does use is checked by the product controller. When the controller fails, the host checks that it restored the private Web (the Web container only on
-the backend and preview networks); otherwise it holds as `PRODUCTION_WEB_NOT_RESTORED`.
+the backend, preview and optional enrolled chat networks). Otherwise it holds as `PRODUCTION_WEB_NOT_RESTORED`.
 
 The product controller owns migrations, the resume of its own partial provision, the Web-only switch, its
 automatic private restore and the public checks. Image writes, cleanup, volume removal and DNS changes

@@ -524,7 +524,7 @@ class FreshnessTests(unittest.TestCase):
 
     # --- schema 7: a project's production Web on its exact deployment plan ---------------------------------
 
-    def prepare_production_web(self, extra=()):
+    def prepare_production_web(self, extra=(), *, chat=False):
         """Enrolled production Web with a stateful fake Docker (state.json) and a fixture controller.
         Callable again inside one test: it resets plan, enrollment, secrets, recovery record and Docker state."""
         if not getattr(self, "_pw_ready", False):
@@ -547,6 +547,9 @@ class FreshnessTests(unittest.TestCase):
         self.base_plan = {"images": ids, "networks": {r: n["id"] for r, n in nets.items()},
                           "volume_created_at": "2026-12-12T16:58:35+01:00", "secret_dir": str(self.secrets),
                           "secret_files": ["google_oauth", "smtp"]}
+        if chat:
+            nets["chat"] = {"name": "pw-chat-v1", "id": "4" * 64}
+            self.base_plan["chat"] = {"enabled": True, "network_id": nets["chat"]["id"]}
         # The fixture controller records its argv and applies an optional side effect from effect.json.
         runner = self.root / "deploy.py"
         runner.write_text(
@@ -584,7 +587,7 @@ class FreshnessTests(unittest.TestCase):
             "images": {**{f"{k}:fixture": DIGEST for k in ("runner", "previous")},
                        **{f"pw-{r}:fixture": i for r, i in ids.items()}},
             "networks": {n["name"]: {"Name": n["name"], "Id": n["id"], "Driver": "bridge", "Scope": "local",
-                                     "Internal": r == "backend"} for r, n in nets.items()},
+                                     "Internal": r in ("backend", "chat")} for r, n in nets.items()},
             "volumes": {"pw-pgdata-v1": {"Name": "pw-pgdata-v1", "Driver": "local", "Scope": "local",
                                          "CreatedAt": "2026-12-12T16:58:35+01:00", "Options": None}},
             "volume_users": {"pw-pgdata-v1": ["p" * 64]},
@@ -771,6 +774,68 @@ sys.exit(2)
         self.assertEqual(rec["result"], "PRODUCTION_WEB_BACKEND_CHANGED in production_web")
         self.assertFalse(rec["phases"][0]["backend_unchanged"])
         self.assertEqual(rec["freshness"]["promotion"], "HOLD")
+
+    def test_production_web_chat_network(self):
+        for action in ("provision-private", "publish-web", "unpublish-web"):
+            with self.subTest(action=action):
+                self.prepare_production_web(chat=True)
+                if action == "publish-web":
+                    self.bind_publish_plan()
+                argv = self.web_phase(action)
+                rec = self.run_window(name="chat-" + action)
+                self.assertEqual(rec["freshness"]["promotion"], "REVIEWED", rec["result"])
+                self.assertEqual(self.output.read_text().splitlines(), argv[4:])
+
+    def test_production_web_chat_binding(self):
+        for name, enrolled, chat in (
+            ("absent", True, {"enabled": False}),
+            ("mismatch", True, {"enabled": True, "network_id": "5" * 64}),
+            ("enabled-without-id", False, {"enabled": True}),
+            ("enabled-as-number", False, {"enabled": 1}),
+            ("not-an-object", False, []),
+            ("disabled-with-id", False, {"enabled": False, "network_id": "4" * 64}),
+            ("unenrolled", False, {"enabled": True, "network_id": "4" * 64}),
+        ):
+            with self.subTest(case=name):
+                self.prepare_production_web(chat=enrolled)
+                self.bind_publish_plan(chat=chat)
+                self.web_phase("publish-web")
+                rec = self.run_window(name="chat-" + name, expected=78)
+                self.assertIn("chat network differs from enrollment", rec["result"])
+                self.assertFalse(rec["phases"])
+                self.assertFalse(self.output.exists())
+
+    def test_production_web_chat_resources(self):
+        self.prepare_production_web(chat=True)
+        self.web_phase("provision-private")
+        for key, value in (("Internal", False), ("Id", "5" * 64), ("Scope", "global"), ("Driver", "overlay")):
+            with self.subTest(field=key):
+                network = self.state["networks"][self.nets["chat"]["name"]]
+                old, network[key] = network[key], value
+                self.write_state()
+                rec = self.run_window(name="chat-" + key, expected=78)
+                self.assertIn("chat network differs", rec["result"])
+                self.assertFalse(rec["phases"])
+                network[key] = old
+        self.write_state()
+        self.enroll(networks={**self.nets, "chat": self.nets["backend"]})
+        rec = self.run_window(name="chat-duplicate", expected=78)
+        self.assertIn("invalid production Web enrollment", rec["result"])
+        self.assertFalse(rec["phases"])
+        self.assertFalse(self.output.exists())
+
+    def test_production_web_chat_private_restore(self):
+        for extra, expected in (([], 1), (["egress"], 78)):
+            with self.subTest(extra=extra):
+                self.prepare_production_web(chat=True)
+                self.bind_publish_plan()
+                self.web_phase("publish-web")
+                web = self.container("w" * 64, "web", ["backend", "preview", "chat", *extra])
+                (self.d / "effect.json").write_text(json.dumps({"rc": 1, "containers": {"w" * 64: web}}))
+                rec = self.run_window(name=f"chat-restore-{expected}", expected=expected)
+                self.assertEqual(rec["phases"][0]["web_private_restored"], not extra)
+                if extra:
+                    self.assertIn("PRODUCTION_WEB_NOT_RESTORED", rec["result"])
 
     def test_production_web_optional_guest_image(self):
         meet = (("meet", "f"),)
